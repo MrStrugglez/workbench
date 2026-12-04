@@ -1,7 +1,7 @@
 // Page slots: named places where the owner of a part of the page lets others add to it, so the owner never names
 // who fills it. A fill is an object with an `id` and an `order`, plus whatever the slot asks for:
 //
-//   WB.fill('ticket.header', { id: 'branch-health', order: 20, render(element, ticket) { … } });
+//   WB.fill('ticket.header', { id: 'my-chip', order: 20, render(element, ticket, ws) { … } });
 //   WB.slotItems('rail')                                // what's been filled, in order, for the owner to use
 //   WB.renderSlot('ticket.header', container, ticket)   // each fill draws into its own child element
 //

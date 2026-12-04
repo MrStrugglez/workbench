@@ -1,7 +1,6 @@
 // The selected ticket: its header (where its branch is, the stages its work has reached from your disk to GitLab, the
 // next step's button and a menu with the rest), the dialogs behind those, and its Ticket, Changes and Review tabs.
-// The branch health chip in the header is filled in by branch.js; other parts of the header come from the ticket.header
-// slot ({ id, order, render(element, ticket, ws) }).
+// Other parts of the header come from the ticket.header slot ({ id, order, render(element, ticket, ws) }).
 
 (() => {
   const PIPELINES = {
@@ -120,7 +119,6 @@
       const [className, label] = PIPELINES[ws.mr.pipeline] || [];
       where.push(`<a class="mr-link" href="${WB.esc(ws.mr.webUrl)}" target="_blank" rel="noopener" title="Open the MR on GitLab">${WB.mrBadge(ws.mr)}</a>${label ? `<span class="pipeline ${className}">${label}</span>` : ''}`);
     }
-    if (ws.repo) where.push('<span class="ws-branch" data-branch-slot></span>');
     where.push('<span class="ws-fills" data-header-fills></span>');
     const step = nextStep(ws);
     const more = menuItems(ws, step);

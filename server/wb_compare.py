@@ -22,16 +22,8 @@ class Unavailable(Exception):
     """A view that has nothing to show for this branch (nothing pushed yet, say), with the reason."""
 
 
-def target_ref(repo, target):
-    return f'origin/{target}' if wb_git.ref_exists(repo, f'origin/{target}') else target
-
-
-def head_ref(workspace):
-    if workspace.get('localBranch'):
-        return workspace['branch']
-    if workspace.get('remoteBranch'):
-        return f"origin/{workspace['branch']}"
-    return None
+target_ref = wb_git.target_ref
+head_ref = wb_git.head_ref
 
 
 def ends(view, start=None, end=None):

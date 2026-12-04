@@ -1,0 +1,15 @@
+{
+  "name": "branch-health",
+  "title": "Branch health",
+  "about": "A chip on the ticket header when its branch is behind its target (and whether merging it in would conflict), with a fetch to check again and a request for Claude to bring the target in.",
+  "needs": ["tickets"],
+  "fills": [],
+  "server": ["server/wb_branch.py"],
+  "scripts": ["web/branch.js"],
+  "styles": ["web/branch.css"],
+  "views": [],
+  "routes": ["GET /api/branch-health", "POST /api/branch-health/fetch"],
+  "offers": [],
+  "data": [],
+  "config": []
+}

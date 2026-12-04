@@ -1,31 +1,37 @@
-// Branch health: a chip on the ticket header when the branch is behind its target ("3 behind develop · conflicts in
-// 2 files"), nothing when it isn't, and the dialog it opens: the details, a fetch to check again, and "Bring in
-// <target>", which only puts a request in the chat's box for you to send.
+// Branch health: a chip on the ticket header (slot ticket.header) when the branch is behind its target ("3 behind
+// develop · conflicts in 2 files"), nothing when it isn't, and the dialog it opens: the details, a fetch to check
+// again, and "Bring in <target>", which only puts a request in the chat's box for you to send.
 
 (() => {
   const known = new Map();  // ticket key -> the branch's health, as last asked
-  let dialog = null;  // the open dialog: { key, handle }
+  let chip = null;  // where the header shows the chip: { key, ticket, element }
+  let dialog = null;  // the open dialog: { key, ticket, handle }
 
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const ticketFor = (key) => WB.state.tickets?.find((t) => WB.ticketKey(t) === key);
   const dialogOpen = (key) => dialog?.key === key && dialog.handle.element.isConnected;
 
-  WB.on('workspace-loaded', (ws) => load(ws.key).catch(() => {}));
+  WB.fill('ticket.header', {
+    id: 'branch-health', order: 20,
+    render(element, ticket, ws) {
+      if (!ws.repo) return;
+      chip = { key: ws.key, ticket, element };
+      renderChip(ws.key);
+      load(ticket, ws.key).catch(() => {});
+    },
+  });
 
-  async function load(key, fetch = false) {
-    const ticket = ticketFor(key);
-    if (!ticket) return;
+  async function load(ticket, key, fetch = false) {
     const { health } = fetch
       ? await WB.api('/api/branch-health/fetch', WB.ticketBody(ticket))
       : await WB.api(`/api/branch-health?${WB.ticketQuery(ticket)}`);
     known.set(key, health);
-    if (WB.state.selectedKey === key) renderChip(key);
+    if (chip?.key === key) renderChip(key);
     if (dialogOpen(key)) renderDialog();
   }
 
   function renderChip(key) {
-    const slot = document.querySelector('[data-branch-slot]');
-    if (!slot) return;
+    const slot = chip.element;
+    if (!slot.isConnected) return;
     const health = known.get(key);
     if (!health?.behind) {
       slot.innerHTML = '';
@@ -39,10 +45,10 @@
 
   function openDialog(key) {
     const handle = WB.dialog({ title: 'Branch health', wide: true, bare: true, body: '<div class="branch-health" data-branch-body></div>' });
-    dialog = { key, handle };
+    dialog = { key, ticket: chip.ticket, handle };
     handle.element.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-do]');
-      if (button?.dataset.do === 'fetch') fetchAgain(key, button);
+      if (button?.dataset.do === 'fetch') fetchAgain(button);
       if (button?.dataset.do === 'bring-in') fillChat(bringInRequest(known.get(key)));
     });
     renderDialog();
@@ -73,12 +79,12 @@
       </div>`;
   }
 
-  async function fetchAgain(key, button) {
+  async function fetchAgain(button) {
     button.disabled = true;
     button.textContent = 'Fetching…';
     dialog.handle.busy(true);
     try {
-      await load(key, true);
+      await load(dialog.ticket, dialog.key, true);
     } catch (error) {
       dialog.handle.showError(error);
       button.disabled = false;

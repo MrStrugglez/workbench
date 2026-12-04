@@ -4,7 +4,6 @@ you ask."""
 
 import functools
 
-import wb_compare
 import wb_git
 from wb_shared import ticket_ids
 
@@ -29,8 +28,8 @@ def health(workspace, fetch):
     fetch_error = None
     if fetch:
         fetch_error = wb_git.fetch_quietly(repo, target, *([branch] if workspace.get('remoteBranch') else []))
-    head = wb_compare.head_ref(workspace)
-    target_ref = wb_compare.target_ref(repo, target)
+    head = wb_git.head_ref(workspace)
+    target_ref = wb_git.target_ref(repo, target)
     head_id, target_id = head and wb_git.rev(repo, head), wb_git.rev(repo, target_ref)
     if not head_id or not target_id:
         return {'target': target, 'fetchError': fetch_error}

@@ -1,0 +1,6 @@
+/* Branch health (branch.js): the chip on the ticket header when the branch is behind its target, and its dialog. */
+
+.branch-health { display: grid; gap: 10px; min-width: 0; }
+.branch-health p { margin: 0; }
+.branch-health .set-actions { justify-content: flex-end; }
+.branch-health-files { margin: 0; padding-left: 20px; font-size: 13px; }

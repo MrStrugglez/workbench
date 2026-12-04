@@ -77,6 +77,20 @@ def ref_exists(repo, ref):
     return bool(git(repo, 'rev-parse', '--verify', '--quiet', f'{ref}^{{commit}}', check=False).strip())
 
 
+def target_ref(repo, target):
+    """The target branch to compare with: origin's copy when there is one, else the local branch."""
+    return f'origin/{target}' if ref_exists(repo, f'origin/{target}') else target
+
+
+def head_ref(workspace):
+    """A ticket's branch as a ref: the local branch, else origin's, else None."""
+    if workspace.get('localBranch'):
+        return workspace['branch']
+    if workspace.get('remoteBranch'):
+        return f"origin/{workspace['branch']}"
+    return None
+
+
 def merge_base(repo, a, b):
     return git(repo, 'merge-base', a, b, check=False).strip() or None
 
