@@ -1,0 +1,18 @@
+{
+  "name": "board",
+  "title": "Board",
+  "about": "Every ticket in a project, how it's moving, and tickets to pick up.",
+  "needs": ["tickets", "repos"],
+  "fills": [],
+  "server": ["server/wb_board.py", "server/wb_board_ages.py"],
+  "scripts": ["web/board-ages.js", "web/boards.js"],
+  "styles": ["web/board.css"],
+  "icons": "web/icons.svg",
+  "views": [{ "id": "board", "label": "Board", "icon": "board", "group": "work", "order": 30,
+              "title": "Board: every ticket in a project, how it's moving, and tickets to pick up" }],
+  "routes": ["GET /api/boards/projects", "GET /api/boards/tickets", "POST /api/board/move", "POST /api/boards/take",
+             "GET /api/flow/board"],
+  "offers": ["board.writes"],
+  "data": [],
+  "config": []
+}

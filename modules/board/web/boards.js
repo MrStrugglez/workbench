@@ -1,12 +1,10 @@
 // The Board view: a project's board with everyone's open tickets, to see how work is moving and pick up tickets
 // nobody has yet. Drag a card to another column to move it (its column label swaps, as on GitLab), or onto Closed (or
 // press its ×) to close it. New ticket drafts one with Claude. Every project shows its own board, read from GitLab.
-// Once the board has drawn, each card's age in its column arrives (WB.flow).
+// Once the board has drawn, each card's age in its column arrives (WB.boardAges). New ticket and closing come from
+// the board.writes slot (tickets fills it); a change to one of your tickets is told with 'tickets-changed'.
 
 (() => {
-  WB.fill('rail', { id: 'board', label: 'Board', icon: 'board', group: 'work', order: 30,
-                    title: "Board: every ticket in a project, how it's moving, and tickets to pick up" });
-
   const PROJECT_KEY = 'workbench.boardProject';
   const REFRESH_MS = 60000;
   const state = { element: null, projects: [], project: null, data: null, who: 'all', filter: '', busy: new Set(), timer: 0, call: 0, ages: null };
@@ -40,7 +38,7 @@
   // Ages come after the board, so they never hold it up; ages are extra, so the board works without them.
   async function loadAges(call) {
     try {
-      const ages = await WB.flow.boardAges(state.project);
+      const ages = await WB.boardAges.load(state.project);
       if (call !== state.call || !state.element) return;
       state.ages = ages;
       renderColumns();
@@ -60,7 +58,7 @@
       <input type="search" class="bv-filter" data-filter placeholder="Filter" value="${WB.esc(state.filter)}" autocomplete="off">
       <span class="spacer"></span>
       <span class="muted small" data-summary></span>
-      <button type="button" class="button small primary" data-new-ticket${state.project ? '' : ' disabled'}>${WB.icon('plus')} New ticket</button>
+      ${writes() ? `<button type="button" class="button small primary" data-new-ticket${state.project ? '' : ' disabled'}>${WB.icon('plus')} New ticket</button>` : ''}
       <button type="button" class="icon-button" data-refresh title="Reload the board from GitLab">${WB.icon('refresh')}</button>`;
   }
 
@@ -86,7 +84,7 @@
     state.element.querySelector('.bv-columns').innerHTML = steps.map((step) => {
       const cards = visible.filter((t) => t.column === step.name);
       return `<section class="bv-col" data-column="${WB.esc(step.name)}"${step.color ? ` style="--col: ${WB.esc(step.color)}"` : ''}>
-          <header class="bv-col-head"><span class="board-dot"></span><span class="bv-col-name" title="${WB.esc(step.label)}">${WB.esc(step.label)}</span><span class="bv-count">${cards.length}</span></header>
+          <header class="bv-col-head"><span class="bv-dot"></span><span class="bv-col-name" title="${WB.esc(step.label)}">${WB.esc(step.label)}</span><span class="bv-count">${cards.length}</span></header>
           <div class="bv-cards">${cards.map(cardHtml).join('') || '<p class="bv-empty">Nothing here</p>'}</div>
         </section>`;
     }).join('') + `<section class="bv-col bv-closed" data-column="closed">
@@ -101,15 +99,15 @@
     const key = `${ticket.projectId}-${ticket.iid}`;
     const busy = state.busy.has(key);
     const who = ticket.assignees.length
-      ? ticket.assignees.map((a) => `<span class="bv-avatar${ticket.mine ? ' me' : ''}" title="${WB.esc(a.name)}">${WB.esc(initials(a.name))}</span>`).join('')
+      ? ticket.assignees.map((a) => `<span class="bv-avatar${ticket.mine ? ' bv-me' : ''}" title="${WB.esc(a.name)}">${WB.esc(initials(a.name))}</span>`).join('')
         + `<span class="bv-who">${WB.esc(ticket.mine ? 'You' : ticket.assignees[0].name)}${ticket.assignees.length > 1 ? ` +${ticket.assignees.length - 1}` : ''}</span>`
       : '<span class="bv-who muted">Unassigned</span>';
     const action = busy ? '<span class="spinner"></span>'
       : !ticket.assignees.length ? '<button type="button" class="button small primary" data-take>Pick up</button>'
       : ticket.mine ? '<button type="button" class="link-button small" data-open-ticket>Open</button>' : '';
-    return `<article class="bv-card${ticket.mine ? ' mine' : ''}${busy ? ' busy' : ''}" draggable="${busy ? 'false' : 'true'}" data-key="${key}" title="#${ticket.iid} ${WB.esc(ticket.title)}">
-        <div class="bv-top"><div class="bv-title"><span class="muted">#${ticket.iid}</span> ${WB.esc(ticket.title)}</div>${WB.flow.ageHtml(state.ages, ticket)}</div>
-        ${busy ? '' : `<button type="button" class="icon-button bv-close" data-close title="Close #${ticket.iid}">${WB.icon('x')}</button>`}
+    return `<article class="bv-card${ticket.mine ? ' bv-mine' : ''}${busy ? ' bv-busy' : ''}" draggable="${busy ? 'false' : 'true'}" data-key="${key}" title="#${ticket.iid} ${WB.esc(ticket.title)}">
+        <div class="bv-top"><div class="bv-title"><span class="muted">#${ticket.iid}</span> ${WB.esc(ticket.title)}</div>${WB.boardAges.html(state.ages, ticket)}</div>
+        ${busy || !writes() ? '' : `<button type="button" class="icon-button bv-close" data-close title="Close #${ticket.iid}">${WB.icon('x')}</button>`}
         ${ticket.labels.length ? `<div class="bv-labels">${ticket.labels.slice(0, 3).map(WB.labelChip).join('')}${ticket.labels.length > 3 ? `<span class="muted small">+${ticket.labels.length - 3}</span>` : ''}</div>` : ''}
         <footer class="bv-foot">${who}<span class="bv-when muted">${WB.esc(WB.timeAgo(ticket.updatedAt))}</span>${action}</footer>
       </article>`;
@@ -130,7 +128,7 @@
     renderColumns();
     try {
       await WB.api('/api/board/move', { projectId: ticket.projectId, iid: ticket.iid, column });
-      if (ticket.mine) WB.reloadTickets();
+      if (ticket.mine) WB.emit('tickets-changed');
     } catch (error) {
       ticket.column = from;
       WB.toast(WB.esc(error.message), 'error');
@@ -140,16 +138,20 @@
     if (state.element) renderColumns();
   }
 
+  // Tickets' New ticket and close, when something fills board.writes.
+  const writes = () => WB.slotItems('board.writes')[0];
+
   function confirmClose(ticket) {
-    WB.closeTicket(ticket, () => {
+    if (!writes()) return;
+    WB.callFill('board.writes', writes(), 'closeTicket', ticket, () => {
       if (state.data) state.data.tickets = state.data.tickets.filter((t) => t !== ticket);
       if (state.element) renderColumns();
-      if (ticket.mine) WB.reloadTickets();
+      if (ticket.mine) WB.emit('tickets-changed');
     });
   }
 
   function newTicket() {
-    WB.newTicket(state.project, state.data?.columns || [], () => loadBoard());
+    WB.callFill('board.writes', writes(), 'newTicket', state.project, state.data?.columns || [], () => loadBoard());
   }
 
   async function take(ticket) {
@@ -160,7 +162,7 @@
       await WB.api('/api/boards/take', { projectId: ticket.projectId, iid: ticket.iid });
       Object.assign(ticket, { mine: true, assignees: [{ name: 'You' }] });
       WB.toast(`#${ticket.iid} is yours. <a href="#t/${ticket.projectId}/${ticket.iid}">Open it</a>`);
-      await WB.reloadTickets();
+      WB.emit('tickets-changed');
     } catch (error) {
       WB.toast(WB.esc(error.message), 'error');
       loadBoard();
@@ -180,7 +182,7 @@
       return state.data && renderColumns();
     }
     if (target.closest('[data-refresh]')) return loadBoard();
-    if (target.closest('[data-new-ticket]')) return state.project && newTicket();
+    if (target.closest('[data-new-ticket]')) return state.project && writes() && newTicket();
     const card = target.closest('.bv-card');
     if (!card) return;
     const ticket = ticketByKey(card.dataset.key);
@@ -211,19 +213,19 @@
     if (!card) return;
     event.dataTransfer.setData('text/plain', card.dataset.key);
     event.dataTransfer.effectAllowed = 'move';
-    requestAnimationFrame(() => card.classList.add('dragging'));
+    requestAnimationFrame(() => card.classList.add('bv-dragging'));
   }
 
   function onDragOver(event) {
     const column = event.target.closest?.('.bv-col');
     if (!column) return;
     event.preventDefault();
-    state.element.querySelectorAll('.bv-col.drop').forEach((c) => c !== column && c.classList.remove('drop'));
-    column.classList.add('drop');
+    state.element.querySelectorAll('.bv-col.bv-drop').forEach((c) => c !== column && c.classList.remove('bv-drop'));
+    column.classList.add('bv-drop');
   }
 
   function onDragEnd() {
-    state.element?.querySelectorAll('.bv-col.drop, .bv-card.dragging').forEach((e) => e.classList.remove('drop', 'dragging'));
+    state.element?.querySelectorAll('.bv-col.bv-drop, .bv-card.bv-dragging').forEach((e) => e.classList.remove('bv-drop', 'bv-dragging'));
   }
 
   function onDrop(event) {

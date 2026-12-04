@@ -21,6 +21,17 @@ def labels(project):
     return [name for name in wb_gitlab.project_labels(project_id) if name not in columns]
 
 
+def close(body):
+    """Closes a ticket, taking its board column label off, with the note as a comment if there is one."""
+    project_id, iid = int(body['projectId']), int(body['iid'])
+    columns = [c['name'] for c in (wb_gitlab.board(project_id) or {'columns': []})['columns']]
+    wb_gitlab.move_ticket(project_id, iid, 'closed', columns)
+    note = (body.get('note') or '').strip()
+    if note:
+        wb_gitlab.comment_on_ticket(project_id, iid, note)
+    return {'ok': True}
+
+
 def ticket_draft(app, body):
     """A title, description and labels for a new ticket in the project, from one small request with no tools."""
     project, text = body.get('project') or '', (body.get('text') or '').strip()
@@ -111,4 +122,6 @@ def routes(app):
         'POST /api/testing/save': lambda body: testing_save(app, body),
         'POST /api/boards/draft-ticket': lambda body: ticket_draft(app, body),
         'POST /api/boards/create-ticket': ticket_create,
+        'GET /api/boards/labels': lambda query: labels(query.get('project') or ''),
+        'POST /api/tickets/close': close,
     }

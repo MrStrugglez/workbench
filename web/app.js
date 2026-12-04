@@ -69,6 +69,14 @@
   WB.ticketQuery = (ticket) => `projectId=${ticket.projectId}&iid=${ticket.iid}`;
   WB.ticketBody = (ticket, extra) => ({ projectId: ticket.projectId, iid: ticket.iid, ...extra });
 
+  // A GitLab label, in its own colours.
+  const HEX_COLOUR = /^#[0-9a-fA-F]{3,8}$/;
+  WB.labelChip = (label) => {
+    const background = HEX_COLOUR.test(label.color || '') ? label.color : '#888888';
+    const text = HEX_COLOUR.test(label.textColor || '') ? label.textColor : '#ffffff';
+    return `<span class="label" style="background:${background};color:${text}">${WB.esc(label.name)}</span>`;
+  };
+
   // Text
 
   WB.timeAgo = (value) => {

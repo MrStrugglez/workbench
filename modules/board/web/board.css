@@ -1,0 +1,63 @@
+/* The Board view: a project's board, columns side by side on a soft page, each ticket a card like the ticket list's. */
+.view-pane[data-pane="board"] { display: flex; flex-direction: column; overflow: hidden; background: var(--bg-soft); }
+.bv { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.bv-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.bv-bar .bv-project + .dd-button { width: 220px; height: 30px; }
+.bv-bar .seg button { height: 28px; }
+.bv-filter { width: 200px; height: 30px; border-radius: 8px; }
+.bv-bar .spacer { flex: 1; }
+.bv-columns { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-height: 0; padding: 14px 16px 20px; overflow: auto; }
+.bv-columns > .empty { margin: 40px auto; }
+.bv-col {
+  --col: var(--muted);
+  display: flex; flex-direction: column; flex: none; width: 280px; max-height: 100%;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg-strong);
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.bv-col.bv-drop { border-color: var(--col); box-shadow: 0 0 0 2px color-mix(in srgb, var(--col) 35%, transparent); }
+.bv-col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; font-size: 13px; font-weight: 600; box-shadow: inset 0 3px 0 var(--col); border-radius: 12px 12px 0 0; }
+.bv-col-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv-count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 11px; line-height: 18px; text-align: center; }
+.bv-cards { display: flex; flex-direction: column; gap: 8px; min-height: 60px; padding: 2px 8px 10px; overflow-y: auto; }
+.bv-empty { margin: 8px 4px; color: var(--muted); font-size: 12px; text-align: center; }
+.bv-closed { --col: var(--bad); width: 200px; background: transparent; border-style: dashed; }
+.bv-closed .bv-col-head { color: var(--muted); box-shadow: none; }
+.bv-closed .bv-col-head svg.icon { width: 14px; height: 14px; }
+.bv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--col); }
+.bv-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+  cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.bv-card:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.bv-card.bv-mine { box-shadow: inset 3px 0 0 var(--accent), 0 1px 2px rgba(0, 0, 0, 0.06); }
+.bv-card.bv-dragging { opacity: 0.4; }
+.bv-card.bv-busy { opacity: 0.7; cursor: progress; }
+.bv-title { font-size: 13px; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bv-labels { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bv-labels .label { font-size: 11px; line-height: 18px; padding: 0 7px; }
+.bv-foot { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: 12px; }
+.bv-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--bg-strong); color: var(--muted); font-size: 10px; font-weight: 700; }
+.bv-avatar + .bv-avatar { margin-left: -10px; box-shadow: 0 0 0 2px var(--bg); }
+.bv-avatar.bv-me { background: var(--accent); color: var(--on-fill); }
+.bv-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv-when { margin-left: auto; white-space: nowrap; }
+.bv-foot .button.small { height: 24px; padding: 0 10px; }
+
+/* Closing a card (its × shows on hover) */
+.bv-card { position: relative; }
+.bv-close { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; opacity: 0; background: var(--bg); }
+.bv-card:hover .bv-close, .bv-close:focus-visible { opacity: 1; }
+.bv-close:hover { color: var(--bad); }
+.bv-close svg.icon { width: 13px; height: 13px; }
+.bv-card .bv-title { padding-right: 16px; }
+
+/* Each card's age in its column, amber once old (board-ages.js) */
+.bv-age { flex: none; margin-left: auto; padding: 0 6px; border-radius: 9px; background: var(--bg-strong); color: var(--muted); font-size: 11px; line-height: 18px; white-space: nowrap; }
+.bv-age.bv-old { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.bv-top { display: flex; align-items: flex-start; gap: 8px; }
+.bv-top .bv-title { flex: 1; min-width: 0; }
+.bv-top .bv-title:has(+ .bv-age) { padding-right: 0; }
+.bv-top .bv-age { margin: 1px 0 0; }
+.bv-card:not(.bv-busy):hover .bv-top .bv-age { visibility: hidden; }

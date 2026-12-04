@@ -1,8 +1,7 @@
 """The Board view: every ticket in a project by its board column, moving tickets (or closing them), taking one, and
-the projects it can show."""
+the projects it can show. A new ticket's labels and closing with a note are tickets' (wb_ticket_writes)."""
 
 import wb_gitlab
-import wb_ticket_writes
 from wb_shared import Conflict
 
 
@@ -23,14 +22,13 @@ def move(body):
 def projects(app):
     """The projects the Board view can show: those with tickets assigned to you and those with a clone here."""
     with_tickets = {t['project'] for t in wb_gitlab.tickets()}
-    cloned = wb_gitlab.projects_that_exist(sorted(set(app.repos.by_project()) - with_tickets))
+    cloned = wb_gitlab.projects_that_exist(sorted(set(app.service('repos').by_project()) - with_tickets))
     return sorted(with_tickets | set(cloned), key=str.lower)
 
 
 def routes(app):
     return {
         'GET /api/boards/projects': lambda query: projects(app),
-        'GET /api/boards/labels': lambda query: wb_ticket_writes.labels(query.get('project') or ''),
         'GET /api/boards/tickets': lambda query: wb_gitlab.board_tickets(query.get('project') or ''),
         'POST /api/board/move': move,
         'POST /api/boards/take': lambda body: wb_gitlab.take_ticket(int(body['projectId']), int(body['iid'])) or {'ok': True},

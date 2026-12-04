@@ -4,7 +4,6 @@
 (() => {
   const TICKETS_REFRESH_MS = 120000;
   const REVIEW_STATES_DELAY_MS = 800;
-  const HEX_COLOUR = /^#[0-9a-fA-F]{3,8}$/;
   const MR_STATES = {
     opened: { label: 'Open', className: 'open' },
     merged: { label: 'Merged', className: 'merged' },
@@ -27,12 +26,6 @@
     if (!mr) return '<span class="badge none">No MR</span>';
     const state = MR_STATES[mr.state] || { label: mr.state, className: 'none' };
     return `<span class="badge ${mr.draft ? 'draft' : state.className}">!${mr.iid} ${mr.draft ? 'Draft' : state.label}</span>`;
-  };
-
-  WB.labelChip = (label) => {
-    const background = HEX_COLOUR.test(label.color || '') ? label.color : '#888888';
-    const text = HEX_COLOUR.test(label.textColor || '') ? label.textColor : '#ffffff';
-    return `<span class="label" style="background:${background};color:${text}">${WB.esc(label.name)}</span>`;
   };
 
   WB.chatBadge = (key) => {
@@ -181,6 +174,7 @@
   });
   // A clone's branches or worktrees changed outside the ticket list (a worktree removed in Settings, say).
   WB.on('folders-changed', loadProjects);
+  WB.on('tickets-changed', () => WB.reloadTickets());
 
   function switchBranch(select) {
     const clone = projects.find((p) => p.project === select.dataset.project);

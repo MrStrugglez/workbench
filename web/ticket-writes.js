@@ -141,13 +141,16 @@
         primary: true,
         run: async (handle) => {
           const note = handle.element.querySelector('[name="note"]').value;
-          await WB.api('/api/board/move', { projectId: ticket.projectId, iid: ticket.iid, column: 'closed', note });
+          await WB.api('/api/tickets/close', { projectId: ticket.projectId, iid: ticket.iid, note });
           WB.toast(`Closed <a href="${WB.esc(ticket.webUrl)}" target="_blank" rel="noopener">#${ticket.iid}</a>.`);
           await done?.();
         },
       }],
     });
   };
+
+  // The Board's New ticket and close (its slot; a no-op when the Board is off).
+  WB.fill('board.writes', { id: 'ticket-writes', order: 10, newTicket: WB.newTicket, closeTicket: WB.closeTicket });
 
   // Testing steps: shows the ticket's current checklist to edit or write. Claude drafts only when you press Draft.
 
