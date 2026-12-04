@@ -32,11 +32,12 @@
 
   const homeView = () => WB.rail.items().find((item) => item.home)?.id || 'workbench';
 
-  function viewFromHash() {
-    const hash = location.hash.slice(1);
-    const found = WB.rail.items().find((item) => item.id === hash || (item.hash || []).some((prefix) => hash.startsWith(prefix)));
-    return found ? found.id : homeView();
-  }
+  const viewFor = (hash) => WB.rail.items().find((item) => item.id === hash || (item.hash || []).some((prefix) => hash.startsWith(prefix)));
+
+  const viewFromHash = () => viewFor(location.hash.slice(1))?.id || homeView();
+
+  // Whether a view answers an address (one of a module that's off doesn't), so a link to it can be left out.
+  WB.opensView = (hash) => Boolean(viewFor(hash.replace(/^#/, '')));
 
   function show(name) {
     if (name === current) return;

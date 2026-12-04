@@ -1,7 +1,7 @@
 """The core App: the data folder, config.json and Settings' values, the chats and their pasted images, the Workbench
 chat, and the server slots (wb_slots) through which modules and features add to them: kinds of chat, what a message
 carries, what Claude's replies are read for, the folders a chat's file links may read, Settings' values and how
-they're saved, and the folders Settings may show in Finder. Features not yet moved into modules (wb_tickets, …) still
+they're saved, the folders Settings may show in Finder, and Claude's agents not to list. Features not yet moved into modules (wb_tickets, …) still
 hang off it as attributes, set by workbench.py."""
 
 import json
@@ -20,6 +20,9 @@ import wb_trace
 import wb_usage
 from wb_chats import ChatManager
 from wb_shared import Conflict, NotFound, find_claude, one_shot
+
+TEMP_FOLDERS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')
+
 
 class App:
     def __init__(self, data):
@@ -154,6 +157,30 @@ class App:
                               'label': wb_agents.step_label(waiting['tool'], waiting['input']), 'at': waiting['at'],
                               **({'input': waiting['input']} if waiting['tool'] == 'AskUserQuestion' else {})})
         return sorted(found, key=lambda item: item.get('at') or 0)
+
+    def agents(self, window_ms):
+        """Claude's agents active in the window (from its logs), each with what Workbench knows of it: the Workbench
+        chat it is (its ticket, its kind, whether it waits for you or works), or the kind of chat whose folder it
+        started in (VS Code, the terminal). Agents run in a temporary folder (test setups) never show, nor the ones the
+        agents.hidden slot names."""
+        hidden = set(self.slots.flat('agents.hidden'))
+        found = [a for a in self.tracker.agents(window_ms)
+                 if a['id'] not in hidden and not (a['cwd'] or '').startswith(TEMP_FOLDERS)]
+        claimed = wb_scopes.claimed_folders()
+        for agent in found:
+            chat = self.chats.get(agent['id'])
+            if not chat:
+                scope = claimed.get((agent['cwd'] or '').rstrip('/'))
+                if scope:
+                    agent['scope'] = scope
+                continue
+            agent.update(source='Workbench', chat=chat.id, ticket=chat.meta.get('ticket'), scope=chat.meta.get('scope'))
+            waiting = chat.waiting_requests()
+            if waiting:
+                agent.update(state='waiting', waiting=[{**w, 'label': wb_agents.step_label(w['tool'], w['input'])} for w in waiting])
+            elif chat.state in ('working', 'starting'):
+                agent['state'] = 'working'
+        return found
 
     def chat_file(self, session_id, path):
         """A file a chat links to or used, as (bytes, content type), or None: one inside a folder the files.roots slot

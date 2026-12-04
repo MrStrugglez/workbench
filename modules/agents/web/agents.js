@@ -5,9 +5,6 @@
 // (#agents/<session> or #agents/<session>/<subagent>), so a link and Back open it. Mounted only while open.
 
 (() => {
-  WB.fill('rail', { id: 'agents', label: 'Agents', icon: 'agents', group: 'watch', order: 10, hash: ['agents/'],
-                    title: "Agents: a map of every agent, and each one's trace" });
-
   // The rail's Agents link shows a Gloop while any Workbench chat works.
   WB.on('chats-loaded', (chats) => {
     const working = chats.filter((c) => c.state === 'working' || c.state === 'starting').length;
@@ -137,13 +134,13 @@
     state.map = null;
     state.element.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     if (mode === 'map') {
-      host.className = 'ag-body map';
+      host.className = 'ag-body ag-mapping';
       state.map = WB.agentMap(host);
       state.traceKey = undefined;
       renderMap();
       return;
     }
-    host.className = 'ag-body trace';
+    host.className = 'ag-body ag-tracing';
     host.innerHTML = `<aside class="ag-side"><div class="ag-tree" id="ag-tree" tabindex="0" aria-label="Agents (arrow keys move)">
         <p class="dash-calm ag-calm"><span class="spinner"></span> Looking for agents…</p></div></aside>
       <section class="ag-main">
@@ -339,7 +336,7 @@
     } else if (agent.state === 'done') now = '<span class="ag-doing idle">Done</span>';
     else now = `<span class="ag-doing idle">Idle ${WB.esc(WB.timeAgo(agent.lastAt))}</span>`;
     const kind = isSub ? `<span class="kind-tag k-sub">${WB.esc(agent.type || 'Subagent')}</span>` : `<span class="kind-tag k-chat">${WB.esc(agent.source || 'Claude')}</span>`;
-    return `<button class="ag-node${isSub ? ' sub' : ''}${picked ? ' on' : ''}" data-pick="${WB.esc(sessionId)}"${isSub ? ` data-sub="${WB.esc(agent.id)}"` : ''} tabindex="-1">
+    return `<button class="ag-node${isSub ? ' ag-sub' : ''}${picked ? ' on' : ''}" data-pick="${WB.esc(sessionId)}"${isSub ? ` data-sub="${WB.esc(agent.id)}"` : ''} tabindex="-1">
       ${orb(isSub ? 'sub' : 'chat', moodOf(agent))}
       <span class="ag-node-text">
         <span class="ag-title" title="${WB.esc(agent.title)}">${WB.esc(agent.title)}</span>
@@ -432,8 +429,8 @@
       ticket ? `<button class="crumb" data-open="${WB.esc(ticket)}" title="Open the ticket">${WB.esc(work.label)}</button>`
         : `<span class="crumb plain">${WB.esc(work.label)}</span>`,
       subagent ? `<button class="crumb c-chat" data-pick="${WB.esc(agent.id)}" title="The chat that started this subagent">${WB.esc(agent.title)}</button>`
-        : `<span class="crumb c-chat here">${WB.esc(agent.title)}</span>`,
-      subagent ? `<span class="crumb c-sub here">${WB.esc(subagent.title)}</span>` : '',
+        : `<span class="crumb c-chat crumb-here">${WB.esc(agent.title)}</span>`,
+      subagent ? `<span class="crumb c-sub crumb-here">${WB.esc(subagent.title)}</span>` : '',
     ].filter(Boolean);
     return `<nav class="crumbs" aria-label="Where this agent is">${parts.join('<span class="crumb-sep">›</span>')}</nav>`;
   }
@@ -532,7 +529,7 @@
     const failed = sub.steps.filter((s) => s.error).length + subFailures(sub.steps);
     const status = sub.status === 'working' ? '<span class="spinner"></span>'
       : failed ? `<span class="tr-badge bad">${failed} failed</span>` : sub.status === 'done' ? '<span class="tr-ok">✓</span>' : '';
-    return `<div class="tr-subcard${open ? ' open' : ''}${sub.status === 'working' ? ' live' : ''}">
+    return `<div class="tr-subcard${open ? ' open' : ''}${sub.status === 'working' ? ' tr-live' : ''}">
       <button class="tr-subcard-head" data-sub-step="${WB.esc(step.id)}" aria-expanded="${open}">
         <span class="chev${open ? '' : ' collapsed'}"><svg class="icon"><use href="#i-chevron"/></svg></span>
         ${orb('sub', sub.status === 'working' ? 'tool' : 'idle')}
@@ -556,7 +553,7 @@
   const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
   const MARKDOWN = /\.(md|markdown|mdx)$/i;
   const baseName = (path) => path.split('/').pop();
-  const fileIcon = (path) => `<span class="file-glyph ${IMAGE.test(path) ? 'img' : MARKDOWN.test(path) ? 'md' : 'txt'}" aria-hidden="true"></span>`;
+  const fileIcon = (path) => `<span class="file-glyph fg-${IMAGE.test(path) ? 'img' : MARKDOWN.test(path) ? 'md' : 'txt'}" aria-hidden="true"></span>`;
 
   // Every file in the trace (subagents' too), with how often it was read and changed, images and markdown first.
   function traceFiles() {

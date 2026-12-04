@@ -1,13 +1,14 @@
-"""The Dashboard: what needs you, where each ticket stands, today in numbers, and token usage."""
+"""The Dashboard: what needs you, the agents at work, where each ticket stands, today in numbers, and token usage."""
 
 import time
 from datetime import date, datetime, time as dtime
 
+import wb_agents
 import wb_control
 import wb_git
 import wb_scopes
 import wb_usage
-from wb_tickets import ticket_for
+from wb_gitlab import ticket_for
 
 
 def dashboard(app):
@@ -99,5 +100,12 @@ def ticket_stages(app, tickets):
     return stages
 
 
+def agents(app, window_ms):
+    """The agents active in the window, each with its project and ticket (its own list, so it doesn't need Agents)."""
+    found = wb_agents.find_work(app.agents(window_ms), app.repos.folders_by_project(), app.tickets.loaded())
+    return {'list': found, 'now': int(time.time() * 1000)}
+
+
 def routes(app):
-    return {'GET /api/dashboard': lambda query: dashboard(app)}
+    return {'GET /api/dashboard': lambda query: dashboard(app),
+            'GET /api/dashboard/agents': lambda query: agents(app, int(query.get('window') or 3 * 3600 * 1000))}

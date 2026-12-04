@@ -1,0 +1,17 @@
+{
+  "name": "agents",
+  "title": "Agents",
+  "about": "A map of every Claude agent of the last day (Workbench's chats, VS Code, the terminal) and each one's trace: what it did, step by step, and the files it used.",
+  "needs": ["repos"],
+  "fills": [],
+  "server": ["server/wb_agents_view.py"],
+  "scripts": ["web/agent-map.js", "web/agents.js"],
+  "styles": ["web/agents.css"],
+  "icons": "web/icons.svg",
+  "views": [{ "id": "agents", "label": "Agents", "icon": "agents", "group": "watch", "order": 10, "hash": ["agents/"],
+              "title": "Agents: a map of every agent, and each one's trace" }],
+  "routes": ["GET /api/agents", "GET /api/agents/file", "GET /api/agents/trace"],
+  "offers": [],
+  "data": [],
+  "config": ["hiddenAgents"]
+}

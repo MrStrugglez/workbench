@@ -46,8 +46,8 @@
 
   async function loadAgents() {
     try {
-      const result = await WB.api(`/api/agents?window=${AGENTS_WINDOW_MS}`);
-      state.agents = result.agents;
+      const result = await WB.api(`/api/dashboard/agents?window=${AGENTS_WINDOW_MS}`);
+      state.agents = result.list;
       state.now = result.now;
       renderAgents();
       renderKpis();
@@ -154,7 +154,8 @@
         ? `<span class="agent-doing">${WB.esc(agent.activity.label)}</span><span class="agent-for">${duration(state.now - agent.activity.at)}</span>`
         : `<span class="agent-doing idle">Idle ${WB.esc(WB.timeAgo(agent.lastAt))}</span>`;
     const subagents = agent.subagents.filter((s) => isLive(s) || state.now - (s.lastAt || 0) < RECENT_SUBAGENT_MS);
-    return `<div class="agent state-${agent.state}" data-trace="${WB.esc(agent.id)}" title="Show what it did, step by step">
+    const traced = WB.opensView(`#agents/${agent.id}`);
+    return `<div class="agent state-${agent.state}${traced ? ' traced' : ''}" data-trace="${WB.esc(agent.id)}"${traced ? ' title="Show what it did, step by step"' : ''}>
       <div class="agent-main">
         ${WB.gloop.html(WB.gloop.moodOf(agent), { size: 22, seed: WB.gloop.seedOf(agent.id) })}
         <div class="agent-name"><div class="agent-title" title="${WB.esc(agent.title)}">${WB.esc(agent.title)}</div>
@@ -307,8 +308,9 @@
     }
     if (event.target.closest('a')) return;
     const trace = event.target.closest('[data-trace]');
-    if (trace) {
-      location.hash = `#agents/${trace.dataset.trace}${trace.dataset.sub ? `/${trace.dataset.sub}` : ''}`;
+    const traceHash = trace && `#agents/${trace.dataset.trace}${trace.dataset.sub ? `/${trace.dataset.sub}` : ''}`;
+    if (traceHash && WB.opensView(traceHash)) {
+      location.hash = traceHash;
       return;
     }
     const target = event.target.closest('[data-open]');

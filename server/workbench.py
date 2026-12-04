@@ -26,7 +26,6 @@ from urllib.parse import parse_qs, urlparse
 SERVER_FOLDER = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [SERVER_FOLDER, os.path.join(SERVER_FOLDER, 'lib')]
 
-import wb_agents_view  # noqa: E402
 import wb_app  # noqa: E402
 import wb_board  # noqa: E402
 import wb_branch  # noqa: E402
@@ -55,7 +54,7 @@ VERSION = 3
 # handler(body)}, and may have fills(app), returning {'slot name': function} (wb_slots), as a module's files do. A path
 # ending in * is a prefix; its handler finds the rest of the path in query['*'].
 FEATURES = (wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
-            wb_board, wb_dashboard, wb_agents_view, wb_branch, wb_lessons, wb_loose, wb_flow,
+            wb_board, wb_dashboard, wb_branch, wb_lessons, wb_loose, wb_flow,
             wb_ticket_cost, wb_control)
 WEB_FOLDER = os.path.join(os.path.dirname(SERVER_FOLDER), 'web')
 STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',

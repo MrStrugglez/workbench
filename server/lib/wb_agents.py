@@ -14,6 +14,8 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from wb_gitlab import ticket_for
+
 PROJECTS = os.path.expanduser('~/.claude/projects')
 IDLE_AFTER_MS = 3 * 60 * 1000
 KEEP_STEPS_MS = 12 * 60 * 60 * 1000
@@ -272,3 +274,13 @@ def describe(agent_id, log, now, since):
         'cost': log.cost,
         'segments': segments,
     }
+
+
+def find_work(agents, project_of, tickets):
+    """Gives each agent its project (from the folder it runs in: {folder: project}) and, unless it's a Workbench chat
+    or started in a kind of chat's own folder, the ticket its branch belongs to."""
+    for agent in agents:
+        agent['project'] = project_of.get(os.path.realpath(agent['cwd'] or '')) or project_of.get(agent['cwd'])
+        if not agent.get('chat') and not agent.get('scope'):
+            agent['ticket'] = ticket_for(tickets, agent['project'], agent['branch'])
+    return agents

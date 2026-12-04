@@ -274,19 +274,6 @@ def clean_description(text):
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 
-def ticket_for(tickets, project, branch):
-    """The ticket a session is about, from its clone and branch (the MR's branch, or one named <iid>-…)."""
-    if not project or not branch:
-        return None
-    for ticket in tickets:
-        if ticket['project'] != project:
-            continue
-        mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
-        if branch == (mr or {}).get('sourceBranch') or branch.startswith(f"{ticket['iid']}-"):
-            return f"{ticket['projectId']}-{ticket['iid']}"
-    return None
-
-
 def ticket_context(ticket, workspace):
     """What a ticket's chat knows from the start, so the first message can be short or empty."""
     description = clean_description(ticket.get('description') or '') or '(no description)'

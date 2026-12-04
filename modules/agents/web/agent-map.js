@@ -409,8 +409,8 @@
         const orbit = make('g', { class: 'an-orbit' });
         orbit.append(make('circle', { class: 'orb-track', r: r + 7 }), make('circle', { class: 'orb-dot', cx: r + 7, r: data.kind === 'sub' ? 1.8 : 2.6 }));
         const dots = make('g', { class: 'an-thoughts', transform: `translate(${f(r * 0.55)},${f(-r * 1.05)})` });
-        dots.append(make('circle', { class: 'th th0', r: 1.8 }), make('circle', { class: 'th th1', cx: 5, cy: -6, r: 2.5 }),
-          make('circle', { class: 'th th2', cx: 11, cy: -13, r: 3.4 }));
+        dots.append(make('circle', { class: 'an-th an-th0', r: 1.8 }), make('circle', { class: 'an-th an-th1', cx: 5, cy: -6, r: 2.5 }),
+          make('circle', { class: 'an-th an-th2', cx: 11, cy: -13, r: 3.4 }));
         scale.append(
           make('circle', { class: 'an-halo', r: r * 2.5 }),
           ripples, orbit,
@@ -436,8 +436,8 @@
     function paint(node) {
       const { data, element } = node;
       const mood = data.mood || 'idle';
-      element.setAttribute('class', `an an-${data.kind} st-${data.state || 'idle'} mood-${mood}${data.actions?.length ? ' can-open' : ''}`
-        + `${node.isNew ? ' an-new' : ''}${element.classList.contains('lit') ? ' lit' : ''}`);
+      element.setAttribute('class', `an-node an-${data.kind} st-${data.state || 'idle'} mood-${mood}${data.actions?.length ? ' can-open' : ''}`
+        + `${node.isNew ? ' an-new' : ''}${element.classList.contains('amap-lit') ? ' amap-lit' : ''}`);
       if (data.kind === 'hub') {
         const icon = element.querySelector('.hub-icon');
         icon.setAttribute('d', ICONS[data.icon] || ICONS.branch);
@@ -658,7 +658,7 @@
     }
 
     function onPointerDown(event) {
-      if (event.button !== 0 || !view || event.target.closest('.an')) return;
+      if (event.button !== 0 || !view || event.target.closest('.an-node')) return;
       pan = { x: event.clientX, y: event.clientY, view: { ...view }, moved: false };
     }
 
@@ -670,7 +670,7 @@
       if (!pan.moved) {
         pan.moved = true;
         if (!pan.node) autoFit = false;
-        root.classList.add(pan.node ? 'grabbing' : 'panning');
+        root.classList.add(pan.node ? 'amap-grabbing' : 'amap-panning');
         hideCard();
         if (pan.node) { held = pan.node; tween = null; }
       }
@@ -691,7 +691,7 @@
         held = null;
         settle(true, 0.35);
       }
-      root.classList.remove('panning', 'grabbing');
+      root.classList.remove('amap-panning', 'amap-grabbing');
       pan = null;
     }
 
@@ -711,13 +711,13 @@
           }
         }
       }
-      for (const node of nodes.values()) node.element.classList.toggle('lit', family.has(node.data.id));
-      for (const edge of edges.values()) edge.element.classList.toggle('lit', family.has(edge.from) && family.has(edge.to));
-      root.classList.add('focus');
+      for (const node of nodes.values()) node.element.classList.toggle('amap-lit', family.has(node.data.id));
+      for (const edge of edges.values()) edge.element.classList.toggle('amap-lit', family.has(edge.from) && family.has(edge.to));
+      root.classList.add('amap-focus');
     }
 
     function unlight() {
-      root.classList.remove('focus');
+      root.classList.remove('amap-focus');
     }
 
     function showCard(id) {
@@ -781,7 +781,7 @@
     });
     const fitAgain = () => { autoFit = true; fit(); };
     root.querySelector('[data-fit]').addEventListener('click', fitAgain);
-    svg.addEventListener('dblclick', (event) => { if (!event.target.closest('.an')) fitAgain(); });
+    svg.addEventListener('dblclick', (event) => { if (!event.target.closest('.an-node')) fitAgain(); });
     svg.addEventListener('wheel', onWheel, { passive: false });
     svg.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);

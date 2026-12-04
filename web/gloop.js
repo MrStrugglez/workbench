@@ -320,7 +320,7 @@
   const SPARK = 'M0,-6 L1.4,-1.4 L6,0 L1.4,1.4 L0,6 L-1.4,1.4 L-6,0 L-1.4,-1.4Z';
   let nextSeed = 1;
 
-  // An agent's mood from what it's doing (an agent from /api/agents, or a subagent).
+  // An agent's mood from what it's doing (an agent from Claude's agent list, or a subagent).
   function moodOf(agent) {
     if (agent.state === 'waiting') return 'waiting';
     if (agent.state === 'done') return 'done';
