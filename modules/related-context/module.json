@@ -1,0 +1,15 @@
+{
+  "name": "related-context",
+  "title": "Related context",
+  "about": "Tells a ticket's chat, when it starts, about the ticket's linked issues and merge requests and earlier merges that changed the same files.",
+  "needs": ["tickets"],
+  "fills": [],
+  "server": ["server/wb_context.py"],
+  "scripts": [],
+  "styles": [],
+  "views": [],
+  "routes": [],
+  "offers": [],
+  "data": [],
+  "config": []
+}

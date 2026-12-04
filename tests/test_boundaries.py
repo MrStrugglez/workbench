@@ -29,7 +29,7 @@ CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications',
 # Feature files still in server/ and web/, waiting for their module's phase.
 NOT_YET_MOVED = {
     'server/wb_clones.py', 'server/wb_commits.py',
-    'server/wb_compare.py', 'server/wb_context.py',
+    'server/wb_compare.py',
     'server/wb_lessons.py',
     'server/wb_review_tabs.py', 'server/wb_reviews.py',
     'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_writes.py',

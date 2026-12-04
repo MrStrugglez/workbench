@@ -3,14 +3,14 @@ lists the ticket's linked issues and merge requests (GitLab) and earlier merges 
 files the ticket's branch changes (local git history), one line each with a link.
 
 Looking it up must not hold up a chat: a chat waits a few seconds at most, and what isn't ready by then is left out.
-Each ticket's block is kept for ten minutes, so a slow lookup is there for the next chat."""
+Each ticket's block is kept for ten minutes, so a slow lookup is there for the next chat. It fills tickets' ticket.context
+slot."""
 
 import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as Timeout
 
-import wb_compare
 import wb_git
 import wb_gitlab
 
@@ -28,6 +28,10 @@ MERGE_SUBJECT = re.compile(r"^Merge (branch|remote-tracking branch) ")
 _pool = ThreadPoolExecutor(max_workers=4)
 _lock = threading.Lock()
 _lookups = {}  # ticket key -> (when it started, its future)
+
+
+def fills(app):
+    return {'ticket.context': for_chat}
 
 
 def for_chat(ticket, workspace):
@@ -99,7 +103,7 @@ def earlier_merges(ticket, workspace):
     head = next((ref for ref in (f'refs/heads/{branch}', f'refs/remotes/origin/{branch}') if wb_git.ref_exists(repo, ref)), None)
     if not head:
         return []
-    target = wb_compare.target_ref(repo, workspace.get('target') or _target(ticket, repo))
+    target = wb_git.target_ref(repo, workspace.get('target') or _target(ticket, repo))
     base = wb_git.git(repo, 'merge-base', target, head, timeout=GIT_TIMEOUT_SECONDS).strip()
     files = [f for f in wb_git.git(repo, 'diff', '--name-only', base, head, timeout=GIT_TIMEOUT_SECONDS).splitlines() if f]
     if not files:

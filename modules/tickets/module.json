@@ -5,5 +5,5 @@
   "inPlace": true,
   "needs": [],
   "fills": [],
-  "offers": ["ticket.header"]
+  "offers": ["ticket.header", "ticket.context"]
 }

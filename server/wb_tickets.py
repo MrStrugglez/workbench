@@ -7,7 +7,6 @@ import re
 from urllib.parse import urlparse
 
 import wb_compare
-import wb_context
 import wb_git
 import wb_gitlab
 import wb_images
@@ -218,7 +217,7 @@ class Tickets:
         prompt = (body.get('prompt') or '').strip()
         if prompt or wb_images.Images.clean(body.get('images')):
             chat = self.app.chats.create(f'{project_id}-{iid}', folder, f"#{iid} {ticket['title']}", body.get('mode', 'default'),
-                                         facts=ticket_context(ticket, {'branch': branch, 'place': where, 'repo': repo}))
+                                         facts=ticket_context(self.app, ticket, {'branch': branch, 'place': where, 'repo': repo}))
         first_message = (lambda: self.app.deliver(chat, {'text': prompt, 'images': body.get('images'), 'refs': body.get('refs')}, 'start')) if chat else None
         if created:
             worktrees.set_up(repo, ticket['project'], folder, first_message)
@@ -239,7 +238,7 @@ class Tickets:
         workspace = self.require_repo(project_id, iid)
         self.require_checked_out(workspace)
         chat = self.app.chats.create(workspace['key'], workspace['folder'], f"#{iid} {ticket['title']}", body.get('mode', 'default'),
-                                     facts=ticket_context(ticket, workspace))
+                                     facts=ticket_context(self.app, ticket, workspace))
         self.app.deliver(chat, body)
         return {'chatId': chat.id}
 
@@ -252,7 +251,7 @@ class Tickets:
         if not chat or chat.meta.get('ticket') != key or not same_folder(chat.meta['cwd'], workspace['folder']):
             found = [c for c in chats.for_ticket(key) if same_folder(c.meta['cwd'], workspace['folder'])]
             chat = found[0] if found else chats.create(key, workspace['folder'], f"#{ticket['iid']} {ticket['title']}",
-                                                       facts=ticket_context(ticket, workspace))
+                                                       facts=ticket_context(self.app, ticket, workspace))
         return chat
 
 
@@ -273,12 +272,13 @@ def clean_description(text):
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 
-def ticket_context(ticket, workspace):
-    """What a ticket's chat knows from the start, so the first message can be short or empty."""
+def ticket_context(app, ticket, workspace):
+    """What a ticket's chat knows from the start, so the first message can be short or empty. Modules may add to it
+    through the ticket.context slot (fill(ticket, workspace) → text, '' for nothing)."""
     description = clean_description(ticket.get('description') or '') or '(no description)'
     if len(description) > TICKET_CONTEXT_LIMIT:
         description = description[:TICKET_CONTEXT_LIMIT] + '\n… (cut short; it is on GitLab in full)'
-    related = wb_context.for_chat(ticket, workspace)
+    related = '\n\n'.join(text for text in app.slots.call('ticket.context', ticket, workspace) if text)
     return (f"This chat is about GitLab ticket #{ticket['iid']} in {ticket['project']}: {ticket['title']}\n"
             f"Ticket: {ticket['webUrl']}\nThe branch {workspace['branch']} is checked out in the working directory.\n"
             + (f"The working directory is a git worktree of {workspace['repo']}, made for this ticket: files git ignores "
