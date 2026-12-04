@@ -165,7 +165,7 @@ class LooseEnds:
         with self.lock:
             if not force and self.cache['value'] and time.time() - self.cache['at'] < GIT_SECONDS:
                 return self.cache['value']
-            repos = sorted(self.app.repos_by_project().items())
+            repos = sorted(self.app.repos.by_project().items())
             with ThreadPoolExecutor(max_workers=8) as pool:
                 facts = pool.submit(self.gitlab_facts, force)
                 scans = list(pool.map(lambda item: scan_clone(*item), repos))
@@ -188,7 +188,7 @@ class LooseEnds:
         with ThreadPoolExecutor(max_workers=5) as pool:
             futures = {name: pool.submit(wb_gitlab.api_pages, path, 2) for name, path in calls.items()}
             futures['reviews'] = pool.submit(review_requests)
-            tickets = pool.submit(self.app.loaded_tickets)
+            tickets = pool.submit(self.app.tickets.loaded)
             for name, future in futures.items():
                 try:
                     found[name] = future.result()
@@ -279,7 +279,7 @@ class LooseEnds:
     def delete_branches(self, body):
         """Deletes the leftover branches asked for, after checking again that each still is one."""
         repo = body.get('repo') or ''
-        project = next((p for p, r in self.app.repos_by_project().items() if r == repo), None)
+        project = next((p for p, r in self.app.repos.by_project().items() if r == repo), None)
         if not project:
             raise ValueError("That isn't a clone Workbench knows.")
         with self.lock:

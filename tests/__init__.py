@@ -8,5 +8,6 @@ import os
 import sys
 
 SERVER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'server')
-if SERVER not in sys.path:
-    sys.path.insert(0, SERVER)
+for folder in (os.path.join(SERVER, 'lib'), SERVER):
+    if folder not in sys.path:
+        sys.path.insert(0, folder)

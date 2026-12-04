@@ -165,3 +165,10 @@ class Feed:
                 agent['state'] = 'done'
             subagents.append(agent)
         return subagents
+
+
+def routes(app):
+    feed = Feed()
+    return {
+        'GET /api/office': lambda query: feed.agents(int(query.get('window') or 3600 * 1000), int(query.get('since') or 0)),
+    }

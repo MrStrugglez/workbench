@@ -44,7 +44,7 @@ class Files:
 
 def repos(app):
     return sorted(({'name': os.path.basename(path), 'path': path, 'project': project}
-                   for project, path in app.repos_by_project().items()), key=lambda repo: repo['name'])
+                   for project, path in app.repos.by_project().items()), key=lambda repo: repo['name'])
 
 
 def _rank(rel, needle):
@@ -90,7 +90,7 @@ def _file_note(known, ref):
 
 def _ticket_note(app, ref):
     try:
-        ticket = app.ticket(int(ref.get('projectId')), int(ref.get('iid')))
+        ticket = app.tickets.ticket(int(ref.get('projectId')), int(ref.get('iid')))
     except Exception:  # noqa: BLE001 — a ticket that's gone or closed is simply left out
         return None
     description = (ticket.get('description') or '(no description)').strip()

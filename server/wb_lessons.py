@@ -54,8 +54,8 @@ def stats(review):
 
 def project_reviews(app, project_id):
     """iid -> review, for every ticket in the project with a review file."""
-    names = (name[:-5] for name in sorted(os.listdir(app.reviews.folder)) if name.endswith('.json'))
-    return {int(key.split('-')[1]): app.reviews.load(key) for key in names
+    names = (name[:-5] for name in sorted(os.listdir(app.review.store.folder)) if name.endswith('.json'))
+    return {int(key.split('-')[1]): app.review.store.load(key) for key in names
             if re.fullmatch(rf'{project_id}-\d+', key)}
 
 
@@ -101,7 +101,7 @@ Reply with only a JSON array, no code fence: [{{"line": "- ...", "why": "one sho
 
 The comments:
 {comments}"""
-    answer = one_shot(prompt, repo or app.general_folder(), 'sonnet', 'the lessons')
+    answer = one_shot(prompt, repo or app.general.folder(), 'sonnet', 'the lessons')
     try:
         items = json.loads(answer[answer.find('['):answer.rfind(']') + 1])
     except ValueError:
@@ -161,7 +161,7 @@ def with_lesson(text, line):
 def routes(app):
 
     def clone(project_id, iid):
-        return app.repos_by_project().get(app.ticket(project_id, iid)['project'])
+        return app.repos.by_project().get(app.tickets.ticket(project_id, iid)['project'])
 
     def overview(query):
         """The ticket's numbers, its project's, the lessons found last time and where they'd go."""
@@ -170,7 +170,7 @@ def routes(app):
         present = set(read_claude_md(repo).splitlines()) if repo else set()
         found = app._load('lessons.json').get(str(project_id)) or {}
         titles = {t['iid']: t['title'] for t in wb_gitlab.tickets() if t['projectId'] == project_id}
-        return {'ticket': stats(app.reviews.load(f'{project_id}-{iid}')), 'project': project_stats(app, project_id, titles),
+        return {'ticket': stats(app.review.store.load(f'{project_id}-{iid}')), 'project': project_stats(app, project_id, titles),
                 'lessons': [{**lesson, 'added': lesson['line'] in present} for lesson in found.get('lessons') or []],
                 'foundAt': found.get('at'), 'claudeMd': os.path.join(repo, 'CLAUDE.md') if repo else None}
 

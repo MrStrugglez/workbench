@@ -14,7 +14,7 @@ from urllib.parse import quote, unquote
 GLAB_CANDIDATES = ('glab', '/opt/homebrew/bin/glab', '/usr/local/bin/glab')
 GLAB_TIMEOUT_SECONDS = 60
 # With WORKBENCH_OFFLINE=1 (the boot tests) a stand-in glab answers from fixtures, so nothing reaches GitLab.
-OFFLINE_GLAB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tests', 'offline', 'glab')
+OFFLINE_GLAB = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tests', 'offline', 'glab'))
 
 
 AUTH_FAILURES = ('401', 'unauthorized', 'unauthenticated', 'not authenticated', 'no token', 'auth login', 'invalid token',

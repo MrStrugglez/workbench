@@ -3,6 +3,8 @@ in any one repo), so Claude can read every repo, and the agent map never ties th
 
 import os
 
+import wb_control
+
 
 def folder(roots, repos, chosen=''):
     """The folder you chose in Settings; else your first clones folder, else the folder all the clones share, else
@@ -33,3 +35,30 @@ def facts(repos_by_project, workbench_root):
     return f"""The local clones (GitLab project: folder):
 {lines or '- (none found yet)'}
 - Workbench, this app: {workbench_root}"""
+
+
+class General:
+    def __init__(self, app):
+        self.app = app
+
+    def folder(self):
+        config = self.app.config()
+        return folder(config['roots'], self.app.repos.by_project().values(), config.get('generalFolder', ''))
+
+    def info(self):
+        return {'root': self.folder(), 'chats': [chat.summary() for chat in self.app.chats.for_scope('general')]}
+
+    def new_chat(self, body):
+        text = (body.get('text') or '').strip()
+        chat = self.app.chats.create(None, self.folder(), text[:60] or 'Chat', body.get('mode', 'default'),
+                                     facts=facts(self.app.repos.by_project(), wb_control.ROOT), scope='general')
+        self.app.deliver(chat, body)
+        return {'chatId': chat.id}
+
+
+def routes(app):
+    general = app.general
+    return {
+        'GET /api/general': lambda query: general.info(),
+        'POST /api/general/chat': general.new_chat,
+    }

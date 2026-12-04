@@ -36,8 +36,9 @@ function run(paths) {
 
 CONTEXT = f"""This chat changes Workbench itself, the app the user is talking to you in. It lives in {ROOT}, which isn't
 a git repo:
-- server/: Python 3.9, standard library only. workbench.py routes the API and holds the App; each wb_*.py owns one job,
-  described in its docstring.
+- server/: Python 3.9, standard library only. workbench.py starts the server and holds the route table, wb_app.py is
+  the core App, lib/ holds shared libraries (git, GitLab, Claude's logs); each wb_*.py owns one job, described in its
+  docstring.
 - web/: plain HTML, CSS and JavaScript, no build step or libraries. app.js and views.js are shared; each view or panel
   has its own file. web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the port
   rather than editing it.
@@ -58,7 +59,7 @@ def files_changed_since(started_at):
     app_binary = os.path.join(ROOT, 'Workbench.app', 'Contents', 'MacOS', 'Workbench')
     app_built = os.path.getmtime(app_binary) if os.path.exists(app_binary) else 0
     return {
-        'server': newest('server/*.py') > started_at,
+        'server': newest('server/**/*.py') > started_at,
         'web': newest('web/**/*') * 1000,
         'app': newest('mac/*') > app_built,
     }
@@ -136,7 +137,7 @@ def page_failure(why):
 
 
 def routes(app):
-    """Routes the control centre adds without touching workbench.py (see FEATURE_MODULES there)."""
+    """The control centre's checks (its other routes are core's, in workbench.py)."""
     return {
         'POST /api/workbench/tests': lambda body: run_tests(),
         'POST /api/workbench/check-page': lambda body: check_page(),

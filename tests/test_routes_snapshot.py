@@ -2,7 +2,6 @@
 the code before the restructure) must still be served. `current_routes` reads them from the code; when the routes
 move (the route table, then modules), it changes with them and the snapshot doesn't."""
 
-import ast
 import os
 import unittest
 from unittest import mock
@@ -18,31 +17,9 @@ def snapshot():
         return [line.strip() for line in file if line.strip() and not line.startswith('#')]
 
 
-def handler_routes():
-    """'GET /api/x' for each path the handler's get() and post() compare against ('/api/images/*' for a prefix)."""
-    with open(workbench.__file__, encoding='utf-8') as file:
-        tree = ast.parse(file.read())
-    routes = set()
-    for function in ast.walk(tree):
-        if not isinstance(function, ast.FunctionDef) or function.name not in ('get', 'post'):
-            continue
-        method = function.name.upper()
-        for node in ast.walk(function):
-            if (isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == 'path'
-                    and isinstance(node.ops[0], ast.Eq) and isinstance(node.comparators[0], ast.Constant)):
-                routes.add(f'{method} {node.comparators[0].value}')
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'startswith'
-                    and isinstance(node.func.value, ast.Name) and node.func.value.id == 'path'
-                    and isinstance(node.args[0], ast.Constant)):
-                routes.add(f'{method} {node.args[0].value}*')
-    return routes
-
-
 def current_routes():
-    routes = handler_routes()
-    for module in workbench.FEATURE_MODULES:
-        routes.update(module.routes(mock.MagicMock()))
-    return routes
+    """The route table workbench.py serves, plus the page itself (a static file, served before the table)."""
+    return set(workbench.route_table(mock.MagicMock(), {})) | {'GET /'}
 
 
 class RoutesSnapshotTest(unittest.TestCase):

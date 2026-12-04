@@ -1,0 +1,133 @@
+"""Committing, pushing and the merge request for a ticket's branch: plain git and glab, no Claude. Claude only drafts
+the commit message or the MR's description, and only when you ask."""
+
+import os
+import re
+
+import wb_compare
+import wb_git
+import wb_gitlab
+from wb_shared import Conflict, one_shot
+
+DRAFT_DIFF_LIMIT = 60000
+COMMIT_DIFF_LIMIT = 30000
+DEFAULT_MR_FORMAT = """Related to #<iid>
+
+- <One short line per change a reviewer should know about.>
+
+How to test: see #<iid>."""
+
+
+def with_local_branch(app, project_id, iid):
+    workspace = app.tickets.require_repo(project_id, iid)
+    if not workspace['localBranch']:
+        raise Conflict('Start work on the ticket first: there is no local branch.')
+    return workspace
+
+
+def mr_draft(app, body):
+    project_id, iid = int(body['projectId']), int(body['iid'])
+    ticket = app.tickets.ticket(project_id, iid)
+    workspace = with_local_branch(app, project_id, iid)
+    repo, branch = workspace['repo'], workspace['branch']
+    target_ref = wb_compare.target_ref(repo, body.get('target') or workspace['target'])
+    base = wb_git.merge_base(repo, target_ref, branch)
+
+    commits = wb_git.commits_between(repo, base, branch)
+    if body.get('draft') is False:
+        return {'title': ticket['title'], 'commits': commits}
+    stat = wb_git.git(repo, 'diff', '--stat', base, branch)
+    patch = wb_git.git(repo, 'diff', '--no-color', base, branch)
+    if len(patch) > DRAFT_DIFF_LIMIT:
+        patch = patch[:DRAFT_DIFF_LIMIT] + '\n… (diff cut short)'
+
+    prompt = (
+        'Write the description of a GitLab merge request. Follow this format and its rules exactly:\n\n'
+        f"{mr_format(workspace['folder'] or repo)}\n\n"
+        f"The ticket: #{iid} {ticket['title']} ({ticket['project']}).\n"
+        f'Commits:\n' + '\n'.join(f"- {c['subject']}" for c in commits) + '\n\n'
+        f'Changed files:\n{stat}\n\nThe diff:\n{patch}\n\n'
+        'Reply with the description only: no preamble and no code fence around it.'
+    )
+    return {'title': ticket['title'], 'description': one_shot(prompt, repo, 'sonnet', 'the description'), 'commits': commits}
+
+
+def mr_format(repo):
+    try:
+        with open(os.path.join(repo, '.claude', 'skills', 'mr', 'SKILL.md'), encoding='utf-8') as file:
+            text = file.read()
+        section = re.search(r'^## The MR\n(.*?)(?=^## )', text, re.DOTALL | re.MULTILINE)
+        if section:
+            return section.group(1).strip()
+    except OSError:
+        pass
+    return DEFAULT_MR_FORMAT
+
+
+def mr_create(app, body):
+    project_id, iid = int(body['projectId']), int(body['iid'])
+    ticket = app.tickets.ticket(project_id, iid)
+    workspace = with_local_branch(app, project_id, iid)
+    if workspace['mr']:
+        raise Conflict(f"!{workspace['mr']['iid']} is already open for this ticket.")
+    title, description = body['title'].strip(), body['description'].strip()
+    target = (body.get('target') or workspace['target']).strip()
+    if not title or not description:
+        raise Conflict('The MR needs a title and a description.')
+
+    wb_git.push(workspace['repo'], workspace['branch'])
+    created = wb_gitlab.create_merge_request(workspace['repo'], ticket['project'], workspace['branch'], target, title, description)
+    wb_gitlab.forget_tickets()
+    return created
+
+
+def push(app, body):
+    workspace = with_local_branch(app, int(body['projectId']), int(body['iid']))
+    wb_git.push(workspace['repo'], workspace['branch'])
+    wb_gitlab.forget_tickets()
+    return {'ok': True}
+
+
+def commit(app, body):
+    workspace = app.tickets.require_repo(int(body['projectId']), int(body['iid']))
+    app.tickets.require_checked_out(workspace)
+    message = (body.get('message') or '').strip()
+    if not message:
+        raise Conflict('Write a commit message.')
+    if not wb_git.uncommitted_files(workspace['folder']):
+        raise Conflict('There is nothing to commit.')
+    commit_hash, subject = wb_git.commit_all(workspace['folder'], message)
+    if body.get('push'):
+        wb_git.push(workspace['repo'], workspace['branch'])
+        wb_gitlab.forget_tickets()
+    return {'hash': commit_hash, 'subject': subject}
+
+
+def commit_draft(app, body):
+    """A commit message for the uncommitted work, from one small request to a small model with no tools."""
+    workspace = app.tickets.require_repo(int(body['projectId']), int(body['iid']))
+    repo = workspace['folder'] or workspace['repo']
+    patch = wb_git.git(repo, 'diff', 'HEAD', '-M', '--no-color', check=False)
+    untracked = wb_git.git(repo, 'ls-files', '--others', '--exclude-standard').split()
+    if len(patch) > COMMIT_DIFF_LIMIT:
+        patch = patch[:COMMIT_DIFF_LIMIT] + '\n… (diff cut short)'
+    recent = wb_git.git(repo, 'log', '-10', '--no-merges', '--format=%s', check=False).strip()
+    prompt = (
+        'Write a git commit message for these changes. One subject line in the imperative mood, at most 72 '
+        'characters, in the same style as the recent subjects below; add a short body after a blank line only if '
+        'the subject alone would leave out something important.\n\n'
+        f'Recent subjects:\n{recent}\n\n'
+        + (f'New files:\n' + '\n'.join(untracked[:100]) + '\n\n' if untracked else '')
+        + f'The diff:\n{patch}\n\nReply with the message only: no preamble, no quotes, no code fence.'
+    )
+    return {'message': one_shot(prompt, repo, 'haiku', 'the commit message')}
+
+
+def routes(app):
+    return {
+        'POST /api/commit': lambda body: commit(app, body),
+        'POST /api/commit/draft': lambda body: commit_draft(app, body),
+        'POST /api/push': lambda body: push(app, body),
+        'POST /api/mr/draft': lambda body: mr_draft(app, body),
+        'POST /api/mr/create': lambda body: mr_create(app, body),
+    }

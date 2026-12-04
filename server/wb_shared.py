@@ -1,6 +1,6 @@
-"""What workbench.py and the feature modules beside it share: the errors the API answers with, reading a ticket's ids
-from a request, and Claude Code's CLI (finding it, and one-shot drafts). workbench.py runs as the main script, so
-modules can't import it; they import these from here."""
+"""What workbench.py and the feature files beside it share: the errors the API answers with, a non-JSON answer (Raw),
+reading a ticket's ids from a request, comparing folders, and Claude Code's CLI (finding it, and one-shot drafts).
+workbench.py runs as the main script, so feature files can't import it; they import these from here."""
 
 import os
 import re
@@ -49,3 +49,14 @@ def one_shot(prompt, repo, model, what):
     if result.returncode != 0 or not result.stdout.strip():
         raise Conflict(f'Claude could not draft {what}: {(result.stderr or result.stdout).strip()[:500]}')
     return result.stdout.strip()
+
+
+def same_folder(a, b):
+    return os.path.realpath(a) == os.path.realpath(b)
+
+
+class Raw:
+    """A route's answer that isn't JSON: bytes and their content type."""
+
+    def __init__(self, body, content_type):
+        self.body, self.content_type = body, content_type

@@ -11,7 +11,7 @@ from wb_shared import ticket_ids
 
 def routes(app):
     def health_of(values, fetch=False):
-        return {'health': health(app.locate(*ticket_ids(values)), fetch)}
+        return {'health': health(app.tickets.locate(*ticket_ids(values)), fetch)}
 
     return {
         'GET /api/branch-health': health_of,
