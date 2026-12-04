@@ -1,6 +1,6 @@
 """How features not yet moved into modules reach the worktrees module: app.worktrees is its service while it's on.
 With it off a ticket's branch can only be checked out in your clone: there's no worktree to find, open or lend from.
-Goes when tickets and loose ends have moved (each then names worktrees in its needs and asks app.service)."""
+Goes when tickets have moved (it then names worktrees in its needs and asks app.service)."""
 
 import wb_git
 from wb_shared import Conflict

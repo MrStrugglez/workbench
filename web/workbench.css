@@ -1755,26 +1755,6 @@ label.set-row { cursor: pointer; }
 .stage-title.stage-awaiting span { background: rgba(31, 136, 61, 0.15); color: var(--ok); }
 .stage-title.stage-merged span { background: rgba(130, 80, 223, 0.15); color: #8250df; }
 
-/* Loose ends view (loose.js) */
-/* Loose ends: the dashboard's cards and rows, one card per part; Clean up is a card that folds. */
-.view-pane[data-pane="loose"] { background: var(--bg-soft); }
-.loose { max-width: 1100px; }
-.loose .card-head { margin: 0; }
-#loose-body { display: flex; flex-direction: column; gap: 12px; }
-.loose-note { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 12px; }
-.loose-row .need-what .badge { margin-left: 4px; font-weight: 500; vertical-align: 1px; }
-.loose-row .need-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
-.loose-row .need-actions { flex-wrap: wrap; justify-content: flex-end; }
-.loose-row .need-actions a.button { text-decoration: none; color: inherit; }
-.loose-row.kind-uncommitted .need-mark, .loose-row.kind-unpushed .need-mark { background: var(--warn-soft); color: var(--warn); }
-.loose-row.kind-review .need-mark { background: var(--accent-soft); color: var(--accent); }
-.loose-row.kind-finished .need-mark { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
-.loose-row.kind-draft .need-mark, .loose-row.kind-stale .need-mark { background: var(--bg-strong); color: var(--muted); }
-.loose-cleanup summary { cursor: pointer; font-size: 13px; font-weight: 700; }
-.loose-cleanup summary .card-sub { margin-left: 4px; }
-.loose-cleanup .need:first-of-type { margin-top: 8px; }
-.loose-cleanup .need { padding: 5px 0; }
-.loose-branch-list { max-height: 260px; overflow: auto; margin: 0; font-size: 12px; }
 
 /* Branch health (branch.js) */
 /* The chip on the ticket header when the branch is behind its target, and its dialog. */

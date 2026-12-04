@@ -30,13 +30,13 @@ CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications',
 NOT_YET_MOVED = {
     'server/wb_board.py', 'server/wb_branch.py', 'server/wb_clones.py', 'server/wb_commits.py',
     'server/wb_compare.py', 'server/wb_context.py', 'server/wb_dashboard.py', 'server/wb_flow.py',
-    'server/wb_lessons.py', 'server/wb_loose.py',
+    'server/wb_lessons.py',
     'server/wb_review_tabs.py', 'server/wb_reviews.py',
     'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_cost.py', 'server/wb_ticket_writes.py',
     'server/wb_ticket_folders.py', 'server/wb_tickets.py',
     'web/boards.js', 'web/branch.js', 'web/changes.js', 'web/compare.js',
     'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js',
-    'web/lessons.js', 'web/loose.js', 'web/review.js',
+    'web/lessons.js', 'web/review.js',
     'web/threads.js', 'web/ticket-chat.js', 'web/ticket-writes.js', 'web/tickets.js', 'web/workspace.js',
 }
 # (file outside modules/, what of a module it names) allowed until that file moves.
@@ -44,8 +44,7 @@ REACHES = {
     ('web/tickets.js', 'slot palette.sources'), ('web/tickets.js', 'slot palette.actions'),
     ('web/ticket-chat.js', 'slot palette.actions'), ('web/ticket-writes.js', 'slot palette.actions'),
     ('server/wb_clones.py', '"repos"'), ('server/wb_ticket_folders.py', '"worktrees"'),
-    ('web/loose.js', '/api/folder/open'), ('web/workspace.js', '/api/folder/open'),
-    ('web/loose.js', '/api/worktree/remove'), ('web/workspace.js', '/api/worktree/open'),
+    ('web/workspace.js', '/api/folder/open'), ('web/workspace.js', '/api/worktree/open'),
     ('web/workspace.js', '/api/worktree/lend'), ('web/workspace.js', '/api/worktree/remove'),
     ('server/wb_tickets.py', '"worktrees"'),
 }

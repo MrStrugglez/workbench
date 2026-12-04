@@ -4,7 +4,8 @@ up (worktrees whose ticket closed or MR merged, and per clone its leftover local
 
 Git runs one thread per clone and its answer is kept for half a minute; GitLab's part is a few list calls and one
 GraphQL query kept for five minutes, with at most a handful of single ticket lookups. The only thing it changes is
-deleting leftover branches when you ask, and then only branches whose work is safe on GitLab."""
+deleting leftover branches when you ask, and then only branches whose work is safe on GitLab. Clones come from the
+repos module, the worktrees folder from the worktrees module; your tickets straight from GitLab (wb_gitlab's list)."""
 
 import os
 import re
@@ -147,6 +148,13 @@ def _worktree_iid(own_path, branch):
     return int(number.group(1)) if number else None
 
 
+def loaded_tickets():
+    try:
+        return wb_gitlab.tickets()
+    except GitLabError:
+        return []
+
+
 def _ticket_ref(ticket):
     return {'projectId': ticket['projectId'], 'iid': ticket['iid'], 'title': ticket['title']} if ticket else None
 
@@ -164,12 +172,12 @@ class LooseEnds:
         with self.lock:
             if not force and self.cache['value'] and time.time() - self.cache['at'] < GIT_SECONDS:
                 return self.cache['value']
-            repos = sorted(self.app.repos.by_project().items())
+            repos = sorted(self.app.service('repos').by_project().items())
             with ThreadPoolExecutor(max_workers=8) as pool:
                 facts = pool.submit(self.gitlab_facts, force)
                 scans = list(pool.map(lambda item: scan_clone(*item), repos))
                 facts = facts.result()
-            root = self.app.worktrees.root()
+            root = self.app.service('worktrees').root()
             mine, cleanup = self.sections(scans, facts, root)
             value = {'mine': mine, 'review': facts.reviews, 'cleanup': cleanup, 'count': len(mine) + len(facts.reviews),
                      'staleDays': STALE_DAYS, 'clones': len(repos), 'gitlabError': facts.error}
@@ -187,7 +195,7 @@ class LooseEnds:
         with ThreadPoolExecutor(max_workers=5) as pool:
             futures = {name: pool.submit(wb_gitlab.api_pages, path, 2) for name, path in calls.items()}
             futures['reviews'] = pool.submit(review_requests)
-            tickets = pool.submit(self.app.tickets.loaded)
+            tickets = pool.submit(loaded_tickets)
             for name, future in futures.items():
                 try:
                     found[name] = future.result()
@@ -278,7 +286,7 @@ class LooseEnds:
     def delete_branches(self, body):
         """Deletes the leftover branches asked for, after checking again that each still is one."""
         repo = body.get('repo') or ''
-        project = next((p for p, r in self.app.repos.by_project().items() if r == repo), None)
+        project = next((p for p, r in self.app.service('repos').by_project().items() if r == repo), None)
         if not project:
             raise ValueError("That isn't a clone Workbench knows.")
         with self.lock:
