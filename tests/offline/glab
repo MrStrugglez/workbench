@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""A stand-in for glab, used when WORKBENCH_OFFLINE=1 (the boot tests): answers from answers.json beside it and never
+reaches the network. Each answer is { "match": a regex searched in the joined arguments, "out": what to print }; the
+first match wins. Anything without an answer fails the way glab does, so Workbench shows its usual error."""
+
+import json
+import os
+import re
+import sys
+
+ANSWERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'answers.json')
+
+
+def main(args):
+    line = ' '.join(args)
+    with open(ANSWERS, encoding='utf-8') as file:
+        answers = json.load(file)
+    for answer in answers:
+        if re.search(answer['match'], line):
+            out = answer['out']
+            sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
+            return 0
+    sys.stderr.write(f'offline glab: no answer for: {line}\n')
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

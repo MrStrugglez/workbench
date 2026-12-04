@@ -1,0 +1,21 @@
+[
+  {"match": "^auth status", "out": "gitlab.example.com\n  ✓ Logged in to gitlab.example.com as tester (offline)\n"},
+  {"match": "^api --hostname \\S+ -X GET user$", "out": {"id": 1, "username": "tester", "name": "Test User"}},
+  {"match": "-X GET issues\\?scope=assigned_to_me", "out": [
+    {"project_id": 101, "iid": 7, "title": "Offline ticket", "description": "A ticket the offline glab answers with.",
+     "web_url": "https://gitlab.example.com/group/app/-/issues/7", "references": {"full": "group/app#7"},
+     "labels": [{"name": "Doing", "color": "#428bca", "text_color": "#FFFFFF"}], "milestone": null,
+     "updated_at": "2026-12-01T10:00:00Z", "author": {"name": "Test User"}}
+  ]},
+  {"match": "related_merge_requests", "out": []},
+  {"match": "^api graphql", "out": {"data": {}}},
+  {"match": "-X GET projects/101/issues/7$", "out": {
+    "project_id": 101, "iid": 7, "title": "Offline ticket", "description": "A ticket the offline glab answers with.",
+    "references": {"full": "group/app#7"}}},
+  {"match": "-X POST markdown", "out": {"html": "<p>A ticket the offline glab answers with.</p>"}},
+  {"match": "-X GET projects/[^/ ]+/labels", "out": [{"name": "Doing"}, {"name": "Review"}]},
+  {"match": "-X GET projects/[^/ ]+/boards", "out": []},
+  {"match": "-X GET projects/[^/ ]+/issues\\?state=opened", "out": []},
+  {"match": "-X GET projects/[^/ ]+/merge_requests", "out": []},
+  {"match": "-X GET projects/[^/ ]+$", "out": {"id": 101, "default_branch": "main", "namespace": {"kind": "user"}}}
+]

@@ -14,9 +14,27 @@
     on(name, listener) {
       (this.listeners[name] = this.listeners[name] || []).push(listener);
     },
+    // Each listener runs on its own, so one that throws can't stop the ones after it.
     emit(name, value) {
-      for (const listener of this.listeners[name] || []) listener(value);
+      for (const listener of this.listeners[name] || []) {
+        try {
+          listener(value);
+        } catch (error) {
+          WB.listenerFailed(name, error);
+        }
+      }
     },
+  };
+
+  const failedListeners = new Set();
+  WB.listenerFailed = (name, error) => {
+    const script = String(error?.stack || '').match(/[\w.-]+\.js(?=:\d)/)?.[0] || 'a script';
+    console.error(`Workbench: ${script} failed on "${name}"`, error);
+    const key = `${script} ${name}`;
+    if (failedListeners.has(key) || !WB.toast) return;
+    failedListeners.add(key);
+    WB.toast(`Part of the page (${WB.esc(script)}) failed on "${WB.esc(name)}": ${WB.esc(error?.message || error)}`,
+             'error');
   };
 
   WB.$ = (id) => document.getElementById(id);
