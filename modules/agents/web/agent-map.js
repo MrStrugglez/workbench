@@ -110,7 +110,7 @@
       <div class="amap-card" hidden></div>
       <div class="amap-tools"><button class="button small" data-fit title="Show everything (or double-click the background)">Fit</button></div>
       <div class="amap-legend">${legend()}</div>
-      <p class="amap-empty dash-calm"><span class="spinner"></span> Looking for agents…</p>
+      <p class="amap-empty calm"><span class="spinner"></span> Looking for agents…</p>
     </div>`;
     const root = host.querySelector('.amap');
     const svg = root.querySelector('svg');

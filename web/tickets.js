@@ -218,7 +218,9 @@
   // Your own review of the MR: done (every file reviewed, with what's left before colleagues can look), or done and pushed
   // and out of draft, so it's waiting on them.
   // `only` works out just that ticket's (after a change to its review), rather than every ticket with an MR.
+  let reviewStatesAt = 0;
   async function loadReviewStates(only) {
+    if (typeof only !== 'string') reviewStatesAt = Date.now();
     try {
       const found = await WB.api(`/api/review-states${typeof only === 'string' ? `?ticket=${encodeURIComponent(only)}` : ''}`);
       const states = typeof only === 'string' ? { ...WB.state.reviewStates } : found;
@@ -243,7 +245,6 @@
     reviewStatesSoon = setTimeout(() => loadReviewStates(key), REVIEW_STATES_DELAY_MS);
   }
 
-  WB.reloadReviewStates = loadReviewStates;
   WB.reviewBadge = reviewBadge;
   function reviewBadge(review) {
     if (!review) return '';
@@ -252,6 +253,26 @@
     }
     return `<span class="badge approved" title="You've reviewed every file. Still to do: ${WB.esc(review.left.join(' and '))}">✓ Reviewed · ${WB.esc(review.left[0])}</span>`;
   }
+
+  // On the Dashboard's ticket lines: the same badges as the list, and the pipeline of the open MR when it isn't green.
+  // Working out review states is slow (a diff per ticket), so opening the Dashboard reuses ones less than a minute old.
+  const PIPELINE_TAGS = { failed: ['bad', '✕ Pipeline'], running: ['busy', '● Pipeline'], pending: ['busy', '● Pipeline'] };
+  const REVIEW_STATES_FRESH_MS = 60000;
+  WB.fill('dashboard.ticketRow', {
+    id: 'tickets', order: 10,
+    load: () => (Date.now() - reviewStatesAt > REVIEW_STATES_FRESH_MS ? loadReviewStates() : null),
+    html(key, { stage }) {
+      const ticket = WB.state.tickets?.find((t) => WB.ticketKey(t) === key);
+      const open = ticket?.mergeRequests.find((m) => m.state === 'opened');
+      const mr = open || ticket?.mergeRequests[0];
+      const [tone, label] = PIPELINE_TAGS[open?.pipeline] || [];
+      return (ticket ? placeIcon(ticket) : '') + WB.chatBadge(key)
+        + (stage === 'review' ? reviewBadge(WB.state.reviewStates[key]) : '')
+        + (stage === 'awaiting' ? `<span class="ticket-done" title="Waiting on your colleagues' review">${WB.icon('check')}</span>` : '')
+        + (label ? `<span class="pipeline ${tone}">${label}</span>` : '')
+        + (mr ? WB.mrBadge(mr) : '');
+    },
+  });
 
   // Every card has the same shape and height; its state shows as a coloured edge. With your colleagues for review is
   // the last step Workbench takes a ticket to, so that card is tinted green and carries a check instead of a badge.

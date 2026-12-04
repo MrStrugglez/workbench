@@ -303,7 +303,20 @@ def fills(app):
         'access': 'edits', 'accessNote': "Changes files in the ticket's worktree (or your clone), asking as the permission mode says.",
         'runsIn': "The ticket's worktree, or your clone", 'told': TICKET_TOLD,
         'facts': "the ticket's number, title, link, branch and description, and its related tickets and merge requests",
-        'check_send': check_send, 'gitlab': 'kept'}}}
+        'check_send': check_send, 'gitlab': 'kept'}},
+        'dashboard.attention': failed_pipelines}
+
+
+def failed_pipelines(tickets):
+    """For the Dashboard: each ticket whose open MR's pipeline failed."""
+    found = []
+    for ticket in tickets:
+        mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
+        if mr and mr['pipeline'] == 'failed':
+            found.append({'kind': 'pipeline', 'ticket': f"{ticket['projectId']}-{ticket['iid']}", 'title': ticket['title'],
+                          'what': f"Pipeline failed on !{mr['iid']}", 'mark': '✕', 'tone': 'bad',
+                          'link': {'href': mr['webUrl'], 'label': f"Open !{mr['iid']}"}})
+    return found
 
 
 def routes(app):

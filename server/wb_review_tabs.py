@@ -22,6 +22,18 @@ class Review:
             self.store.apply_replies(chat.meta['ticket'], text)
             self.store.apply_suggestions(chat.meta['ticket'], text, chat.meta['cwd'])
 
+    def questions(self, tickets):
+        """For the Dashboard: each open review comment whose last reply is Claude asking you something."""
+        found = []
+        for ticket in tickets:
+            key = f"{ticket['projectId']}-{ticket['iid']}"
+            for thread in self.store.load(key)['threads']:
+                last = thread['replies'][-1] if thread['replies'] else None
+                if thread['status'] == 'open' and last and last['who'] == 'claude' and last.get('verdict') == 'question':
+                    found.append({'kind': 'question', 'ticket': key, 'title': ticket['title'], 'at': last.get('at'),
+                                  'what': f"Asked about a review comment: {last['body'][:200]}", 'mark': '?'})
+        return found
+
     # Changes
 
     def changes(self, project_id, iid, query):
@@ -206,7 +218,8 @@ class Review:
 
 
 def fills(app):
-    return {'chat.told': lambda: {'ticket': HOW_TO_ANSWER}, 'chat.replied': app.review.on_reply}
+    return {'chat.told': lambda: {'ticket': HOW_TO_ANSWER}, 'chat.replied': app.review.on_reply,
+            'dashboard.attention': app.review.questions}
 
 
 def routes(app):

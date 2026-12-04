@@ -28,7 +28,7 @@
       body: `<div class="file-preview-bar"><code class="muted small" title="${WB.esc(path)}">${WB.esc(path.replace(/^\/Users\/[^/]+/, '~'))}</code>
           <a class="button small" href="${WB.esc(WB.vscodeUrl(path))}">${WB.icon('external')} Open in VS Code</a></div>
         <div class="file-preview" data-file-root="${WB.esc(folderOf(path))}" data-session="${WB.esc(session || '')}">
-          <p class="dash-calm"><span class="spinner"></span> Loading…</p></div>`,
+          <p class="calm"><span class="spinner"></span> Loading…</p></div>`,
     });
     const body = dialog.element.querySelector('.file-preview');
     if (IMAGE.test(path)) {

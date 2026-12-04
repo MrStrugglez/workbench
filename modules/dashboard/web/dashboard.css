@@ -1,0 +1,105 @@
+/* The Dashboard (dashboard.js). Cards on a soft page; one accent (the app's green) for amounts, and colour otherwise
+   only for state: amber waits on you, red failed, the accent pulses while working. The cards themselves (.card,
+   .calm) are shared, in workbench.css. */
+.view-pane[data-pane="dashboard"] { background: var(--bg-soft); }
+.dash { --dash-amber: #d4a017; display: flex; flex-direction: column; gap: 12px; max-width: 1400px; margin: 0 auto; padding: 14px 16px 32px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.card-head h2 { margin: 0; }
+.card-sub { color: var(--muted); font-size: 12px; font-weight: 500; }
+.dash .seg button { height: 24px; padding: 0 9px; font-size: 12px; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi { position: relative; padding: 10px 14px 11px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
+.kpi::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--border); }
+.kpi.tone-ok::before { background: var(--accent-strong); }
+.kpi.tone-live::before { background: var(--accent-strong); }
+.kpi.tone-warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--dash-amber) 45%, var(--border)); }
+.kpi.tone-warn::before { background: var(--dash-amber); }
+.kpi-label { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi-value { margin: 2px 0 1px; font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.kpi.tone-ok .kpi-value { color: var(--accent-strong); }
+.kpi-note { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 1100px) { .dash-grid { grid-template-columns: 1fr; } }
+.dash-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.needs-card { border-color: color-mix(in srgb, var(--dash-amber) 55%, var(--border)); }
+.dash-need { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.dash-need:first-child { border-top: 0; padding-top: 0; }
+.need-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--warn-soft); color: var(--warn); font-weight: 800; font-size: 12px; }
+.dash-need.tone-bad .need-mark { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); }
+.need-text { flex: 1; min-width: 0; }
+.need-what { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.need-where { color: var(--muted); font-size: 12px; }
+.need-actions { display: flex; gap: 6px; flex: none; }
+
+.dash-agent { padding: 7px 8px; margin: 0 -8px; border-radius: 8px; }
+.dash-agent + .dash-agent { border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; }
+.dash-agent.is-traced { cursor: pointer; }
+.dash-agent.is-traced:hover { background: var(--bg-soft); }
+.agent-main > .gloop { margin-right: 2px; }
+.agent-main { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.dash-agent .state-dot { margin: 0; }
+.dash .state-dot.busy { background: var(--accent-strong); }
+.agent-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-where { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-now { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; }
+.agent-doing { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-doing.waiting { color: var(--warn); font-weight: 600; }
+.agent-doing.is-idle { color: var(--muted); }
+.agent-for { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dash-strip { display: flex; gap: 1px; align-items: stretch; height: 14px; }
+.dash-strip i { width: 2px; border-radius: 1px; background: var(--bg-strong); }
+.dash-strip i.busy { background: var(--accent-strong); }
+.dash-strip i.waiting { background: var(--dash-amber); }
+.dash-sub { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: 8px;
+  margin: 3px 0 0 18px; padding-left: 10px; border-left: 2px solid var(--border); font-size: 12px; }
+.dash-sub .state-dot { width: 6px; height: 6px; }
+.sub-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub-now { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-sub.state-done { opacity: 0.55; }
+.idle-agents { margin-top: 8px; }
+.idle-agents summary { padding: 4px 0; color: var(--muted); font-size: 12px; cursor: pointer; }
+.idle-agents .dash-agent { opacity: 0.8; }
+
+.usage-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.usage-total { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.usage-note { color: var(--muted); font-size: 12px; }
+.usage-columns { display: flex; align-items: flex-end; gap: 2px; height: 44px; flex: 1; max-width: 220px; }
+.usage-columns i { flex: 1; min-width: 3px; border-radius: 2px 2px 0 0; background: var(--accent-strong); opacity: 0.85; }
+.usage-columns i:hover { opacity: 1; }
+.usage-tokens { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 2px; padding: 8px 10px; border-radius: 8px; background: var(--bg-soft);
+  color: var(--muted); font-size: 12px; }
+.usage-tokens strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.usage-group { margin-top: 12px; }
+.usage-group-title { margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.usage-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(50px, 1fr) 34px 52px; align-items: center; gap: 8px; padding: 2px 0; font-size: 12px; }
+.usage-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.usage-bar { height: 6px; border-radius: 3px; background: var(--bg-strong); overflow: hidden; }
+.usage-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent-strong); }
+.usage-share { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.usage-cost { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.stage-group + .stage-group { margin-top: 10px; }
+.stage-title { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; color: var(--muted); font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em; }
+.stage-title span { padding: 0 6px; border-radius: 9px; background: var(--bg-strong); line-height: 16px; letter-spacing: 0; }
+.stage-title.stage-review span { background: var(--accent-soft); color: var(--accent); }
+.ticket-line { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; margin: 0 -6px; width: calc(100% + 12px);
+  border: 0; border-radius: 6px; background: none; color: var(--text); text-align: left; font-size: 13px; cursor: pointer; }
+.ticket-line:hover { background: var(--bg-soft); }
+.ticket-iid { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ticket-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Ticket lines: what the dashboard.ticketRow fills add, in one row */
+.ticket-line .badge, .ticket-line .pipeline { flex: none; }
+.ticket-line .ticket-when { flex: none; margin-left: 0; min-width: 52px; text-align: right; font-size: 12px; }
+.ticket-line .ticket-done { width: 18px; height: 18px; }
+.ticket-line.st-awaiting { background: rgba(46, 160, 67, 0.08); }
+.ticket-line.st-awaiting:hover { background: rgba(46, 160, 67, 0.13); }
+.stage-title.stage-awaiting span { background: rgba(31, 136, 61, 0.15); color: var(--ok); }
+.stage-title.stage-merged span { background: rgba(130, 80, 223, 0.15); color: #8250df; }

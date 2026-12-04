@@ -1,32 +1,24 @@
-"""The Dashboard: what needs you, the agents at work, where each ticket stands, today in numbers, and token usage."""
+"""The Dashboard: what needs you, the agents at work, where each ticket stands, today in numbers, and token usage.
+
+It offers the dashboard.attention slot: fill(tickets) answers more things that need you, besides the prompts Workbench's
+chats wait on, each {'kind', 'ticket', 'title', 'what', 'mark', 'tone', 'at', 'link': {'href', 'label'}, 'tab'} (all
+but kind, ticket and what optional), drawn as they are."""
 
 import time
 from datetime import date, datetime, time as dtime
 
 import wb_agents
-import wb_control
 import wb_git
-import wb_scopes
 import wb_usage
 from wb_gitlab import ticket_for
+from wb_shared import ROOT
 
 
 def dashboard(app):
     tickets = app.tickets.loaded()
     now = int(time.time() * 1000)
     midnight = int(datetime.combine(date.today(), dtime.min).timestamp() * 1000)
-    by_key = {f"{t['projectId']}-{t['iid']}": t for t in tickets}
-
-    attention = app.waiting()
-    for key, ticket in by_key.items():
-        mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
-        if mr and mr['pipeline'] == 'failed':
-            attention.append({'kind': 'pipeline', 'ticket': key, 'title': ticket['title'], 'mr': mr['iid'], 'webUrl': mr['webUrl']})
-        for thread in app.review.store.load(key)['threads']:
-            last = thread['replies'][-1] if thread['replies'] else None
-            if thread['status'] == 'open' and last and last['who'] == 'claude' and last.get('verdict') == 'question':
-                attention.append({'kind': 'question', 'ticket': key, 'title': ticket['title'], 'thread': thread['id'],
-                                  'label': last['body'][:200], 'at': last.get('at')})
+    attention = app.waiting() + app.slots.flat('dashboard.attention', tickets)
 
     today = app.tracker.agents(now - midnight, now)
     minutes = {}
@@ -48,11 +40,10 @@ def dashboard(app):
 
 
 def work_label(app, tickets):
-    """Names what a session's tokens went on: a Workbench chat by what it's for (its ticket, Workbench itself, or a
-    general Chat); any other by the ticket its branch belongs to, else its project (Workbench's own folder counts as
-    Workbench, wherever below it the chat looked)."""
-    clones = sorted(app.repos.folders_by_project().items(), key=lambda item: -len(item[0]))
-    root = wb_control.ROOT
+    """Names what a session's tokens went on: a Workbench chat by what it's for (its ticket, or its kind of chat); any
+    other by the ticket its branch belongs to, else its project (Workbench's own folder counts as Workbench, wherever
+    below it the chat looked)."""
+    clones = sorted(app.service('repos').folders_by_project().items(), key=lambda item: -len(item[0]))
 
     def ticket_label(key):
         ticket = next((t for t in tickets if f"{t['projectId']}-{t['iid']}" == key), None)
@@ -61,19 +52,18 @@ def work_label(app, tickets):
     def label(session):
         chat = app.chats.get(session.get('id') or '')
         if chat:
-            scope = chat.meta.get('scope')
-            if wb_scopes.is_known(scope) and not chat.meta.get('ticket'):
-                return wb_scopes.spec(scope)['label']
+            kind = app.scope_label(chat.meta.get('scope'))
+            if kind and not chat.meta.get('ticket'):
+                return kind
             if chat.meta.get('ticket'):
                 return ticket_label(chat.meta['ticket']) or chat.meta['title']
         cwd = (session.get('cwd') or '').rstrip('/')
-        if cwd == root or cwd.startswith(root + '/'):
+        if cwd == ROOT or cwd.startswith(ROOT + '/'):
             return 'Workbench'
         project = next((project for path, project in clones if cwd == path or cwd.startswith(path + '/')), None)
         key = ticket_for(tickets, project, session.get('branch'))
-        ticket = next((t for t in tickets if f"{t['projectId']}-{t['iid']}" == key), None) if key else None
-        if ticket:
-            return f"#{ticket['iid']} {ticket['title']}"
+        if key and ticket_label(key):
+            return ticket_label(key)
         return (project or session.get('cwd') or 'Other').rstrip('/').rsplit('/', 1)[-1]
     return label
 
@@ -81,7 +71,7 @@ def work_label(app, tickets):
 def ticket_stages(app, tickets):
     """Each ticket's stage, from GitLab and its clone's branches (one git call per clone). A draft MR is still in
     progress; an open one is in review (the page splits that by your own review of it)."""
-    repos = app.repos.by_project()
+    repos = app.service('repos').by_project()
     branches = {}
     stages = []
     for ticket in tickets:
@@ -95,14 +85,13 @@ def ticket_stages(app, tickets):
         stage = 'review' if mr and not mr['draft'] else 'merged' if merged and not mr else 'working' if mr or has_branch else 'todo'
         stages.append({'ticket': f"{ticket['projectId']}-{ticket['iid']}", 'iid': ticket['iid'], 'title': ticket['title'],
                        'project': ticket['project'], 'stage': stage, 'mr': (mr or merged or {}).get('iid'),
-                       'pipeline': mr['pipeline'] if mr else None, 'projectId': ticket['projectId'],
-                       'updatedAt': ticket['updatedAt']})
+                       'projectId': ticket['projectId'], 'updatedAt': ticket['updatedAt']})
     return stages
 
 
 def agents(app, window_ms):
     """The agents active in the window, each with its project and ticket (its own list, so it doesn't need Agents)."""
-    found = wb_agents.find_work(app.agents(window_ms), app.repos.folders_by_project(), app.tickets.loaded())
+    found = wb_agents.find_work(app.agents(window_ms), app.service('repos').folders_by_project(), app.tickets.loaded())
     return {'list': found, 'now': int(time.time() * 1000)}
 
 

@@ -171,16 +171,16 @@
     mount(element) {
       element.innerHTML = `<div class="control">
         <div class="control-side">
-          <section class="dash-card">
+          <section class="card">
             <h2>Apply changes</h2>
             <div id="wb-changes"><p class="muted small"><span class="spinner"></span> Checking…</p></div>
             <p class="muted small control-root">Folder: <code id="wb-root"></code></p>
           </section>
-          <section class="dash-card">
+          <section class="card">
             <h2>Check first</h2>
             <div id="wb-checks" class="check-rows"></div>
           </section>
-          <section class="dash-card control-log-card">
+          <section class="card control-log-card">
             <h2>Server log</h2>
             <pre class="server-log" id="wb-log">Loading…</pre>
           </section>

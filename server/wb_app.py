@@ -225,6 +225,10 @@ class App:
     def scope_edits(self):
         return self.config().get('scopeTexts', {})
 
+    def scope_label(self, name):
+        """What a kind of chat is called ("Workbench", "Chat"), or None when no kind by that name is on."""
+        return wb_scopes.spec(name)['label'] if wb_scopes.is_known(name) else None
+
     def scopes(self):
         counts = {}
         for chat in self.chats.chats.values():

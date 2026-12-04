@@ -1,9 +1,17 @@
 {
   "name": "dashboard",
   "title": "Dashboard",
-  "about": "What needs you, every agent at work, token usage, and where your tickets stand. Still built in (it moves into modules/ in its own phase), so it stays on.",
-  "inPlace": true,
-  "needs": ["tickets"],
+  "about": "What needs you, every agent at work, token usage, and where your tickets stand.",
+  "needs": ["tickets", "repos"],
   "fills": [],
-  "offers": ["dashboard.ticketRow"]
+  "server": ["server/wb_dashboard.py"],
+  "scripts": ["web/dashboard.js"],
+  "styles": ["web/dashboard.css"],
+  "icons": "web/icons.svg",
+  "views": [{ "id": "dashboard", "label": "Dashboard", "icon": "dashboard", "group": "top", "order": 10,
+              "title": "Dashboard: what needs you, usage and ticket stages" }],
+  "routes": ["GET /api/dashboard", "GET /api/dashboard/agents"],
+  "offers": ["dashboard.ticketRow", "dashboard.attention"],
+  "data": [],
+  "config": []
 }

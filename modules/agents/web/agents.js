@@ -142,7 +142,7 @@
     }
     host.className = 'ag-body ag-tracing';
     host.innerHTML = `<aside class="ag-side"><div class="ag-tree" id="ag-tree" tabindex="0" aria-label="Agents (arrow keys move)">
-        <p class="dash-calm ag-calm"><span class="spinner"></span> Looking for agents…</p></div></aside>
+        <p class="calm ag-calm"><span class="spinner"></span> Looking for agents…</p></div></aside>
       <section class="ag-main">
         <header class="ag-trace-head" id="ag-trace-head"></header>
         <div class="ag-trace-body" id="ag-trace-body"></div>
@@ -301,7 +301,7 @@
     if (!host || !state.loaded) return;
     const agents = visibleAgents();
     if (!agents.length) {
-      host.innerHTML = `<p class="dash-calm ag-calm">${state.agents.length ? 'No agent matches.' : 'No agent has run in the last day.'}</p>`;
+      host.innerHTML = `<p class="calm ag-calm">${state.agents.length ? 'No agent matches.' : 'No agent has run in the last day.'}</p>`;
       return;
     }
     const repos = new Map();
@@ -464,7 +464,7 @@
       return;
     }
     if (!state.trace) {
-      host.innerHTML = '<p class="dash-calm ag-calm"><span class="spinner"></span> Reading its log…</p>';
+      host.innerHTML = '<p class="calm ag-calm"><span class="spinner"></span> Reading its log…</p>';
       return;
     }
     if (state.trace.error) {
@@ -612,7 +612,7 @@
           <span class="muted small" title="${WB.esc(path)}">${WB.esc(path.replace(/^\/Users\/[^/]+/, '~'))}${entry ? ` · ${touched(entry)}` : ''}</span></div>
         <a class="icon-button" href="vscode://file${encodeURI(path)}" title="Open in VS Code"><svg class="icon"><use href="#i-external"/></svg></a>
         <button class="icon-button" data-preview-close title="Close (Esc)"><svg class="icon"><use href="#i-x"/></svg></button>
-      </div><div class="pv-body"><p class="dash-calm"><span class="spinner"></span> Loading…</p></div>`;
+      </div><div class="pv-body"><p class="calm"><span class="spinner"></span> Loading…</p></div>`;
     const body = panel.querySelector('.pv-body');
     if (IMAGE.test(path)) {
       body.innerHTML = `<div class="markdown pv-image"><img src="${WB.esc(url)}" alt="${WB.esc(baseName(path))}"></div>`;
