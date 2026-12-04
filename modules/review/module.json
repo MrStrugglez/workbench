@@ -1,0 +1,9 @@
+{
+  "name": "review",
+  "title": "Review",
+  "about": "A ticket's Changes and Review tabs: the diff, private and GitLab comments, review rounds and Claude's replies. Still built in (it moves into modules/ next), so it stays on.",
+  "inPlace": true,
+  "needs": ["tickets"],
+  "fills": [],
+  "offers": ["review.top"]
+}

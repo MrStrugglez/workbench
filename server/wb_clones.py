@@ -9,11 +9,6 @@ class Clones:
     def __init__(self, app):
         self.app = app
 
-    def spare_folder(self):
-        """Where Claude drafts something that no one repo fits: your first clones folder, else your home folder."""
-        found = [os.path.expanduser(root) for root in self.roots()]
-        return next((path for path in found if os.path.isdir(path)), os.path.expanduser('~'))
-
     def __getattr__(self, name):
         return getattr(self.app.modules.services.get('repos') or NO_CLONES, name)
 
@@ -24,6 +19,9 @@ class NoClones:
 
     def by_project(self):
         return {}
+
+    def spare_folder(self):
+        return os.path.expanduser('~')
 
     def folders_by_project(self):
         return {}

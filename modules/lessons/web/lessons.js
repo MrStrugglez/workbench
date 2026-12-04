@@ -1,11 +1,12 @@
 // Review lessons (server/wb_lessons.py), on the page:
-//   WB.lessons.line(): the small line at the top of the Review tab, with how many rounds this ticket's review took and
+//   a review.top fill: the small line at the top of the Review tab, with how many rounds this ticket's review took and
 //   how its comments ended, and a Lessons… link
-//   WB.lessons.open(): the dialog with the same numbers for every ticket in the project, the lessons Claude found in
-//   them (only when you press Find patterns) and adding one to the clone's CLAUDE.md, only once you confirm it
+//   the Lessons dialog: the same numbers for every ticket in the project, the lessons Claude found in them (only when
+//   you press Find patterns) and adding one to the clone's CLAUDE.md, only once you confirm it
 
 (() => {
   const loaded = new Map(); // ticket key -> the overview, or null while it loads
+  let latest = null; // the line drawn last, { element, key }: the Review tab redraws often, so only it is kept up to date
 
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
   const outcomes = (stats) => `${stats.fixed} fixed, ${stats.answered} answered without a fix${stats.open ? `, ${stats.open} open` : ''}`;
@@ -18,20 +19,26 @@
       <button type="button" class="link-button small" data-open-lessons title="Review rounds across this project's tickets, and lessons for CLAUDE.md">Lessons…</button>`;
   }
 
-  function line() {
-    const ticket = WB.selectedTicket();
-    if (!ticket) return '';
+  function render(element, ticket) {
+    if (!ticket) return;
     const key = WB.ticketKey(ticket);
+    latest = { element, key };
+    element.addEventListener('click', (event) => {
+      if (event.target.closest('[data-open-lessons]')) open(ticket);
+    });
     if (!loaded.has(key)) {
       loaded.set(key, null);
       WB.api(`/api/lessons?${WB.ticketQuery(ticket)}`).then((overview) => {
         loaded.set(key, overview);
-        const slot = document.querySelector('[data-lessons-line]');
-        if (slot && WB.selectedTicket() === ticket) slot.innerHTML = lineText(overview.ticket);
+        if (latest?.key === key && latest.element.isConnected) draw(latest.element, key);
       }, () => loaded.delete(key));
     }
+    draw(element, key);
+  }
+
+  function draw(element, key) {
     const overview = loaded.get(key);
-    return `<div class="lessons-line" data-lessons-line>${overview ? lineText(overview.ticket) : ''}</div>`;
+    element.innerHTML = overview ? `<div class="lessons-line">${lineText(overview.ticket)}</div>` : '';
   }
 
   // The dialog
@@ -62,8 +69,7 @@
       <h4>Lessons</h4>${overview.foundAt ? `<p class="muted small">Found ${WB.timeAgo(overview.foundAt)}.</p>` : ''}${lessons}</div>`;
   }
 
-  async function open() {
-    const ticket = WB.selectedTicket();
+  async function open(ticket) {
     let overview;
     try {
       overview = await WB.api(`/api/lessons?${WB.ticketQuery(ticket)}`);
@@ -110,5 +116,5 @@
   WB.on('threads-changed', () => loaded.clear());
   WB.on('review-changed', (ticketKey) => loaded.delete(ticketKey));
 
-  WB.lessons = { line, open };
+  WB.fill('review.top', { id: 'lessons', order: 10, render });
 })();

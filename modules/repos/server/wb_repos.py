@@ -34,6 +34,11 @@ class Repos:
             return list(config['roots'])
         return [root for root in DEFAULT_ROOTS if os.path.isdir(os.path.expanduser(root))][:1]
 
+    def spare_folder(self):
+        """Where Claude drafts something that no one repo fits: your first clones folder, else your home folder."""
+        found = [os.path.expanduser(root) for root in self.roots()]
+        return next((path for path in found if os.path.isdir(path)), os.path.expanduser('~'))
+
     def gitlab_host(self, config=None):
         """The GitLab server: chosen in Settings, else worked out from glab's sign-ins and your clones' remotes."""
         config = config or self.app.config()

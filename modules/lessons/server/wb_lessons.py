@@ -10,9 +10,9 @@ import re
 import time
 
 import wb_gitlab
-from wb_reviews import RESOLVING
 from wb_shared import Conflict, one_shot, ticket_ids
 
+RESOLVING = ('fixed', 'done')  # Claude's verdicts that settle a comment, as the review's wb_reviews has them
 SECTION = '## Review lessons'
 CORPUS_LIMIT = 40000
 LINE_LIMIT = 300
@@ -101,7 +101,7 @@ Reply with only a JSON array, no code fence: [{{"line": "- ...", "why": "one sho
 
 The comments:
 {comments}"""
-    answer = one_shot(prompt, repo or app.repos.spare_folder(), 'sonnet', 'the lessons')
+    answer = one_shot(prompt, repo or app.service('repos').spare_folder(), 'sonnet', 'the lessons')
     try:
         items = json.loads(answer[answer.find('['):answer.rfind(']') + 1])
     except ValueError:
@@ -161,7 +161,7 @@ def with_lesson(text, line):
 def routes(app):
 
     def clone(project_id, iid):
-        return app.repos.by_project().get(app.tickets.ticket(project_id, iid)['project'])
+        return app.service('repos').by_project().get(app.tickets.ticket(project_id, iid)['project'])
 
     def overview(query):
         """The ticket's numbers, its project's, the lessons found last time and where they'd go."""

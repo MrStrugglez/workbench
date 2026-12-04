@@ -2,8 +2,7 @@
 // file, each with the code it's on, so you can read and answer them without hunting through the diff. Filters for
 // what waits on you, your private threads with Claude, and your colleagues' on GitLab; a new comment on the MR as a
 // whole; asking Claude for a self-review; and j/k, r, e, h and Enter to work through them from the keyboard (nothing
-// reaches GitLab from a single key). On top, how the ticket's review rounds went, opening the project's lessons
-// (lessons.js).
+// reaches GitLab from a single key). Under the toolbar, the review.top slot ({ id, order, render(element, ticket, ws) }).
 
 (() => {
   const FILTERS = [
@@ -63,12 +62,13 @@
         ${ws.mr ? `<button class="button small" data-new-gitlab title="A comment on !${ws.mr.iid} as a whole, as you">${WB.icon('globe')} Comment on !${ws.mr.iid}</button>` : ''}
         ${ws.checkedOut && WB.changes.everythingFiles().length ? `<button class="button small" data-self-review title="Claude looks over the whole branch without editing; its findings come back here as Private suggestions">${WB.icon('sparkle')} Ask Claude to review</button>` : ''}
       </div>
-      ${WB.lessons?.line() || ''}
+      <div class="review-top" data-review-top></div>
       ${state.writing ? newGitlabComment(ws.mr) : ''}
       <div class="review-list">${shown.length ? groups(shown) : empty()}</div>
       <div class="review-keys muted small">${shown.length ? '<kbd>j</kbd> <kbd>k</kbd> move · <kbd>r</kbd> reply · <kbd>e</kbd> resolve a private thread · <kbd>h</kbd> hand to Claude · <kbd>↵</kbd> show in the diff' : ''}</div>
       <div class="review-bar" data-review-bar>${WB.threads.bar()}</div>
     `;
+    WB.renderSlot('review.top', element.querySelector('[data-review-top]'), WB.selectedTicket(), ws);
     WB.$('workspace').scrollTop = scrollTop;
   }
 
@@ -155,7 +155,6 @@
       return render();
     }
     if (target.closest('[data-retry]')) return WB.changes.reload();
-    if (target.closest('[data-open-lessons]')) return WB.lessons.open();
     if (target.closest('[data-post-new]')) return postNew(target.closest('[data-post-new]'));
     if (target.closest('[data-self-review]')) return WB.changes.askSelfReview(target.closest('[data-self-review]'));
     const thread = target.closest('[data-thread-key]');
