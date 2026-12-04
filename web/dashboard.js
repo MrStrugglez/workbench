@@ -1,6 +1,6 @@
 // The dashboard: a strip of headline numbers (needs you, in review, Claude's time and spend today), what needs you,
 // every agent (and subagent) with what it is doing now and a strip of its last hour, token usage with breakdowns, and
-// where your tickets stand (with your review of each MR, and what Claude has cost and worked on each, from WB.flow). Mounted only while open; it asks for agents every few
+// where your tickets stand (with your review of each MR, and what the dashboard.ticketRow slot adds to each). Mounted only while open; it asks for agents every few
 // seconds and for the rest every fifteen, and stops when you leave.
 
 (() => {
@@ -22,7 +22,7 @@
   const STAGES = [['todo', 'To do'], ['working', 'In progress'], ['review', 'Your review'], ['awaiting', 'With reviewers'], ['merged', 'Merged']];
   const PIPELINE_TAGS = { failed: ['bad', '✕ Pipeline'], running: ['busy', '● Pipeline'], pending: ['busy', '● Pipeline'] };
 
-  const state = { element: null, timers: [], agents: [], now: Date.now(), dash: null, costs: {},
+  const state = { element: null, timers: [], agents: [], now: Date.now(), dash: null,
     usageRange: localStorage.getItem('workbench.dash.usage') || 'today' };
 
   // Formatting
@@ -56,7 +56,7 @@
   }
 
   async function loadDashboard() {
-    loadCosts();
+    loadRowFills();
     try {
       state.dash = await WB.api('/api/dashboard');
       renderAttention();
@@ -68,12 +68,13 @@
     }
   }
 
-  // Cost per ticket is extra: it fills in when it comes, and the tickets draw without it.
-  async function loadCosts() {
-    try {
-      state.costs = await WB.flow.ticketCosts();
-      if (state.dash && WB.$('dash-tickets')) renderTickets();
-    } catch {
+  // What fills add to each ticket row ({ id, order, load(), html(ticketKey) }) is extra: each row part fills in when
+  // its load is done, and the tickets draw without it.
+  function loadRowFills() {
+    for (const item of WB.slotItems('dashboard.ticketRow')) {
+      Promise.resolve(WB.callFill('dashboard.ticketRow', item, 'load')).then(() => {
+        if (state.dash && WB.$('dash-tickets')) renderTickets();
+      }).catch(() => {});
     }
   }
 
@@ -266,7 +267,7 @@
       ${stage === 'awaiting' ? `<span class="ticket-done" title="Waiting on your colleagues' review">${WB.icon('check')}</span>` : ''}
       ${label ? `<span class="pipeline ${tone}">${label}</span>` : ''}
       ${mr ? WB.mrBadge(mr) : ''}
-      ${WB.flow?.costHtml(state.costs[line.ticket]) || ''}
+      ${WB.slotItems('dashboard.ticketRow').map((item) => WB.callFill('dashboard.ticketRow', item, 'html', line.ticket) || '').join('')}
       <span class="ticket-when muted">${WB.esc(WB.timeAgo(line.updatedAt))}</span>
     </button>`;
   }

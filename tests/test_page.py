@@ -65,7 +65,8 @@ class PageTest(unittest.TestCase):
 
     def test_page_each_off(self):
         manifests, _ = wb_modules.read(os.path.join(ROOT, 'modules'))
-        off_sets = {tuple(wb_modules.switched(manifests, [], name, False)) for name in manifests} | {tuple(sorted(manifests))}
+        movable = sorted(name for name, manifest in manifests.items() if not manifest.get('inPlace'))
+        off_sets = {tuple(wb_modules.switched(manifests, [], name, False)) for name in movable} | {tuple(movable)}
         for off in sorted(off_sets):
             gone = {view['id'] for name in off for view in manifests[name].get('views', [])}
             with self.subTest(off=off), BootedServer({'modulesOff': list(off)}) as server:

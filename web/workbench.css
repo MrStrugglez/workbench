@@ -1759,7 +1759,7 @@ label.set-row { cursor: pointer; }
 /* Branch health (branch.js) */
 /* The chip on the ticket header when the branch is behind its target, and its dialog. */
 
-.ws-branch { display: contents; }
+.ws-branch, .ws-fills, .ws-fills > [data-fill] { display: contents; }
 
 .branch-health { display: grid; gap: 10px; min-width: 0; }
 .branch-health p { margin: 0; }
@@ -1782,8 +1782,8 @@ label.set-row { cursor: pointer; }
 .lessons-card code { align-self: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lessons-input { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
 
-/* Board flow and cost per ticket (flow.js) */
-/* Each Board card's age in its column, amber once old, and Claude's cost per ticket on the Dashboard and the ticket header. */
+/* Board flow (flow.js) */
+/* Each Board card's age in its column, amber once old. */
 
 .fl-age { flex: none; margin-left: auto; padding: 0 6px; border-radius: 9px; background: var(--bg-strong); color: var(--muted); font-size: 11px; line-height: 18px; white-space: nowrap; }
 .fl-age.old { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
@@ -1792,8 +1792,6 @@ label.set-row { cursor: pointer; }
 .bv-top .bv-title:has(+ .fl-age) { padding-right: 0; }
 .bv-top .fl-age { margin: 1px 0 0; }
 .bv-card:not(.busy):hover .bv-top .fl-age { visibility: hidden; }
-
-.fl-cost { flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Control centre checks (workbench.js): each result's details sit under its row. */
 .check-details { padding: 0 0 10px; }

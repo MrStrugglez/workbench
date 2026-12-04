@@ -136,7 +136,8 @@
       },
     };
 
-    // Modules → one module: its switch, what it does, why it isn't running, and what it keeps.
+    // Modules → one module: its switch, what it does, why it isn't running, and what it keeps. One still built in has
+    // no switch.
     function moduleRow(m) {
       const trouble = m.state === 'failed' ? `<span class="set-tag bad">Didn't load</span>`
         : m.state === 'blocked' ? '<span class="set-tag">Waiting on another</span>' : '';
@@ -144,7 +145,8 @@
       const why = m.why ? `<span class="${m.state === 'failed' ? 'error-text' : ''}">${WB.esc(m.why)}</span>` : '';
       return `<label class="set-row">
         <span class="set-text"><strong>${WB.esc(m.title)} ${trouble}</strong><span>${WB.esc(m.about)}</span>${why}${keeps}</span>
-        <span class="set-control"><input type="checkbox" data-module="${WB.esc(m.name)}" ${m.savedOn ? 'checked' : ''}><span class="switch" aria-hidden="true"></span></span>
+        ${m.inPlace ? '<span class="set-tag" title="Still part of Workbench itself, so it stays on">Built in</span>'
+          : `<span class="set-control"><input type="checkbox" data-module="${WB.esc(m.name)}" ${m.savedOn ? 'checked' : ''}><span class="switch" aria-hidden="true"></span></span>`}
       </label>`;
     }
 

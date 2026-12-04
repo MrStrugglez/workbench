@@ -24,9 +24,11 @@ def get_routes(left_out=()):
 
 
 def off_sets():
-    """For each module: (it, every module turned off with it), turning off what needs it too."""
+    """For each module: (it, every module turned off with it), turning off what needs it too. One still in place
+    (built in) can't be turned off."""
     manifests, _ = wb_modules.read(os.path.join(ROOT, 'modules'))
-    return manifests, [(name, wb_modules.switched(manifests, [], name, False)) for name in sorted(manifests)]
+    return manifests, [(name, wb_modules.switched(manifests, [], name, False)) for name in sorted(manifests)
+                       if not manifests[name].get('inPlace')]
 
 
 def assert_answers(test, server, paths):

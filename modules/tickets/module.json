@@ -1,0 +1,9 @@
+{
+  "name": "tickets",
+  "title": "Tickets",
+  "about": "Your GitLab tickets: the list, each ticket's page and chat, starting, committing, pushing and opening MRs. Still built in (it moves into modules/ last), so it stays on.",
+  "inPlace": true,
+  "needs": [],
+  "fills": [],
+  "offers": ["ticket.header"]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "dashboard",
+  "title": "Dashboard",
+  "about": "What needs you, every agent at work, token usage, and where your tickets stand. Still built in (it moves into modules/ in its own phase), so it stays on.",
+  "inPlace": true,
+  "needs": ["tickets"],
+  "fills": [],
+  "offers": ["dashboard.ticketRow"]
+}

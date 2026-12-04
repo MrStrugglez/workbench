@@ -202,6 +202,20 @@ class SwitchingTest(unittest.TestCase):
         self.assertEqual(wb_modules.switched(self.MANIFESTS, ['a', 'b', 'c', 'd'], 'c', True), ['d'])
 
 
+class InPlaceTest(unittest.TestCase):
+    """A feature not yet moved stands in as a module marked inPlace: no files, and always on."""
+    MANIFESTS = {'frame': manifest('frame', inPlace=True, offers=['frame.top']), 'extra': manifest('extra', needs=['frame'])}
+
+    def test_it_needs_no_files_and_stays_on_when_turned_off(self):
+        self.assertEqual(wb_modules.check(self.MANIFESTS['frame'], 'frame', '/nowhere'), '')
+        states = wb_modules.plan(self.MANIFESTS, {}, {'frame'})
+        self.assertEqual({name: state for name, (state, _) in states.items()}, {'frame': 'on', 'extra': 'on'})
+
+    def test_turning_it_off_turns_nothing_off(self):
+        self.assertEqual(wb_modules.switched(self.MANIFESTS, [], 'frame', False), [])
+        self.assertEqual(wb_modules.switched(self.MANIFESTS, [], 'extra', False), ['extra'])
+
+
 class BootWithModulesTest(unittest.TestCase):
     """The real server starts with the made-up modules: the good ones answer, the broken ones are reported."""
 

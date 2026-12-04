@@ -32,7 +32,7 @@ NOT_YET_MOVED = {
     'server/wb_compare.py', 'server/wb_context.py', 'server/wb_dashboard.py', 'server/wb_flow.py',
     'server/wb_lessons.py',
     'server/wb_review_tabs.py', 'server/wb_reviews.py',
-    'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_cost.py', 'server/wb_ticket_writes.py',
+    'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_writes.py',
     'server/wb_ticket_folders.py', 'server/wb_tickets.py',
     'web/boards.js', 'web/branch.js', 'web/changes.js', 'web/compare.js',
     'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js',
@@ -132,6 +132,8 @@ class BoundariesTest(unittest.TestCase):
         manifests, problems = wb_modules.read(MODULES)
         cls.modules = {name: Module(name, manifest) for name, manifest in manifests.items() if name not in problems
                        and not manifest.get('inPlace')}
+        # Features not yet moved, standing in as modules so others can need or fill them: only their slots count.
+        cls.in_place = {name: manifest for name, manifest in manifests.items() if manifest.get('inPlace')}
 
     def test_nothing_outside_modules_names_a_module(self):
         used = set()
@@ -169,7 +171,8 @@ class BoundariesTest(unittest.TestCase):
         for name, module in self.modules.items():
             reachable = set(CORE_SLOTS)
             for other in {*module.manifest.get('needs', []), *module.manifest.get('fills', []), name}:
-                reachable |= set(self.modules[other].manifest.get('offers', [])) if other in self.modules else set()
+                found = self.modules[other].manifest if other in self.modules else self.in_place.get(other, {})
+                reachable |= set(found.get('offers', []))
             slots = {slot for text in module.scripts.values() for slot in PAGE_FILL.findall(text)}
             slots |= {slot for text in module.server.values() for slot in server_fills(text)}
             with self.subTest(module=name):

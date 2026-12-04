@@ -14,6 +14,10 @@ import each other by their plain names. Each file may define, all optional:
   stop(app)    → called when the server stops
 `app` there is a Handle: the core App, plus service() for the modules named in `needs`.
 
+A manifest marked "inPlace" stands for a feature not yet moved out of server/ and web/: it lists no files, only what
+others need from it (its slots in "offers"), so modules can name it in "needs" and "fills". It's always on: turning it
+off does nothing until it moves.
+
 Data is never deleted with a module. Core keeps a record (data/modules.json) of the data each module declared, so
 what a module that's off or gone left behind can be listed, and moved to the Trash when asked."""
 
@@ -86,7 +90,8 @@ def check(manifest, name, folder):
 
 def plan(manifests, problems, off):
     """{name: (state, why)}: 'on', 'off', 'failed' (its own fault) or 'blocked' (something it needs isn't on)."""
-    states = {name: ('failed', problems[name]) if name in problems else ('off', '') if name in off else ('on', '')
+    states = {name: ('failed', problems[name]) if name in problems
+              else ('off', '') if name in off and not manifests[name].get('inPlace') else ('on', '')
               for name in manifests}
     for cycle in cycles({name: manifests[name].get('needs', []) for name, (state, _) in states.items() if state == 'on'}):
         for name in cycle:
@@ -159,7 +164,7 @@ def switched(manifests, off, name, on):
         stack = [name]
         while stack:
             current = stack.pop()
-            if current not in off:
+            if current not in off and not manifests.get(current, {}).get('inPlace'):
                 off.add(current)
                 stack += [other for other, manifest in manifests.items() if current in manifest.get('needs', [])]
     return sorted(off)

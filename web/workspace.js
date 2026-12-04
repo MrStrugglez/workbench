@@ -1,6 +1,7 @@
 // The selected ticket: its header (where its branch is, the stages its work has reached from your disk to GitLab, the
 // next step's button and a menu with the rest), the dialogs behind those, and its Ticket, Changes and Review tabs.
-// The branch health chip in the header is filled in by branch.js, Claude's cost on the ticket by flow.js.
+// The branch health chip in the header is filled in by branch.js; other parts of the header come from the ticket.header
+// slot ({ id, order, render(element, ticket, ws) }).
 
 (() => {
   const PIPELINES = {
@@ -120,7 +121,7 @@
       where.push(`<a class="mr-link" href="${WB.esc(ws.mr.webUrl)}" target="_blank" rel="noopener" title="Open the MR on GitLab">${WB.mrBadge(ws.mr)}</a>${label ? `<span class="pipeline ${className}">${label}</span>` : ''}`);
     }
     if (ws.repo) where.push('<span class="ws-branch" data-branch-slot></span>');
-    where.push('<span class="ws-cost" data-ticket-cost></span>');
+    where.push('<span class="ws-fills" data-header-fills></span>');
     const step = nextStep(ws);
     const more = menuItems(ws, step);
 
@@ -141,7 +142,7 @@
       button.addEventListener('click', () => ACTIONS[button.dataset.action]?.(ticket, WB.state.workspace));
     });
     head.querySelector('[data-more]')?.addEventListener('click', (event) => WB.menu(event.currentTarget, more));
-    showCost(ticket, head);
+    WB.renderSlot('ticket.header', head.querySelector('[data-header-fills]'), ticket, ws);
     head.querySelector('[data-step-more]')?.addEventListener('click', (event) => WB.menu(event.currentTarget, step.more));
     head.querySelectorAll('[data-stage]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -149,14 +150,6 @@
         WB.emit('want-compare', button.dataset.stage);
       });
     });
-  }
-
-  // What Claude has cost on this ticket so far (flow.js).
-  function showCost(ticket, head) {
-    WB.flow?.ticketCost(ticket.projectId, ticket.iid).then((cost) => {
-      const slot = head.querySelector('[data-ticket-cost]');
-      if (slot) slot.innerHTML = WB.flow.costHtml(cost);
-    }).catch(() => {});
   }
 
   // Where the work is, from your disk to GitLab: each stage opens the diff of just that part.

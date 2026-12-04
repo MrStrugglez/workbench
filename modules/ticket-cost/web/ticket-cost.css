@@ -1,0 +1,3 @@
+/* Claude's cost per ticket (ticket-cost.js), in the ticket header and on the Dashboard's ticket rows. */
+
+.tc-cost { flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
