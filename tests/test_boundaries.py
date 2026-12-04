@@ -5,12 +5,7 @@
 - a module's scripts use only the WB.* names of core, itself and the modules in its "needs" (a module in "fills" only
   behind ?., since it may be off), and fill only slots core offers or those modules offer;
 - a module's Python imports only lib/, wb_shared and its own files, and asks app.service() only for its needs and
-  fills (a module in "fills" may be off, so its service may be None);
-  it reaches a feature not yet moved (app.repos, …) only as APP_REACHES allows.
-
-While the migration runs, features not yet moved still live in server/ and web/ (NOT_YET_MOVED). They're held to the
-first rule like core; REACHES lists what they're allowed to name until they move. Both lists shrink as modules move
-and are empty at the end."""
+  fills (a module in "fills" may be off, so its service may be None), never as app.<module>."""
 
 import ast
 import glob
@@ -18,23 +13,15 @@ import os
 import re
 import unittest
 
+import wb_app
 import wb_modules
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULES = os.path.join(ROOT, 'modules')
 LIB = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'server', 'lib', '*.py'))}
-# Slots core offers (docs/restructure-plan.md, 3.5).
+# Slots core offers (docs/modules.md).
 CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications', 'settings.rows.chats', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
-              'chat.told', 'chat.incoming', 'chat.replied', 'files.roots', 'settings.values', 'settings.save', 'folders.shown', 'agents.hidden',
-              'setup.checks'}
-# Feature files still in server/ and web/, waiting for their module's phase (none left).
-NOT_YET_MOVED = set()
-# (file outside modules/, what of a module it names) allowed until that file moves.
-REACHES = set()
-# Features not yet moved hang on the core App (workbench.build_app) as app.<name>; a module's Python may reach one
-# only as listed here, (module, name), until that feature is a module it can name in "needs" and ask app.service() for.
-APP_FEATURES = {'repos', 'worktrees', 'tickets'}
-APP_REACHES = set()
+              'chat.told', 'chat.incoming', 'chat.replied', 'files.roots', 'settings.values', 'settings.save', 'folders.shown', 'agents.hidden'}
 APP_ATTRIBUTE = re.compile(r'\bapp\.([A-Za-z_]\w*)')
 WB_DEFINED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)\s*=(?!=)')
 WB_USED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)(\?\.)?')
@@ -113,31 +100,18 @@ class BoundariesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         manifests, problems = wb_modules.read(MODULES)
-        cls.modules = {name: Module(name, manifest) for name, manifest in manifests.items() if name not in problems
-                       and not manifest.get('inPlace')}
-        # Features not yet moved, standing in as modules so others can need or fill them: only their slots count.
-        cls.in_place = {name: manifest for name, manifest in manifests.items() if manifest.get('inPlace')}
+        cls.modules = {name: Module(name, manifest) for name, manifest in manifests.items() if name not in problems}
 
     def test_nothing_outside_modules_names_a_module(self):
-        used = set()
         for path in outside_files():
             text = read(os.path.join(ROOT, path))
             for module in self.modules.values():
                 for thing in module.named_in(text, path.endswith('.py')):
-                    if (path, thing) in REACHES:
-                        used.add((path, thing))
-                        continue
                     with self.subTest(file=path, module=module.name):
                         self.fail(f'{path} names {thing} of the {module.name} module')
-        self.assertEqual(sorted(REACHES - used), [], 'REACHES has entries nothing needs any more: remove them')
-
-    def test_not_yet_moved_only_lists_files_that_exist(self):
-        self.assertEqual(sorted(p for p in NOT_YET_MOVED if not os.path.isfile(os.path.join(ROOT, p))), [])
 
     def test_a_modules_scripts_use_only_what_they_may(self):
         moved_names = {name: module.wb_names for name, module in self.modules.items()}
-        waiting = {name for path in NOT_YET_MOVED if path.endswith('.js')
-                   for name in WB_DEFINED.findall(read(os.path.join(ROOT, path)))}
         for name, module in self.modules.items():
             needs, fills = set(module.manifest.get('needs', [])), set(module.manifest.get('fills', []))
             for path, text in module.scripts.items():
@@ -148,14 +122,12 @@ class BoundariesTest(unittest.TestCase):
                     allowed = owners and owners <= needs | (fills if guarded else set())
                     with self.subTest(module=name, file=path, name=used):
                         self.assertFalse(owners and not allowed, f'WB.{used} belongs to {owners}, not in its needs')
-                        self.assertFalse(not owners and used in waiting, f'WB.{used} belongs to a feature not yet moved')
 
     def test_a_module_fills_only_slots_it_can_reach(self):
         for name, module in self.modules.items():
             reachable = set(CORE_SLOTS)
             for other in {*module.manifest.get('needs', []), *module.manifest.get('fills', []), name}:
-                found = self.modules[other].manifest if other in self.modules else self.in_place.get(other, {})
-                reachable |= set(found.get('offers', []))
+                reachable |= set(self.modules[other].manifest.get('offers', []) if other in self.modules else [])
             slots = {slot for text in module.scripts.values() for slot in PAGE_FILL.findall(text)}
             slots |= {slot for text in module.server.values() for slot in server_fills(text)}
             with self.subTest(module=name):
@@ -172,15 +144,12 @@ class BoundariesTest(unittest.TestCase):
                     reaches = {*module.manifest.get('needs', []), *module.manifest.get('fills', [])}
                     self.assertEqual(sorted(set(SERVICE.findall(text)) - reaches), [])
 
-    def test_a_module_reaches_features_not_yet_moved_only_as_allowed(self):
-        used = set()
+    def test_a_module_never_reaches_another_as_an_app_attribute(self):
+        attributes = {name.replace('-', '_') for name in self.modules} - set(dir(wb_app.App))
         for name, module in self.modules.items():
             for path, text in module.server.items():
-                for attribute in set(APP_ATTRIBUTE.findall(text)) & APP_FEATURES:
-                    used.add((name, attribute))
-                    with self.subTest(module=name, file=path):
-                        self.assertIn((name, attribute), APP_REACHES, f'{path} reaches app.{attribute}')
-        self.assertEqual(sorted(APP_REACHES - used), [], 'APP_REACHES has entries nothing needs any more: remove them')
+                with self.subTest(module=name, file=path):
+                    self.assertEqual(sorted(set(APP_ATTRIBUTE.findall(text)) & attributes), [], f'{path}: use app.service()')
 
 
 if __name__ == '__main__':

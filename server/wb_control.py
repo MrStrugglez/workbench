@@ -37,23 +37,29 @@ function run(paths) {
   }));
 }"""
 
-CONTEXT = f"""This chat changes Workbench itself, the app the user is talking to you in. It lives in {ROOT}, which isn't
-a git repo:
+CONTEXT = f"""This chat changes Workbench itself, the app the user is talking to you in. It lives in {ROOT}, a local git
+repo with no remote (commit only when the user asks):
+- Workbench is a small core plus modules. Core is the frame, the rail, the chat panel, Settings and the Workbench view;
+  every feature is a module that can be turned off (Settings → Modules) or removed. docs/modules.md says how to write
+  one, lists the slots, and has the rules; tests/test_modules.py and tests/test_boundaries.py enforce them.
 - server/: Python 3.9, standard library only. workbench.py starts the server and holds the route table, wb_app.py is
-  the core App, lib/ holds shared libraries (git, GitLab, Claude's logs); each wb_*.py owns one job, described in its
-  docstring.
-- web/: plain HTML, CSS and JavaScript, no build step or libraries. app.js and views.js are shared; each view or panel
-  has its own file.
-- modules/<name>/: features being moved out of core, one folder each (module.json, server/, web/, tests/). Core never
-  names a module; a module reaches only core, lib/ and the modules in its "needs". docs/restructure-plan.md has the
-  rules. modules/office/web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the
-  port rather than editing it.
+  the core App, wb_modules.py loads modules, wb_slots.py joins their fills; lib/ holds shared libraries (git, GitLab,
+  Claude's logs). Each wb_*.py owns one job, described in its docstring.
+- web/: core's page: plain HTML, CSS and JavaScript, no build step or libraries. app.js, views.js and slots.js are
+  shared; each panel has its own file. workbench.css holds tokens, shared components and core's parts only.
+- modules/<name>/: one folder per module (module.json, server/, web/, tests/). Core never names a module; a module
+  reaches only core, lib/ and the modules in its "needs" (and those in "fills", which may be off).
+  modules/office/web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the port
+  rather than editing it.
+- tests/: `python3 -I -m unittest discover -s tests -t .` runs them all, modules' own tests too (several minutes:
+  each module is booted off once, with a page check).
 - mac/: the Mac app (Swift), built into Workbench.app by mac/build.sh.
 - data/: the user's chats, reviews and settings. Never edit or delete anything there.
 Keep to the existing style: small named functions, the WB namespace on the page, one job per file, comments only where
 the code can't say it. Node.js isn't installed; `osascript -l JavaScript` can parse a file to check its syntax.
 The Workbench server is running this chat, so never restart, stop or kill it. Tell the user what a change needs
-instead: server/ or a module's server/ → Restart in the control centre, web/ or a module's web/ → Reload, mac/ → Rebuild app and reopen the app."""
+instead: server/ or a module's server/ or module.json → Restart in the control centre, web/ or a module's web/ →
+Reload, mac/ → Rebuild app and reopen the app."""
 
 
 def files_changed_since(started_at):

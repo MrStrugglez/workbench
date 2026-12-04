@@ -367,7 +367,7 @@
       title: preselected ? `Run /${preselected}` : 'Run a skill',
       wide: true,
       body: `
-        ${preselected ? '' : `<div class="skills">${skills.map((s) => `<button type="button" class="skill${s === chosen ? ' on' : ''}" data-skill="${WB.esc(s.name)}">
+        ${preselected ? '' : `<div class="skills">${skills.map((s) => `<button type="button" class="ticket-skill${s === chosen ? ' on' : ''}" data-skill="${WB.esc(s.name)}">
           <span class="skill-name">/${WB.esc(s.name)}${s.source === 'personal' ? ' <span class="chip small">personal</span>' : ''}</span>
           <span class="skill-description muted small">${WB.esc(s.description)}</span></button>`).join('')}</div>`}
         ${preselected ? `<p class="muted small">${WB.esc(chosen.description)}</p>` : ''}
@@ -394,7 +394,7 @@
       const button = event.target.closest('[data-skill]');
       if (!button) return;
       chosen = skills.find((s) => s.name === button.dataset.skill);
-      dialog.element.querySelectorAll('.skill').forEach((b) => b.classList.toggle('on', b === button));
+      dialog.element.querySelectorAll('.ticket-skill').forEach((b) => b.classList.toggle('on', b === button));
       input.placeholder = chosen.argumentHint || 'Leave empty to let the skill ask';
       preview();
     });
@@ -568,7 +568,7 @@
     } catch (error) {
       WB.dialog({
         title: "Couldn't move the branch",
-        body: `<p>${WB.esc(error.message)}</p>${error.details?.length ? `<ul class="commits">${error.details.map((d) => `<li><code>${WB.esc(d)}</code></li>`).join('')}</ul>` : ''}`,
+        body: `<p>${WB.esc(error.message)}</p>${error.details?.length ? `<ul class="ticket-commits">${error.details.map((d) => `<li><code>${WB.esc(d)}</code></li>`).join('')}</ul>` : ''}`,
         actions: [],
       });
     }
@@ -766,7 +766,7 @@
     WB.dialog({
       title: `Push ${ws.unpushedCommits.length} commit${ws.unpushedCommits.length === 1 ? '' : 's'}`,
       body: `<p>Push <span class="branch">${WB.esc(ws.branch)}</span> to origin:</p>
-        <ul class="commits">${ws.unpushedCommits.map((c) => `<li><code>${WB.esc(c.hash)}</code> ${WB.esc(c.subject)}</li>`).join('')}</ul>
+        <ul class="ticket-commits">${ws.unpushedCommits.map((c) => `<li><code>${WB.esc(c.hash)}</code> ${WB.esc(c.subject)}</li>`).join('')}</ul>
         ${ws.uncommitted.length ? `<p class="muted small">${ws.uncommitted.length === 1 ? '1 uncommitted file stays' : `${ws.uncommitted.length} uncommitted files stay`} on this Mac.</p>` : ''}`,
       actions: [{
         label: 'Push',

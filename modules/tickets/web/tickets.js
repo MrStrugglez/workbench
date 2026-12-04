@@ -255,7 +255,7 @@
     } catch (error) {
       WB.dialog({
         title: "Couldn't switch branch",
-        body: `<p>${WB.esc(error.message)}</p>${error.details?.length ? `<ul class="commits">${error.details.map((d) => `<li><code>${WB.esc(d)}</code></li>`).join('')}</ul>` : ''}`,
+        body: `<p>${WB.esc(error.message)}</p>${error.details?.length ? `<ul class="ticket-commits">${error.details.map((d) => `<li><code>${WB.esc(d)}</code></li>`).join('')}</ul>` : ''}`,
         actions: [],
       });
     }

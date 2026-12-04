@@ -14,10 +14,6 @@ import each other by their plain names. Each file may define, all optional:
   stop(app)    → called when the server stops
 `app` there is a Handle: the core App, plus service() for the modules named in `needs` and `fills`.
 
-A manifest marked "inPlace" stands for a feature not yet moved out of server/ and web/: it lists no files, only what
-others need from it (its slots in "offers"), so modules can name it in "needs" and "fills". It's always on: turning it
-off does nothing until it moves.
-
 Data is never deleted with a module. Core keeps a record (data/modules.json) of the data each module declared, so
 what a module that's off or gone left behind can be listed, and moved to the Trash when asked."""
 
@@ -36,7 +32,7 @@ RECORD = 'modules.json'
 NAME = re.compile(r'^[a-z][a-z0-9-]*$')
 ROUTE = re.compile(r'^(GET|POST) /\S+$')
 LISTS = ('needs', 'fills', 'server', 'scripts', 'styles', 'views', 'routes', 'offers', 'data', 'config')
-KEYS = {'name', 'title', 'about', 'icons', 'inPlace', *LISTS}
+KEYS = {'name', 'title', 'about', 'icons', *LISTS}
 # Data left by features that were cut before modules existed, listed with what modules leave behind.
 RETIRED = {'inbox': {'title': 'Inbox', 'data': ['inbox.json'], 'config': []}}
 
@@ -83,7 +79,7 @@ def check(manifest, name, folder):
     for under, extension, path in files:
         if not isinstance(path, str) or not path.startswith(f'{under}/') or not path.endswith(extension) or '..' in path.split('/'):
             wrong.append(f'"{path}" must be a {extension} file in {under}/')
-        elif not manifest.get('inPlace') and not os.path.isfile(os.path.join(folder, path)):
+        elif not os.path.isfile(os.path.join(folder, path)):
             wrong.append(f'"{path}" is missing')
     return f"module.json: {'; '.join(wrong)}." if wrong else ''
 
@@ -91,7 +87,7 @@ def check(manifest, name, folder):
 def plan(manifests, problems, off):
     """{name: (state, why)}: 'on', 'off', 'failed' (its own fault) or 'blocked' (something it needs isn't on)."""
     states = {name: ('failed', problems[name]) if name in problems
-              else ('off', '') if name in off and not manifests[name].get('inPlace') else ('on', '')
+              else ('off', '') if name in off else ('on', '')
               for name in manifests}
     for cycle in cycles({name: manifests[name].get('needs', []) for name, (state, _) in states.items() if state == 'on'}):
         for name in cycle:
@@ -164,7 +160,7 @@ def switched(manifests, off, name, on):
         stack = [name]
         while stack:
             current = stack.pop()
-            if current not in off and not manifests.get(current, {}).get('inPlace'):
+            if current not in off:
                 off.add(current)
                 stack += [other for other, manifest in manifests.items() if current in manifest.get('needs', [])]
     return sorted(off)
@@ -326,7 +322,7 @@ class Modules:
     def describe(self, off_now):
         data = self.data or ''
         modules = [{'name': name, 'title': manifest.get('title') or name, 'about': manifest.get('about') or '',
-                    'needs': manifest.get('needs', []), 'inPlace': bool(manifest.get('inPlace')),
+                    'needs': manifest.get('needs', []),
                     'state': self.states[name][0], 'why': self.states[name][1], 'savedOn': name not in off_now,
                     'keeps': [{'path': path, 'size': size_of(os.path.join(data, path))} for path in manifest.get('data', [])
                               if data and os.path.exists(os.path.join(data, path))]}

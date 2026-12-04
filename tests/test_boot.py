@@ -1,6 +1,7 @@
 """The whole server starts and answers: the page, its files, and every GET route that can be asked without a chat,
 agent or file id. Nothing may answer 500, and no route may be missing (the router's own 'Not found'). Then the same
-with each module turned off (with what needs it): its routes and page parts are gone and everything else answers."""
+with each module turned off (with what needs it): its routes and page parts are gone and everything else answers;
+and with every module off, core alone."""
 
 import json
 import os
@@ -24,11 +25,9 @@ def get_routes(left_out=()):
 
 
 def off_sets():
-    """For each module: (it, every module turned off with it), turning off what needs it too. One still in place
-    (built in) can't be turned off."""
+    """For each module: (it, every module turned off with it), turning off what needs it too."""
     manifests, _ = wb_modules.read(os.path.join(ROOT, 'modules'))
-    return manifests, [(name, wb_modules.switched(manifests, [], name, False)) for name in sorted(manifests)
-                       if not manifests[name].get('inPlace')]
+    return manifests, [(name, wb_modules.switched(manifests, [], name, False)) for name in sorted(manifests)]
 
 
 def assert_answers(test, server, paths):
@@ -103,6 +102,18 @@ class BootEachOffTest(unittest.TestCase):
                         status, body = server.get(path.rstrip('*'))
                         self.assertEqual((status, json.loads(body).get('error')), (404, ROUTER_NOT_FOUND), route)
                 assert_answers(self, server, get_routes(gone))
+
+    def test_core_alone(self):
+        """Every module off: core still serves the page, Settings and the Workbench view with its chat."""
+        manifests, _ = off_sets()
+        gone = [route for manifest in manifests.values() for route in manifest.get('routes', [])]
+        with BootedServer({'modulesOff': sorted(manifests)}) as server:
+            states = {m['name']: m['state'] for m in json.loads(server.get('/api/modules')[1])['modules']}
+            self.assertEqual(set(states.values()), {'off'})
+            self.assertNotIn('/m/', server.get('/')[1].decode('utf-8'))
+            assert_answers(self, server, get_routes(gone))
+            self.assertEqual([s['scope'] for s in json.loads(server.get('/api/scopes')[1])['scopes']], ['workbench'])
+            self.assertEqual(server.get('/api/workbench')[0], 200)
 
 
 if __name__ == '__main__':

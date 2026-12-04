@@ -205,3 +205,23 @@
 
 /* A file you marked reviewed, in the Changes tree */
 .tree a.reviewed .name { color: var(--muted); }
+
+/* The file tree's folders (like GitLab's: each level indented, folding with its chevron), file states, the diff's
+   signs and blanks, and the layer legend */
+.tree .dir, .tree a { display: flex; align-items: center; gap: 5px; width: 100%; padding: 3px 6px 3px calc(6px + var(--depth, 0) * 14px); border-radius: 6px; color: inherit; text-decoration: none; }
+.tree a { padding-left: calc(25px + var(--depth, 0) * 14px); }
+.tree .dir { border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer; text-align: left; }
+.tree .dir .name { font-weight: 600; }
+.tree .dir svg.icon { width: 13px; height: 13px; }
+.tree .dir svg.icon:first-child { width: 10px; height: 10px; transition: transform 0.12s; }
+.tree .dir.closed svg.icon:first-child { transform: rotate(-90deg); }
+.tree .dir:hover, .tree a:hover { background: var(--bg-soft); }
+.s-A { color: var(--ok); }
+.s-D { color: var(--bad); }
+.s-M { color: var(--warn); }
+.s-R { color: var(--accent); }
+.diff .sign { display: inline-block; width: 14px; margin-left: -4px; color: var(--muted); user-select: none; }
+.diff td.blank { background: var(--bg-soft); }
+.legend { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.tree .dot.ly-unc { background: var(--ly-unc); }
+.tree .dot.ly-local { background: var(--ly-local); }

@@ -125,8 +125,7 @@
         ${restartNeeded ? `<div class="set-group">${row('Restart to apply', 'Modules were turned on or off since the server started.',
           '<button class="button small primary" data-restart>Restart server</button>')}</div>` : ''}
         <div class="set-group">
-          ${modules.map(moduleRow).join('') || `<div class="set-row muted small">None yet: Workbench's features are still built in,
-            and move into modules one at a time.</div>`}
+          ${modules.map(moduleRow).join('') || `<div class="set-row muted small">None installed: only Workbench's core is running.</div>`}
         </div>
         ${leftBehind.length ? `<h5 class="set-head">Left behind</h5>
           <p class="set-note">Data of modules that are off or gone. Nothing is deleted with a module; it stays until you move it to the Trash.</p>
@@ -136,8 +135,7 @@
       },
     };
 
-    // Modules → one module: its switch, what it does, why it isn't running, and what it keeps. One still built in has
-    // no switch.
+    // Modules → one module: its switch, what it does, why it isn't running, and what it keeps.
     function moduleRow(m) {
       const trouble = m.state === 'failed' ? `<span class="set-tag bad">Didn't load</span>`
         : m.state === 'blocked' ? '<span class="set-tag">Waiting on another</span>' : '';
@@ -145,8 +143,7 @@
       const why = m.why ? `<span class="${m.state === 'failed' ? 'error-text' : ''}">${WB.esc(m.why)}</span>` : '';
       return `<label class="set-row">
         <span class="set-text"><strong>${WB.esc(m.title)} ${trouble}</strong><span>${WB.esc(m.about)}</span>${why}${keeps}</span>
-        ${m.inPlace ? '<span class="set-tag" title="Still part of Workbench itself, so it stays on">Built in</span>'
-          : `<span class="set-control"><input type="checkbox" data-module="${WB.esc(m.name)}" ${m.savedOn ? 'checked' : ''}><span class="switch" aria-hidden="true"></span></span>`}
+        <span class="set-control"><input type="checkbox" data-module="${WB.esc(m.name)}" ${m.savedOn ? 'checked' : ''}><span class="switch" aria-hidden="true"></span></span>
       </label>`;
     }
 

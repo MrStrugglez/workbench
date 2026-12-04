@@ -247,3 +247,9 @@ body.resizing .ticket-page { pointer-events: none; }
 .close-note { height: auto; padding: 9px 10px; line-height: 1.5; resize: vertical; margin: 4px 0 8px; }
 .ts-head { display: flex; justify-content: space-between; align-items: center; text-align: left; margin-bottom: 6px; }
 .form-control.ts-steps { font-family: var(--mono); font-size: 13px; min-height: 300px; }
+
+/* Skills to run in the ticket's chat, and lists of commits in messages */
+.ticket-skill { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); text-align: left; cursor: pointer; }
+.ticket-skill.on { border-color: var(--accent-strong); background: var(--accent-soft); }
+.ticket-skill:hover { border-color: var(--accent); }
+.ticket-commits { padding-left: 18px; font-size: 13px; }

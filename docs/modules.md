@@ -1,0 +1,175 @@
+# Modules: how Workbench is put together
+
+Workbench is a small core plus modules. Core is the frame of the page (the bar, the rail, the home of the chat
+panel), the Workbench view and its chat, Settings, the chat machinery (chats, scopes, images, questions) and the
+plumbing below. Every feature is a module in `modules/<name>/` that can be turned off in Settings → Modules (used from
+the next restart) or removed, and the rest keeps working. With every module off, core alone still boots: the
+Workbench view and its chat work.
+
+The rules below are enforced by `tests/test_modules.py` (the manifests) and `tests/test_boundaries.py` (the code);
+`tests/test_boot.py` and `tests/test_page.py` boot the real server once per module with it (and what needs it) off,
+and once with all of them off.
+
+## A module's folder
+
+```
+modules/<name>/
+  module.json      what the module is (below)
+  server/          its Python: one job per file, each listed in module.json
+  web/             its scripts, styles and icons.svg, each listed; subfolders (a frame's files) are its own
+  tests/           its tests (unittest); run with everything else
+```
+
+Its page files are served from `/m/<name>/web/…`. Its server files are imported under unique names
+(`wbmod_<name>_<file>`), so two modules can both have a `wb_store.py`; while one module's files load they import each
+other by plain name, in the order module.json lists them.
+
+## module.json
+
+```json
+{
+  "name": "ticket-cost",
+  "title": "Cost per ticket",
+  "about": "One line on what it does, shown in Settings → Modules.",
+  "needs": ["tickets"],
+  "fills": ["dashboard"],
+  "server": ["server/wb_ticket_cost.py"],
+  "scripts": ["web/ticket-cost.js"],
+  "styles": ["web/ticket-cost.css"],
+  "icons": "web/icons.svg",
+  "views": [{ "id": "board", "label": "Board", "icon": "board", "group": "work", "order": 30, "title": "…" }],
+  "routes": ["GET /api/flow/ticket-cost", "GET /api/flow/ticket-costs"],
+  "offers": [],
+  "data": [],
+  "config": []
+}
+```
+
+- `name`: the folder's name, lower case with dashes. Pick one that isn't a plain word core already says (`branch`,
+  `review`, `context` were taken: the boundary test counts any quoted mention in core as naming the module).
+- `needs`: modules that must be on; it's turned off with them, and loads after them. No cycles.
+- `fills`: modules whose slots it fills or whose service it uses **if they're on**; never required.
+- `server`, `scripts`, `styles`, `icons`: every file of the top of `server/` and `web/`, in load order.
+- `views`: rail entries, each `{ id, label, icon, group (top, work, watch), order, title }`, optionally `hash`
+  (other address prefixes it answers, like `["t/"]`), `heading`, `home`, `keepAlive`. A view's script registers it
+  with `WB.registerView(id, { mount(element), unmount(element) })`.
+- `routes`: every route its server files serve, as `"GET /api/x"` (a trailing `*` is a prefix).
+- `offers`: the slots it owns, so fillers can be checked against it.
+- `data`: paths inside `data/` it keeps. They're never deleted with the module: Settings lists them as "left behind"
+  once it's off or gone, with Move to Trash. A new module uses `data/modules/<name>/`.
+- `config`: the config.json keys it owns (no two modules may claim one).
+
+## Server files
+
+Each file may define, all optional:
+
+```python
+def routes(app):   # {'GET /api/x': handler(query), 'POST /api/y': handler(body)}; every one listed in module.json
+def fills(app):    # {'slot name': function}
+def service(app):  # an object other modules get with app.service('<name>'); at most one file per module
+def stop(app):     # called when the server stops
+```
+
+A handler answers a JSON value, `wb_shared.Raw(bytes, type)`, or raises (`wb_shared.Conflict` for a refusal the
+user should see, `ValueError`/`LookupError` for a bad request). `app` is a handle on the core App (config,
+`write_config`, chats, `send`, `waiting`, `slots`, `tracker`, …) plus `app.service(name)`, allowed only for modules
+in `needs` (always there) and `fills` (None while that module is off). Make a service once per start
+(`the_repos(app)` style) when routes and fills share it.
+
+A module's Python imports only `server/lib/` (wb_git, wb_gitlab, wb_agents, wb_chat_log, wb_setup, wb_trace,
+wb_usage), `wb_shared` and its own files. Never core's other files, never another module's: that goes through
+`app.service`. A module that fails to import, or claims a route already taken, is marked failed (shown in red in
+Settings with why) and the rest start without it and what needs it.
+
+## Page scripts
+
+Scripts are plain synchronous scripts, put in after core's in dependency order, so `WB.on('ready', …)` works as in
+core. A module's scripts use `WB.*` names from core, from themselves and from modules in `needs`; one from a module in
+`fills` only behind `?.` (`WB.palette?.whenView(…)`), since it may be off. Define what others may use as `WB.<name>`, and
+nothing that clashes with core's.
+
+Its CSS uses core's tokens (`var(--accent)`, …) and shared components (`.button`, `.chip`, `.badge`, `.seg`,
+`.link-button`, `.form-control`, `.diff`, `.tree`, `.thread`, `.card`, …) from `web/workbench.css`, which holds only
+tokens, shared components and core's own parts. A class of its own must not be a plain word core's text uses: prefix
+it (`ticket-card`, `general-room`, `tc-cost`).
+
+Events go through `WB.emit(name, detail)` / `WB.on(name, listener)`; each listener runs guarded, so one module's error
+is reported once as a toast and the others still run.
+
+## Slots
+
+A slot is a named place where its owner lets others add to it, so the owner never names who fills it. A fill has an
+`id` and an `order`, plus what the slot asks for.
+
+Page (`web/slots.js`):
+
+```js
+WB.fill('ticket.header', { id: 'branch-health', order: 20, render(element, ticket, ws) { … } });
+WB.slotItems('rail')                               // the fills, in order, for the owner
+WB.renderSlot('ticket.header', container, ...args) // each fill draws into its own child, guarded
+WB.callFill(slot, item, 'method', ...args)         // calls one fill's method, guarded
+```
+
+Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `app.slots.call(name, …)` (every answer),
+`merged` (dicts merged) or `flat` (lists joined). A fill that raises is logged and skipped, except `Conflict`.
+
+### Slots core offers
+
+| Slot | Side | A fill gives | Filled by |
+|---|---|---|---|
+| `rail` | page | a view: from manifests' `views`; `restore()` for where its bare `#id` goes back to | every module with a view |
+| `bar` | page | `{ id, order, render(element), end? }`: header bar items (`data-for-view` for one view's) | tickets, palette |
+| `settings.sections` | page | `{ id, label, icon, order, open(kit) }`: a Settings section (settings.js says what `kit` is) | repos |
+| `settings.rows.notifications` | page | a row in Notifications: `{ id, order, html(…) or open(kit) }` | popups |
+| `settings.rows.chats` | page | a row in Chats | general |
+| `chat.places` | page | where a chat lives: `{ id, view, label, about, icon, newLabel, placeholder, … }`; defaults in chat.js | core (Workbench), general, tickets |
+| `chat.sending` | page | `{ id, order, refs(textarea) → [ref] }`: what a message carries besides text and images | mentions |
+| `chat.userText` | page | `{ id, order, html(text, refs) → string }`: how a sent message is drawn; first answer wins | mentions |
+| `chat.scopes` | server | `() → {name: spec}`: kinds of chat (label, purpose, folder, told, GitLab access; see wb_scopes) | general, tickets |
+| `chat.told` | server | `() → {scope: words}`: more words for a kind of chat's prompt | code-review |
+| `chat.incoming` | server | `(body) → {…}`: what a message carries along | mentions |
+| `chat.replied` | server | `(chat, text)`: hears Claude's reply | code-review |
+| `files.roots` | server | `() → [folder]`: folders a chat's file links may read | repos |
+| `folders.shown` | server | `() → [folder]`: folders Settings may show in Finder | repos, general |
+| `settings.values` | server | `() → {…}`: what Settings shows besides config.json | repos, general |
+| `settings.save` | server | `(changes, config)`: puts its own keys into config; may answer a function to run after | repos, general, agents, worktrees |
+| `agents.hidden` | server | `() → [id]`: Claude's agents to leave out | agents |
+
+### Slots modules offer
+
+| Owner | Slot | A fill gives | Filled by |
+|---|---|---|---|
+| tickets | `ticket.header` | `{ id, order, render(element, ticket, ws) }` | branch-health, ticket-cost |
+| tickets | `ticket.tabs` | `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | code-review |
+| tickets | `ticket.context` (server) | `(ticket, workspace) → text` for a ticket chat's first message | related-context |
+| code-review | `review.top` | `{ id, order, render(element, ticket, ws) }` at the top of the Review tab | lessons |
+| dashboard | `dashboard.ticketRow` | `{ id, order, load?(), html?(ticketKey, { stage }) }` | tickets, code-review, ticket-cost |
+| dashboard | `dashboard.attention` (server) | `(tickets) → [item]`: what needs you besides chats' prompts | tickets, code-review |
+| palette | `palette.sources` | `{ id, order, items() → [item] }` (palette.js says what an item is) | tickets |
+| palette | `palette.actions` | `{ id, order, items() → [{ id, label, hint, icon, run(palette) }] }` | tickets |
+| board | `board.writes` | `{ id, newTicket(…), closeTicket(…) }` | tickets |
+| repos | `settings.rows.repos` | a row under Settings → Repos | worktrees |
+
+A slot is offered only when something fills it. Fill a module's slot only if it's in your `needs` or `fills`.
+
+## Rules, in short
+
+1. Core (everything outside `modules/`) never names a module: not its name or view ids, routes, files, `WB.*` names,
+   CSS classes or slots. Core can't know whether one is on.
+2. A module reaches only core, `server/lib/`, `wb_shared` and the modules in its `needs` (and `fills`, which may be
+   off): through `app.service()`, their `WB.*` names and their slots. Never `app.<module>`.
+3. Every file, route, data path, config key and slot is declared in module.json and claimed once.
+4. Data is never deleted with a module, and nothing in `data/` is moved or rewritten.
+5. Turning modules on or off takes effect on restart. Changes to a module's server files or module.json need
+   Restart; changes to its `web/` need Reload.
+
+## Adding a module
+
+1. Make `modules/<name>/module.json` and the files it lists; give it tests in `tests/`.
+2. Reach other modules only as above; offer a slot rather than calling into whoever might use it.
+3. Run `python3 -I -m unittest discover -s tests -t .` (several minutes: each module is booted off once, with a page
+   check) and fix what the manifest, boundary, boot and page tests say.
+4. Restart Workbench. The module shows in Settings → Modules.
+
+Removing one: delete its folder in a Workbench chat (it's in git, so it can come back), then Restart. Its data stays
+and shows under "Left behind".
