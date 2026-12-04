@@ -1,20 +1,26 @@
-// Settings, in four sections down the left:
+// Settings, in sections down the left. Core's own:
 //   Notifications  Mac notifications, after the rows modules add (slot settings.rows.notifications)
 //   Chats          the mode new chats start in, the general chat folder, and (folded away) what each kind of chat
 //                  is told (scope.js rewrites it)
-//   Repos          the GitLab server and your sign-in, the folders with your clones, and each clone with its
-//                  worktrees and the one setup every ticket's new worktree in it gets
 //   Modules        each module with what it does and keeps, to turn on or off (used from the next restart), any that
 //                  failed to load and why, and data left behind by modules that are off or gone, to move to the Trash
+// and between them the sections modules add (slot settings.sections: { id, label, icon, order, open(kit) }).
+//
+// A section or row fill may have open(kit), called each time Settings opens, answering the part drawn in this window
+// (a fill without it is the part itself): { html(), change(target), submit(form), click(button), saved(changes),
+// alert() }, all optional but html. change, submit and click answer true when the event was theirs; saved hears
+// every change saved; alert() true puts a dot on its section. `kit` is Settings' pieces: config() (GET /api/config),
+// save(changes), pick(prompt), render(), showError(error), page, rows(section) (the html of a section's row fills,
+// slot settings.rows.<section>), and row, toggle, folded, loading, reveal, remove, select, short to draw with.
+// A saved change is also emitted as 'settings-saved' (changes) for the rest of the page.
 // Nothing about this Mac is written into Workbench: folders and the GitLab server are worked out on each Mac.
 // Also registers the service worker that lets Chrome install Workbench as its own app.
 
 (() => {
-  const SECTIONS = [
-    { id: 'notifications', label: 'Notifications', icon: 'bell' },
-    { id: 'chats', label: 'Chats', icon: 'chat' },
-    { id: 'repos', label: 'Repos', icon: 'branch' },
-    { id: 'modules', label: 'Modules', icon: 'modules' },
+  const CORE_SECTIONS = [
+    { id: 'notifications', label: 'Notifications', icon: 'bell', order: 10 },
+    { id: 'chats', label: 'Chats', icon: 'chat', order: 20 },
+    { id: 'modules', label: 'Modules', icon: 'modules', order: 90 },
   ];
   const MODES = [['default', 'Your default mode'], ['auto', 'Auto'], ['acceptEdits', 'Accept edits'], ['plan', 'Plan']];
 
@@ -26,9 +32,6 @@
 
   const shortPath = (path, home) => (home && path && path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path);
 
-  // What Settings shows about GitLab from the server's checklist: glab when it's missing, and the sign-in.
-  const gitlabChecks = (setup) => (setup?.checks || []).filter((check) => check.id === 'gitlab' || (check.id === 'glab' && !check.ok));
-
   async function openSettings(section = 'notifications') {
     let config;
     try {
@@ -38,10 +41,11 @@
       return;
     }
     // `open`: the folded parts left open, so they stay open when the page is drawn again.
-    const view = { section, config, setup: null, checking: false, otherHost: false, scopes: null, worktrees: null, modules: null,
-                   loading: {}, open: new Set() };
+    const view = { section, config, scopes: null, modules: null, loading: {}, open: new Set() };
+    const sections = [...CORE_SECTIONS, ...WB.slotItems('settings.sections')].sort((a, b) => a.order - b.order);
+    if (!sections.some((s) => s.id === view.section)) view.section = sections[0].id;
     const dialog = WB.dialog({ title: 'Settings', wide: true, bare: true, body: `<div class="settings">
-      <nav class="settings-nav">${SECTIONS.map((s) => `<button type="button" data-section="${s.id}">${WB.icon(s.icon)}<span>${s.label}</span>
+      <nav class="settings-nav">${sections.map((s) => `<button type="button" data-section="${s.id}">${WB.icon(s.icon)}<span>${s.label}</span>
         <span class="settings-nav-alert" data-alert="${s.id}" hidden></span></button>`).join('')}
         <button type="button" class="settings-quit" data-quit title="Stops Workbench's server and closes the window">${WB.icon('power')}<span>Quit Workbench</span></button></nav>
       <div class="settings-page" data-page></div>
@@ -65,10 +69,31 @@
     const select = (attr, options, chosen) => `<select ${attr}>${options.map(([value, label]) =>
       `<option value="${WB.esc(value)}"${value === chosen ? ' selected' : ''}>${WB.esc(label)}</option>`).join('')}</select>`;
 
-    // A section's rows from modules: slot settings.rows.<section>, each fill with html({ row, toggle }) and, for its
-    // controls, change(target).
-    const filledRows = (section) => WB.slotItems(`settings.rows.${section}`)
-      .map((item) => WB.callFill(`settings.rows.${section}`, item, 'html', { row, toggle }) || '').join('');
+    // The parts modules add, opened for this window: each section fill, and the row fills of every section.
+    const kit = {
+      config: () => view.config, save, pick, render, showError: (error) => dialog.showError(error), page,
+      rows: (id) => filledRows(id), row, toggle, folded, loading, reveal, remove, select, short,
+    };
+    const opened = (slot, item) => ({ slot, item, part: item.open ? WB.callFill(slot, item, 'open', kit) || {} : item });
+    const parts = {};
+    for (const s of sections) {
+      const own = s.open ? opened('settings.sections', s) : null;
+      const rows = WB.slotItems(`settings.rows.${s.id}`).map((item) => opened(`settings.rows.${s.id}`, item));
+      parts[s.id] = { own, all: own ? [own, ...rows] : rows };
+    }
+    // Runs one part's function; one that throws is reported like a failed listener, and the others still run.
+    function callPart({ slot, item, part }, name, ...args) {
+      try {
+        return part[name]?.(...args);
+      } catch (error) {
+        WB.listenerFailed(`${slot} (${item.id})`, error);
+        return undefined;
+      }
+    }
+    const filledRows = (id) => (parts[id]?.all || []).filter((p) => p !== parts[id].own)
+      .map((p) => callPart(p, 'html', kit) || '').join('');
+    // Offers an event to the parts of the section on show; true when one took it.
+    const offer = (name, target) => (parts[view.section]?.all || []).some((p) => callPart(p, name, target) === true);
 
     // Sections
 
@@ -96,38 +121,6 @@
              ${chosen ? '<button class="button small" data-general-auto>Use automatic</button>' : ''}${reveal(c.generalFolderNow)}`)}
         </div>
         ${folded('told', 'Advanced: what chats are told', toldList())}`;
-      },
-
-      repos: () => {
-        const c = view.config;
-        const hosts = [...new Set([...c.gitlabHosts, ...(c.gitlabHost ? [c.gitlabHost] : [])])];
-        const roots = c.roots.map((root) => root.replace(/^~/, c.home));
-        return `
-        <h4>Repos</h4>
-        <h5 class="set-head">GitLab</h5>
-        <div class="set-group">
-          ${row('Server', 'Tickets, merge requests and pipelines come from here, through glab signed in as you.',
-            select('data-host', [['', `Automatic (${c.gitlabHostDetected})`], ...hosts.map((h) => [h, h]), ['other', 'Other…']],
-              view.otherHost ? 'other' : c.gitlabHost || ''), 'label')}
-          ${view.otherHost ? `<form class="set-row set-inline" data-host-form>
-            <input type="text" name="host" placeholder="gitlab.example.com" value="${WB.esc(c.gitlabHost || '')}" autocomplete="off" spellcheck="false" required>
-            <button class="button small primary">Use this server</button></form>` : ''}
-          ${view.setup ? gitlabChecks(view.setup).map((check) => row(`<span class="set-light ${check.ok ? 'ok' : 'bad'}"></span>${WB.esc(check.label)}`,
-            `${WB.esc(check.detail)}${check.fix ? `<code class="set-command">${WB.esc(check.fix)}</code>` : ''}`,
-            `${check.fix ? `<button class="button small" data-copy="${WB.esc(check.fix)}">Copy</button>` : ''}
-             <button class="button small" data-recheck ${view.checking ? 'disabled' : ''}>Check again</button>`)).join('')
-            : `<div class="set-row">${loading}</div>`}
-        </div>
-        <h5 class="set-head">Folders with your clones</h5>
-        <div class="set-group">
-          ${roots.map((root, index) => row(`<code title="${WB.esc(root)}">${short(root)}</code>`, '',
-            `${reveal(root)}${remove('remove-root', index, 'Stop looking here')}`)).join('')}
-          ${c.repos.map((repo, index) => row(`<code title="${WB.esc(repo)}">${short(repo)}</code> <span class="set-tag">Added by hand</span>`, '',
-            remove('remove-repo', index, 'Forget this clone'))).join('')}
-          ${row(roots.length ? '' : 'No folders yet', roots.length ? '' : 'Add the one that holds your clones.',
-            '<button class="button small" data-add-root>＋ Add folder…</button>')}
-        </div>
-        ${repoList()}`;
       },
 
       modules: () => {
@@ -180,68 +173,17 @@
         </div>`;
     }
 
-    // Repos → every clone found, folded, with its worktrees and its one setup for new worktrees.
-    function repoList() {
-      if (!view.worktrees) {
-        loadWorktrees();
-        return loading;
-      }
-      const { root, always, projects } = view.worktrees;
-      return `
-        <h5 class="set-head">Clones found <span class="muted">${projects.length}</span></h5>
-        <p class="set-note">Each ticket gets its own worktree in <code>${short(root)}</code>, so your clone stays yours.</p>
-        <div class="set-group">
-          ${projects.map(repo).join('') || `<div class="set-row muted small">None yet. Clones of ${WB.esc(view.config.gitlabHostNow)} projects show here once their folder is added.</div>`}
-        </div>`;
-
-      function repo(p) {
-        const name = p.project.split('/').pop();
-        const count = p.worktrees.length;
-        return folded(p.project, `<span class="set-text"><strong>${WB.esc(name)}</strong>
-            <span title="${WB.esc(p.project)}">${short(p.repo)}</span></span>
-          ${count ? `<span class="set-tag">${count} worktree${count === 1 ? '' : 's'}</span>` : ''}`, `
-          ${p.worktrees.map(worktree).join('')}
-          <form class="set-setup" data-worktree-setup="${WB.esc(p.project)}">
-            <strong>New worktree setup <span class="muted">· used by every ticket in ${WB.esc(name)}</span></strong>
-            <label>Gitignored files to copy from your clone <span class="muted small">one per line, like config/env/*; ${always.map(WB.esc).join(', ')} always comes along</span>
-              <textarea class="form-control mono" name="copy" rows="2" spellcheck="false">${WB.esc(p.copy.join('\n'))}</textarea></label>
-            <label>Setup command <span class="muted small">run once in each new worktree</span>
-              <input class="form-control mono" name="setup" value="${WB.esc(p.setup)}" placeholder="flutter pub get" spellcheck="false" autocomplete="off"></label>
-            <div class="set-actions"><button class="button small primary">Save</button></div>
-          </form>`);
-      }
-
-      function worktree(w) {
-        const state = [w.branch ? `<span class="branch">${WB.esc(w.branch)}</span>` : '<span class="chip warn small">lent to your clone</span>',
-          w.uncommitted ? `<span class="chip small">${w.uncommitted} uncommitted</span>` : '',
-          w.setup && w.setup.state !== 'done' ? `<span class="chip small${w.setup.state === 'running' ? '' : ' bad'}">setup ${WB.esc(w.setup.state)}</span>` : ''].join(' ');
-        const title = w.ticket ? `#${w.iid} ${WB.esc(w.title)}` : `${w.iid ? `#${w.iid} ` : ''}<span class="muted">ticket closed or not yours</span>`;
-        return row(title, `${state} <code title="${WB.esc(w.path)}">${short(w.path)}</code>`,
-          `<button class="button small" data-open-folder="${WB.esc(w.path)}">Open in VS Code</button>
-           <button class="button small" data-remove-worktree="${WB.esc(w.path)}">Remove</button>`);
-      }
-    }
-
     function render() {
       dialog.element.querySelectorAll('[data-section]').forEach((button) => button.classList.toggle('on', button.dataset.section === view.section));
       const scroll = page.scrollTop;
-      page.innerHTML = pages[view.section]();
+      const own = parts[view.section]?.own;
+      page.innerHTML = own ? callPart(own, 'html', kit) || '' : pages[view.section]();
       page.scrollTop = scroll;
-      const failing = gitlabChecks(view.setup).filter((check) => !check.ok).length;
-      dialog.element.querySelector('[data-alert="repos"]').hidden = !failing;
-      dialog.element.querySelector('[data-alert="modules"]').hidden = !view.modules?.modules.some((m) => m.state === 'failed');
-    }
-
-    async function check() {
-      view.checking = true;
-      render();
-      try {
-        view.setup = await WB.api('/api/setup');
-      } catch (error) {
-        dialog.showError(error);
+      for (const s of sections) {
+        const alert = s.id === 'modules' ? view.modules?.modules.some((m) => m.state === 'failed')
+          : parts[s.id].own && callPart(parts[s.id].own, 'alert');
+        dialog.element.querySelector(`[data-alert="${s.id}"]`).hidden = !alert;
       }
-      view.checking = false;
-      render();
     }
 
     async function save(changes) {
@@ -249,14 +191,9 @@
       try {
         await WB.api('/api/config', changes);
         view.config = await WB.api('/api/config');
-        if ('roots' in changes || 'repos' in changes || 'gitlabHost' in changes) view.worktrees = null;
+        for (const id of Object.keys(parts)) parts[id].all.forEach((p) => callPart(p, 'saved', changes));
         render();
-        WB.reloadWorkspace?.();
-        WB.reloadProjects?.();
-        if ('gitlabHost' in changes) {
-          WB.reloadTickets?.();
-          check();
-        }
+        WB.emit('settings-saved', changes);
         return true;
       } catch (error) {
         dialog.showError(error);
@@ -278,7 +215,6 @@
       render();
     }
     const loadScopes = () => load('scopes', WB.loadScopes, { every: { part: 'every', label: 'Every chat', purpose: '', told: '' }, scopes: [] });
-    const loadWorktrees = () => load('worktrees', () => WB.api('/api/worktrees'), { root: '', always: [], projects: [] });
     const loadModules = () => load('modules', () => WB.api('/api/modules'), { modules: [], restartNeeded: false, leftBehind: [] });
 
     // What else turns on or off with a module: what it needs (on), or what needs it (off), among those saved as on.
@@ -339,32 +275,6 @@
       });
     }
 
-    async function saveWorktreeSetup(form) {
-      const setup = { copy: form.elements.copy.value.split('\n'), setup: form.elements.setup.value };
-      if (!await save({ worktreeSetup: { ...view.config.worktreeSetup, [form.dataset.worktreeSetup]: setup } })) return;
-      await loadWorktrees();
-      WB.toast('Saved. New worktrees in this repo get it from now on.');
-    }
-
-    function removeWorktree(path) {
-      WB.dialog({
-        title: 'Remove the worktree?',
-        body: `<p>Deletes <code>${WB.esc(path)}</code>. Its branch and commits stay.</p>
-          <p class="muted small">Only when nothing there is uncommitted and Claude isn't working in it.</p>`,
-        actions: [{
-          label: 'Remove',
-          busyLabel: 'Removing…',
-          primary: true,
-          run: async () => {
-            await WB.api('/api/worktree/remove', { path });
-            await loadWorktrees();
-            WB.reloadWorkspace?.();
-            WB.reloadProjects?.();
-          },
-        }],
-      });
-    }
-
     function editTold(part) {
       const { every, scopes } = view.scopes;
       const entry = part === every.part ? every : scopes.find((s) => s.scope === part);
@@ -390,23 +300,15 @@
     dialog.element.addEventListener('change', (event) => {
       const { target } = event;
       if (target.dataset.module) return switchModule(target);
-      for (const item of WB.slotItems(`settings.rows.${view.section}`)) WB.callFill(`settings.rows.${view.section}`, item, 'change', target);
+      if (offer('change', target)) return undefined;
       if (target.dataset.toggle === 'notify') localStorage.setItem('workbench.notify', target.checked ? 'on' : 'off');
       if (target.matches('[data-mode]')) WB.setNewChatMode(target.value);
-      if (target.matches('[data-host]')) {
-        view.otherHost = target.value === 'other';
-        if (!view.otherHost) return save({ gitlabHost: target.value });
-        render();
-        page.querySelector('[data-host-form] input').focus();
-      }
       return undefined;
     });
 
     dialog.element.addEventListener('submit', (event) => {
       event.preventDefault();
-      if (event.target.matches('[data-worktree-setup]')) return saveWorktreeSetup(event.target);
-      view.otherHost = false;
-      return save({ gitlabHost: event.target.elements.host.value });
+      offer('submit', event.target);
     });
 
     dialog.element.addEventListener('click', async (event) => {
@@ -425,30 +327,19 @@
         return undefined;
       }
       if (target.dataset.told) return editTold(target.dataset.told);
-      if (target.dataset.openFolder) return WB.api('/api/folder/open', { path: target.dataset.openFolder, app: 'vscode' }).catch((error) => dialog.showError(error));
-      if (target.dataset.removeWorktree) return removeWorktree(target.dataset.removeWorktree);
       if (target.hasAttribute('data-quit')) return quit(false);
       if (target.hasAttribute('data-restart')) return WB.restartServer();
       if (target.dataset.trash) return trashData(target);
-      if (target.hasAttribute('data-recheck')) return check();
       if (target.hasAttribute('data-general-auto')) return save({ generalFolder: '' });
       if (target.hasAttribute('data-pick-general')) {
         const folder = await pick('Choose where general chats start (the folder that holds your clones)');
         return folder ? save({ generalFolder: shortPath(folder, c.home) }) : undefined;
       }
-      if (target.dataset.removeRoot !== undefined) return save({ roots: c.roots.filter((_, index) => index !== Number(target.dataset.removeRoot)) });
-      if (target.dataset.removeRepo !== undefined) return save({ repos: c.repos.filter((_, index) => index !== Number(target.dataset.removeRepo)) });
-      if (target.hasAttribute('data-add-root')) {
-        target.disabled = true;
-        const folder = await pick('Choose a folder that holds your git clones');
-        target.disabled = false;
-        if (folder && !c.roots.map((r) => r.replace(/^~/, c.home)).includes(folder)) return save({ roots: [...c.roots, shortPath(folder, c.home)] });
-      }
+      offer('click', target);
       return undefined;
     });
 
     render();
-    check();
     loadModules();
   }
   WB.openSettings = openSettings;

@@ -175,6 +175,10 @@
     }
   }
   WB.reloadProjects = loadProjects;
+  WB.on('settings-saved', (changes) => {
+    loadProjects();
+    if ('gitlabHost' in changes) WB.reloadTickets();
+  });
 
   function switchBranch(select) {
     const clone = projects.find((p) => p.project === select.dataset.project);

@@ -15,7 +15,7 @@ class Worktrees:
         self.app = app
 
     def path(self, repo, iid):
-        return wb_worktrees.path_for(self.app.config()['roots'], repo, iid)
+        return wb_worktrees.path_for(self.app.repos.roots(), repo, iid)
 
     def require_quiet(self, folder, name):
         busy = [chat for chat in self.app.chats.chats.values()
@@ -116,7 +116,7 @@ class Worktrees:
         """Removes one of Workbench's worktrees (the branch stays): only when Claude isn't working there, nothing is
         uncommitted, and its commits are on a branch."""
         path = os.path.realpath(body.get('path') or '')
-        root = os.path.realpath(wb_worktrees.root_for(self.app.config()['roots']))
+        root = os.path.realpath(wb_worktrees.root_for(self.app.repos.roots()))
         repo = next((repo for repo in self.app.repos.by_project().values()
                      if any(w['path'] == path for w in wb_worktrees.listing(repo))), None)
         if not repo or not path.startswith(root + os.sep):
@@ -132,7 +132,7 @@ class Worktrees:
     def listing(self):
         """Settings' list: for each clone, what a new worktree gets, and Workbench's worktrees of it with their state."""
         config = self.app.config()
-        root = os.path.realpath(wb_worktrees.root_for(config['roots']))
+        root = os.path.realpath(wb_worktrees.root_for(self.app.repos.roots(config)))
         tickets = self.app.tickets.loaded()
         result = []
         for project, repo in sorted(self.app.repos.by_project().items()):
@@ -162,6 +162,17 @@ class Worktrees:
         if previous:
             lent[f'{repo}|{branch}'] = previous
         self.app._save('lent.json', lent)
+
+
+def save_setup(changes, config):
+    if 'worktreeSetup' in changes:
+        config['worktreeSetup'] = {project: {'copy': [p.strip() for p in setup.get('copy', []) if p.strip()],
+                                             'setup': (setup.get('setup') or '').strip()}
+                                   for project, setup in changes['worktreeSetup'].items()}
+
+
+def fills(app):
+    return {'settings.save': save_setup}
 
 
 def routes(app):

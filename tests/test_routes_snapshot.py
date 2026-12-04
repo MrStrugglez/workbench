@@ -20,10 +20,13 @@ def snapshot():
 
 def current_routes():
     """The route table workbench.py serves with every module on, plus the page itself (a static file, served before
-    the table)."""
+    the table). Modules that set things up as they load (repos tells wb_gitlab its server) are kept from changing this
+    process."""
     app = mock.MagicMock()
+    app.config.return_value = {'gitlabHost': 'gitlab.example.com'}
     app.modules = wb_modules.Modules(app)
-    return set(workbench.route_table(app, {})) | {'GET /'}
+    with mock.patch('wb_gitlab.set_host'):
+        return set(workbench.route_table(app, {})) | {'GET /'}
 
 
 class RoutesSnapshotTest(unittest.TestCase):

@@ -44,7 +44,7 @@ class Files:
 
 def repos(app):
     return sorted(({'name': os.path.basename(path), 'path': path, 'project': project}
-                   for project, path in app.repos.by_project().items()), key=lambda repo: repo['name'])
+                   for project, path in app.service('repos').by_project().items()), key=lambda repo: repo['name'])
 
 
 def _rank(rel, needle):

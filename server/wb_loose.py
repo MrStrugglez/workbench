@@ -170,7 +170,7 @@ class LooseEnds:
                 facts = pool.submit(self.gitlab_facts, force)
                 scans = list(pool.map(lambda item: scan_clone(*item), repos))
                 facts = facts.result()
-            root = os.path.realpath(wb_worktrees.root_for(self.app.config()['roots']))
+            root = os.path.realpath(wb_worktrees.root_for(self.app.repos.roots()))
             mine, cleanup = self.sections(scans, facts, root)
             value = {'mine': mine, 'review': facts.reviews, 'cleanup': cleanup, 'count': len(mine) + len(facts.reviews),
                      'staleDays': STALE_DAYS, 'clones': len(repos), 'gitlabError': facts.error}

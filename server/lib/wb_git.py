@@ -56,6 +56,19 @@ def remote_project(repo, host):
     return match.group(1) if match else None
 
 
+def worktree_list(clone):
+    """The clone's linked worktrees (not the clone itself): [{path, branch (None when detached)}]."""
+    out = git(clone, 'worktree', 'list', '--porcelain', check=False)
+    found = []
+    for block in out.strip().split('\n\n')[1:]:
+        fields = dict((line.split(' ', 1) + [''])[:2] for line in block.splitlines())
+        if 'worktree' in fields and 'prunable' not in fields:
+            branch = fields.get('branch', '')
+            found.append({'path': os.path.realpath(fields['worktree']),
+                          'branch': branch[len('refs/heads/'):] if branch.startswith('refs/heads/') else None})
+    return found
+
+
 def current_branch(repo):
     return git(repo, 'branch', '--show-current', check=False).strip() or None
 

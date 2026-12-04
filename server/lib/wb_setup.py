@@ -1,7 +1,9 @@
 """This Mac's setup, worked out rather than written down, so Workbench runs on another Mac by copying its folder:
 which GitLab server your clones come from (from glab's sign-ins and the clones' remotes), and a checklist of what
-Workbench needs (Claude Code, glab signed in, clones found) with how to fix each."""
+Workbench needs (Claude Code, glab signed in, clones found) with how to fix each. Also the Mac's folder picker, and
+opening a folder in Finder or VS Code."""
 
+import json
 import os
 import re
 import subprocess
@@ -89,7 +91,7 @@ def gitlab_sign_in(glab, host):
     return {'ok': False, 'user': None, 'message': lines[-1] if lines else f'Not signed in to {host}.'}
 
 
-def checklist(claude, glab, host, clones, general_folder):
+def checklist(claude, glab, host, clones):
     """What Workbench needs on this Mac, each { id, label, ok, detail, fix } (fix: a command to run, or None)."""
     claude_version = _run([claude, '--version'])[1].splitlines()[0] if claude else ''
     sign_in = gitlab_sign_in(glab, host)
@@ -104,8 +106,6 @@ def checklist(claude, glab, host, clones, general_folder):
         {'id': 'clones', 'label': 'Clones found', 'ok': bool(clones),
          'detail': f"{len(clones)} clone{'s' if len(clones) != 1 else ''} of {host} projects" if clones
          else f'None yet: add the folder that holds your {host} clones under Clones.', 'fix': None},
-        {'id': 'general', 'label': 'General chat folder', 'ok': os.path.isdir(general_folder), 'detail': general_folder,
-         'fix': None},
         {'id': 'python', 'label': 'Python', 'ok': sys.version_info >= (3, 9), 'detail': sys.version.split()[0] + f' · {sys.executable}',
          'fix': None},
     ]
@@ -117,3 +117,23 @@ def reveal(path):
 
 def open_in_vscode(path):
     subprocess.Popen(['open', '-b', 'com.microsoft.VSCode', path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def pick_folder(prompt):
+    """Opens the macOS folder picker and returns the chosen folder, or None when it was cancelled. Raises OSError when
+    the picker can't open."""
+    script = ['tell application "System Events"', 'activate',
+              f'set chosen to POSIX path of (choose folder with prompt {json.dumps(prompt or "Choose a folder")})',
+              'end tell', 'return chosen']
+    args = ['osascript']
+    for line in script:
+        args += ['-e', line]
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        return None
+    if result.returncode != 0:
+        if '-128' in result.stderr:
+            return None
+        raise OSError(f"Couldn't open the folder picker: {result.stderr.strip()}")
+    return result.stdout.strip().rstrip('/') or None

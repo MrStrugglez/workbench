@@ -52,6 +52,15 @@ def trace(app, query):
     return found
 
 
+def save_hidden(changes, config):
+    if 'hiddenAgents' in changes:
+        config['hiddenAgents'] = sorted(set(changes['hiddenAgents']))
+
+
+def fills(app):
+    return {'settings.save': save_hidden}
+
+
 def routes(app):
     return {
         'GET /api/agents': lambda query: {'agents': agents(app, int(query.get('window') or 3 * 3600 * 1000)),

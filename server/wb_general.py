@@ -4,6 +4,7 @@ in any one repo), so Claude can read every repo, and the agent map never ties th
 import os
 
 import wb_control
+from wb_shared import Conflict
 
 
 def folder(roots, repos, chosen=''):
@@ -43,7 +44,7 @@ class General:
 
     def folder(self):
         config = self.app.config()
-        return folder(config['roots'], self.app.repos.by_project().values(), config.get('generalFolder', ''))
+        return folder(self.app.repos.roots(config), self.app.repos.by_project().values(), config.get('generalFolder', ''))
 
     def info(self):
         return {'root': self.folder(), 'chats': [chat.summary() for chat in self.app.chats.for_scope('general')]}
@@ -56,12 +57,23 @@ class General:
         return {'chatId': chat.id}
 
 
+def save_folder(changes, config):
+    if 'generalFolder' in changes:
+        chosen = (changes['generalFolder'] or '').strip()
+        if chosen and not os.path.isdir(os.path.expanduser(chosen)):
+            raise Conflict(f"{chosen} doesn't exist.")
+        config['generalFolder'] = chosen
+
+
 def fills(app):
-    return {'chat.scopes': lambda: {'general': {
-        'label': 'Chat', 'purpose': 'Questions and lookups across all your repos, or about anything else.',
-        'access': 'asks first', 'accessNote': 'Reads every clone; told to ask you before changing any repo. Each glab call asks you.',
-        'runsIn': 'The general chat folder', 'told': GUIDANCE, 'facts': 'the list of local clones and their folders',
-        'folder': app.general.folder, 'gitlab': 'asks'}}}
+    scope = {'label': 'Chat', 'purpose': 'Questions and lookups across all your repos, or about anything else.',
+             'access': 'asks first', 'accessNote': 'Reads every clone; told to ask you before changing any repo. Each glab call asks you.',
+             'runsIn': 'The general chat folder', 'told': GUIDANCE, 'facts': 'the list of local clones and their folders',
+             'folder': app.general.folder, 'gitlab': 'asks'}
+    return {'chat.scopes': lambda: {'general': scope},
+            'settings.values': lambda: {'generalFolderNow': app.general.folder()},
+            'settings.save': save_folder,
+            'folders.shown': lambda: [app.general.folder()]}
 
 
 def routes(app):

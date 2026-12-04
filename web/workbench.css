@@ -1875,15 +1875,8 @@ label.set-row { cursor: pointer; }
 .set-control input:checked + .switch::after { transform: translateX(14px); background: var(--on-fill); }
 .set-control input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
 .set-control select { min-width: 190px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
-.set-inline input { flex: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-family: var(--mono); font-size: 12.5px; }
 .set-tag { flex: none; padding: 1px 8px; border-radius: 9px; background: var(--bg-strong); color: var(--muted); font-size: 11px; font-weight: 600; }
 .set-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.set-light { flex: none; width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
-.set-light.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.set-light.ok::before { content: '✓'; }
-.set-light.bad { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
-.set-light.bad::before { content: '!'; }
-.set-text > span code.set-command { margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: var(--bg); overflow: auto; }
 
 /* Folded parts: "Advanced" under Chats, and each clone under Repos */
 .set-fold > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }

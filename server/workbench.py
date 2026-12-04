@@ -30,6 +30,7 @@ import wb_agents_view  # noqa: E402
 import wb_app  # noqa: E402
 import wb_board  # noqa: E402
 import wb_branch  # noqa: E402
+import wb_clones  # noqa: E402
 import wb_commits  # noqa: E402
 import wb_control  # noqa: E402
 import wb_dashboard  # noqa: E402
@@ -38,7 +39,6 @@ import wb_general  # noqa: E402
 import wb_lessons  # noqa: E402
 import wb_loose  # noqa: E402
 import wb_modules  # noqa: E402
-import wb_repos  # noqa: E402
 import wb_review_tabs  # noqa: E402
 import wb_scopes  # noqa: E402
 import wb_ticket_cost  # noqa: E402
@@ -48,13 +48,14 @@ import wb_worktree_actions  # noqa: E402
 from wb_chats import PERMISSION_MODES  # noqa: E402
 from wb_git import GitError  # noqa: E402
 from wb_gitlab import GitLabError  # noqa: E402
+import wb_setup  # noqa: E402
 from wb_shared import Conflict, NotFound, Raw  # noqa: E402
 
 VERSION = 3
 # Features not yet moved into modules/. Each has routes(app), returning {'GET /api/x': handler(query), 'POST /api/y':
 # handler(body)}, and may have fills(app), returning {'slot name': function} (wb_slots), as a module's files do. A path
 # ending in * is a prefix; its handler finds the rest of the path in query['*'].
-FEATURES = (wb_repos, wb_general, wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
+FEATURES = (wb_general, wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
             wb_board, wb_dashboard, wb_agents_view, wb_branch, wb_lessons, wb_loose, wb_flow,
             wb_ticket_cost, wb_control)
 WEB_FOLDER = os.path.join(os.path.dirname(SERVER_FOLDER), 'web')
@@ -68,7 +69,7 @@ def build_app(data):
     """The core App with the features hung on it that others reach through it, their slot fills, and the modules
     found (loaded with the route table)."""
     app = wb_app.App(data)
-    app.repos = wb_repos.Repos(app)
+    app.repos = wb_clones.Clones(app)
     app.general = wb_general.General(app)
     app.worktrees = wb_worktree_actions.Worktrees(app)
     app.tickets = wb_tickets.Tickets(app)
@@ -83,6 +84,11 @@ def build_app(data):
 def modules_off(config):
     off = config.get('modulesOff')
     return [name for name in off if isinstance(name, str)] if isinstance(off, list) else []
+
+
+class Server(ThreadingHTTPServer):
+    # A page asks for every script and style at once (more with each module); 5, the default, can turn some away.
+    request_queue_size = 64
 
 
 class Stream:
@@ -118,6 +124,12 @@ def core_routes(app, holder):
         app.write_config(config)
         return app.modules.describe(config['modulesOff'])
 
+    def pick_folder(body):
+        try:
+            return {'path': wb_setup.pick_folder(body.get('prompt'))}
+        except OSError as error:
+            raise Conflict(str(error))
+
     def trash_module_data(body):
         try:
             return app.modules.trash(body.get('module'), body.get('path'))
@@ -147,6 +159,10 @@ def core_routes(app, holder):
         'GET /api/workbench': lambda query: app.workbench_info(),
         'GET /api/workbench/log': lambda query: {'log': wb_control.log_tail(app.data, min(1000, int(query.get('lines') or 200)))},
         'GET /api/modules': lambda query: app.modules.describe(modules_off(app.config())),
+        'GET /api/config': lambda query: app.settings(),
+        'POST /api/config': app.save_settings,
+        'POST /api/reveal': app.reveal,
+        'POST /api/pick-folder': pick_folder,
         'POST /api/images': app.save_image,
         'POST /api/chat/send': app.send,
         'POST /api/chat/answer': app.answer,
@@ -325,7 +341,7 @@ def serve(port, data):
     app = build_app(data)
     holder = {}
     try:
-        server = ThreadingHTTPServer(('127.0.0.1', port), make_handler(app, port, holder))
+        server = Server(('127.0.0.1', port), make_handler(app, port, holder))
     except OSError as error:
         raise SystemExit(f'Port {port} is taken: {error}')
     server.daemon_threads = True

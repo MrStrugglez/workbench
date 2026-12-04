@@ -1,0 +1,14 @@
+{
+  "name": "repos",
+  "title": "Repos",
+  "about": "Finds your clones and their worktrees, the GitLab server they're on and your sign-in to it, and opens them in Finder or VS Code.",
+  "needs": [],
+  "fills": [],
+  "server": ["server/wb_repos.py"],
+  "scripts": ["web/repos.js"],
+  "styles": ["web/repos.css"],
+  "routes": ["GET /api/setup", "POST /api/folder/open"],
+  "offers": ["settings.rows.repos"],
+  "data": [],
+  "config": ["roots", "repos", "gitlabHost"]
+}

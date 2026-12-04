@@ -36,17 +36,7 @@ def path_for(roots, clone, iid):
     return os.path.realpath(os.path.join(root_for(roots), f'{os.path.basename(clone.rstrip("/"))}-{iid}'))
 
 
-def listing(clone):
-    """The clone's linked worktrees (not the clone itself): [{path, branch (None when detached)}]."""
-    out = wb_git.git(clone, 'worktree', 'list', '--porcelain', check=False)
-    found = []
-    for block in out.strip().split('\n\n')[1:]:
-        fields = dict((line.split(' ', 1) + [''])[:2] for line in block.splitlines())
-        if 'worktree' in fields and 'prunable' not in fields:
-            branch = fields.get('branch', '')
-            found.append({'path': os.path.realpath(fields['worktree']),
-                          'branch': branch[len('refs/heads/'):] if branch.startswith('refs/heads/') else None})
-    return found
+listing = wb_git.worktree_list
 
 
 def place_of(clone, branch, own_path, current):

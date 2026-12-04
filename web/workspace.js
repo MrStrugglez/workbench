@@ -31,6 +31,7 @@
   }
 
   WB.reloadWorkspace = reload;
+  WB.on('settings-saved', () => reload());
   async function reload() {
     const ticket = WB.selectedTicket();
     if (!ticket) return;

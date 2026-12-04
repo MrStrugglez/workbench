@@ -1,7 +1,8 @@
-"""The core App: the data folder, config.json, the chats and their pasted images, the Workbench chat, and the server
-slots (wb_slots) through which modules and features add to the chats: kinds of chat, what a message carries, what
-Claude's replies are read for, and the folders a chat's file links may read. Features not yet moved into modules
-(wb_repos, wb_tickets, …) still hang off it as attributes, set by workbench.py."""
+"""The core App: the data folder, config.json and Settings' values, the chats and their pasted images, the Workbench
+chat, and the server slots (wb_slots) through which modules and features add to them: kinds of chat, what a message
+carries, what Claude's replies are read for, the folders a chat's file links may read, Settings' values and how
+they're saved, and the folders Settings may show in Finder. Features not yet moved into modules (wb_tickets, …) still
+hang off it as attributes, set by workbench.py."""
 
 import json
 import os
@@ -13,14 +14,12 @@ import wb_agents
 import wb_control
 import wb_images
 import wb_scopes
+import wb_setup
 import wb_slots
 import wb_trace
 import wb_usage
 from wb_chats import ChatManager
 from wb_shared import Conflict, NotFound, find_claude, one_shot
-
-DEFAULT_ROOTS = ('~/Development/Repositories', '~/Development', '~/Projects', '~/Code')
-
 
 class App:
     def __init__(self, data):
@@ -55,15 +54,37 @@ class App:
                 config = json.load(file)
         except (OSError, ValueError):
             config = {}
-        if 'roots' not in config:
-            config['roots'] = [r for r in DEFAULT_ROOTS if os.path.isdir(os.path.expanduser(r))][:1]
-        config.setdefault('repos', [])
-        return config
+        return config if isinstance(config, dict) else {}
 
     def write_config(self, config):
         with self.config_lock:
             with open(os.path.join(self.data, 'config.json'), 'w', encoding='utf-8') as file:
                 json.dump(config, file, indent=1)
+
+    def settings(self):
+        """What the Settings window shows: config.json, with what the settings.values slot adds (what a setting left
+        on automatic comes to, say)."""
+        return {**self.config(), 'home': os.path.expanduser('~'), **self.slots.merged('settings.values')}
+
+    def save_settings(self, changes):
+        """Each settings.save fill puts the changes to its own keys into config (or refuses them with Conflict, and
+        nothing is saved); then it's written, and what the fills answered to do afterwards is done."""
+        config = self.config()
+        afterwards = [done for done in self.slots.call('settings.save', changes, config) if callable(done)]
+        self.write_config(config)
+        for done in afterwards:
+            done()
+        return self.settings()
+
+    def reveal(self, body):
+        """Opens one of Workbench's own folders in Finder: itself, its data, Claude's logs, or one the folders.shown
+        slot gives. The page can't open anything else."""
+        path = os.path.realpath(os.path.expanduser(body.get('path') or ''))
+        known = {wb_control.ROOT, self.data, os.path.expanduser('~/.claude/projects'), *self.slots.flat('folders.shown')}
+        if path not in {os.path.realpath(p) for p in known} or not os.path.isdir(path):
+            raise NotFound("That isn't one of Workbench's folders.")
+        wb_setup.reveal(path)
+        return {'ok': True}
 
     def _load(self, name):
         try:

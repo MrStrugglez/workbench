@@ -2,7 +2,7 @@
   "name": "mentions",
   "title": "@ mentions",
   "about": "Type @ in a message to Claude to mention a repo, a file, a ticket or another chat; Claude is told what each one is.",
-  "needs": ["palette"],
+  "needs": ["palette", "repos"],
   "fills": [],
   "server": ["server/wb_mentions.py"],
   "scripts": ["web/mentions.js"],
