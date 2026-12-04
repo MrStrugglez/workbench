@@ -74,15 +74,18 @@ class CheckPageTest(unittest.TestCase):
         self.write('bad.js', b'function broken( {\n}\n')
         self.write('not-utf8.js', b'const a = "\xff\xfe";\n')
         self.write('engine/skipped.js', b'this is not javascript {\n')
-        found = wb_control.check_page(self.folder.name)
-        self.assertEqual((found['ok'], found['checked']), (False, 3))
-        self.assertEqual([e['file'] for e in found['errors']], ['bad.js', 'not-utf8.js'])
+        self.write('modules/m/module.json', b'{"name": "m", "title": "M", "about": "A module.", "scripts": ["web/m.js"]}')
+        self.write('modules/m/web/m.js', b'function broken( {\n')
+        self.write('modules/m/web/frame/skipped.js', b'import { a } from "./b.js";\n')
+        found = wb_control.check_page(self.folder.name, os.path.join(self.folder.name, 'modules'))
+        self.assertEqual((found['ok'], found['checked']), (False, 4))
+        self.assertEqual([e['file'] for e in found['errors']], ['bad.js', 'not-utf8.js', 'm.js'])
         self.assertIn('SyntaxError', found['errors'][0]['error'])
 
     def test_code_is_parsed_not_run(self):
         marker = os.path.join(self.folder.name, 'ran')
         self.write('side-effect.js', f"$.NSFileManager.defaultManager.createFileAtPathContentsAttributes('{marker}', $(), $());\n".encode())
-        self.assertTrue(wb_control.check_page(self.folder.name)['ok'])
+        self.assertTrue(wb_control.check_page(self.folder.name, self.folder.name)['ok'])
         self.assertFalse(os.path.exists(marker))
 
     def test_the_page_itself_parses(self):

@@ -1,7 +1,8 @@
 """The page boots clean in WebKit, as the app shows it: each view (and the offline glab's ticket) loads with no script
 error, no request answered 500 or more (or not at all), and WB.emit('ready') ran, with the chat panel held by the
-view's own chat place (or by Tickets, which holds it whenever no other view does). Uses tools/page-check.swift, built
-into tools/build/ when it's missing or older than its source."""
+view's own chat place (or by Tickets, which holds it whenever no other view does). Then the same with each module
+turned off, and with all of them off: no view of theirs shows and the rest still boot clean. Uses
+tools/page-check.swift, built into tools/build/ when it's missing or older than its source."""
 
 import json
 import os
@@ -10,6 +11,7 @@ import subprocess
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
+import wb_modules
 from tests.boot import ROOT, BootedServer
 
 SOURCE = os.path.join(ROOT, 'tools', 'page-check.swift')
@@ -59,16 +61,29 @@ class PageTest(unittest.TestCase):
         self.assertEqual(failed, [], report)
 
     def test_every_view_boots_clean(self):
-        first = check_page(self.server.url)
+        self.check_every_view(self.server)
+
+    def test_page_each_off(self):
+        manifests, _ = wb_modules.read(os.path.join(ROOT, 'modules'))
+        off_sets = {tuple(wb_modules.switched(manifests, [], name, False)) for name in manifests} | {tuple(sorted(manifests))}
+        for off in sorted(off_sets):
+            gone = {view['id'] for name in off for view in manifests[name].get('views', [])}
+            with self.subTest(off=off), BootedServer({'modulesOff': list(off)}) as server:
+                views = self.check_every_view(server)
+                self.assertEqual(sorted(gone & set(views)), [])
+
+    def check_every_view(self, server):
+        first = check_page(server.url)
         self.assert_clean(first)
         self.assertIn('workbench', first['views'])
         views = view_hashes(first)
         with ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
-            reports = list(pool.map(lambda view: check_page(f'{self.server.url}#{view}', CHAT_PROBE), views))
+            reports = list(pool.map(lambda view: check_page(f'{server.url}#{view}', CHAT_PROBE), views))
         for view, report in zip(views, reports):
             with self.subTest(view=view):
                 self.assert_clean(report)
                 self.assertEqual(report['probe'], CHAT_HELD_BY.get(view, {'scope': 'ticket', 'pane': 'tickets'}))
+        return views
 
 
 if __name__ == '__main__':

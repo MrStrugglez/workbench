@@ -3,6 +3,7 @@ that's broken (bad manifest, failing import, a need that's missing, needs in a c
 reported and left out while the rest load and Workbench starts."""
 
 import contextlib
+import glob
 import io
 import json
 import os
@@ -80,6 +81,20 @@ class RealManifestsTest(unittest.TestCase):
             claimed = [item for found in manifests.values() for item in found.get(key, [])]
             with self.subTest(key=key):
                 self.assertEqual(sorted(claimed), sorted(set(claimed)))
+
+    def test_every_file_a_module_has_is_listed(self):
+        """Its server files and the top level of web/ are listed in module.json; tests/ and web/'s subfolders (files
+        its own page parts load, like the Office's frame) are its own."""
+        manifests, _ = wb_modules.read(os.path.join(ROOT, 'modules'))
+        for name, found in manifests.items():
+            folder = os.path.join(ROOT, 'modules', name)
+            listed = {*found.get('server', []), *found.get('scripts', []), *found.get('styles', []),
+                      *([found['icons']] if found.get('icons') else [])}
+            present = {os.path.relpath(path, folder) for pattern in ('server/*', 'web/*')
+                       for path in glob.glob(os.path.join(folder, pattern)) if os.path.isfile(path)}
+            with self.subTest(module=name):
+                self.assertEqual(sorted(present - listed), [])
+                self.assertEqual(sorted(os.listdir(folder)), sorted({'module.json', 'server', 'web', 'tests'} & set(os.listdir(folder))))
 
 
 class LoadingTest(unittest.TestCase):

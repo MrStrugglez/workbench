@@ -1,4 +1,4 @@
-// Copies the agent office's drawing and routine code from the mod into web/office/engine as plain browser modules.
+// Copies the agent office's drawing and routine code from the mod into modules/office/web/office/engine as plain browser modules.
 // Run it again when the mod changes:
 //   ELECTRON_RUN_AS_NODE=1 "/Applications/Visual Studio Code.app/Contents/MacOS/Code" tools/port-office.js
 
@@ -7,7 +7,7 @@ const path = require('path');
 const ts = require('/Applications/Visual Studio Code.app/Contents/Resources/app/extensions/node_modules/typescript/lib/typescript.js');
 
 const MOD = path.join(process.env.HOME, '.claude/mods/agent-office');
-const OUT = path.join(__dirname, '..', 'web', 'office', 'engine');
+const OUT = path.join(__dirname, '..', 'modules', 'office', 'web', 'office', 'engine');
 const FILES = ['office', 'draw'].flatMap((dir) => fs.readdirSync(path.join(MOD, 'hooks', dir))
   .filter((name) => name.endsWith('.ts')).map((name) => `${dir}/${name}`)).concat('site/sessions.ts');
 

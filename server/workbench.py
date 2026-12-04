@@ -39,7 +39,6 @@ import wb_lessons  # noqa: E402
 import wb_loose  # noqa: E402
 import wb_mentions  # noqa: E402
 import wb_modules  # noqa: E402
-import wb_office  # noqa: E402
 import wb_repos  # noqa: E402
 import wb_review_tabs  # noqa: E402
 import wb_scopes  # noqa: E402
@@ -58,13 +57,12 @@ VERSION = 3
 # handler(body)}, and may have fills(app), returning {'slot name': function} (wb_slots), as a module's files do. A path
 # ending in * is a prefix; its handler finds the rest of the path in query['*'].
 FEATURES = (wb_repos, wb_general, wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
-            wb_board, wb_dashboard, wb_agents_view, wb_office, wb_branch, wb_lessons, wb_loose, wb_flow,
+            wb_board, wb_dashboard, wb_agents_view, wb_branch, wb_lessons, wb_loose, wb_flow,
             wb_ticket_cost, wb_search, wb_mentions, wb_control)
 WEB_FOLDER = os.path.join(os.path.dirname(SERVER_FOLDER), 'web')
 STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
                 '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
                 '.webmanifest': 'application/manifest+json'}
-OFFICE_FILE = re.compile(r'^/office/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+$')
 MODULE_FILE = re.compile(r'^/m/([a-z][a-z0-9-]*)/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+)$')
 
 
@@ -254,8 +252,6 @@ def make_handler(app, port, holder):
         def get(self, path, query):
             if path == '/' or (path.count('/') == 1 and os.path.splitext(path)[1] in STATIC_TYPES):
                 return self.static('index.html' if path == '/' else path[1:])
-            if OFFICE_FILE.match(path) and os.path.splitext(path)[1] in STATIC_TYPES:
-                return self.static(path[1:])
             module_file = MODULE_FILE.match(path)
             if module_file and os.path.splitext(path)[1] in STATIC_TYPES:
                 return self.module_file(*module_file.groups())

@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 
+import wb_modules
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, 'web')
 LOG_TAIL_BYTES = 200000
@@ -40,14 +42,17 @@ a git repo:
   the core App, lib/ holds shared libraries (git, GitLab, Claude's logs); each wb_*.py owns one job, described in its
   docstring.
 - web/: plain HTML, CSS and JavaScript, no build step or libraries. app.js and views.js are shared; each view or panel
-  has its own file. web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the port
-  rather than editing it.
+  has its own file.
+- modules/<name>/: features being moved out of core, one folder each (module.json, server/, web/, tests/). Core never
+  names a module; a module reaches only core, lib/ and the modules in its "needs". docs/restructure-plan.md has the
+  rules. modules/office/web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the
+  port rather than editing it.
 - mac/: the Mac app (Swift), built into Workbench.app by mac/build.sh.
 - data/: the user's chats, reviews and settings. Never edit or delete anything there.
 Keep to the existing style: small named functions, the WB namespace on the page, one job per file, comments only where
 the code can't say it. Node.js isn't installed; `osascript -l JavaScript` can parse a file to check its syntax.
 The Workbench server is running this chat, so never restart, stop or kill it. Tell the user what a change needs
-instead: server/ → Restart in the control centre, web/ → Reload, mac/ → Rebuild app and reopen the app."""
+instead: server/ or a module's server/ → Restart in the control centre, web/ or a module's web/ → Reload, mac/ → Rebuild app and reopen the app."""
 
 
 def files_changed_since(started_at):
@@ -110,10 +115,13 @@ def test_summary(returncode, output):
             'output': output[-OUTPUT_LIMIT:]}
 
 
-def check_page(folder=WEB):
-    """Syntax-checks the page's own scripts (the folder's top level: web/office/engine is generated elsewhere) and
-    every module's."""
-    paths = sorted(glob.glob(os.path.join(folder, '*.js'))) + sorted(glob.glob(os.path.join(ROOT, 'modules', '*', 'web', '**', '*.js'), recursive=True))
+def check_page(folder=WEB, modules=wb_modules.FOLDER):
+    """Syntax-checks the scripts the page loads: core's (the folder's top level) and the ones each module's module.json
+    lists. Files in a module's subfolders (the Office's frame, generated from a mod) are its own business."""
+    manifests, _ = wb_modules.read(modules)
+    paths = sorted(glob.glob(os.path.join(folder, '*.js'))) + [
+        os.path.join(modules, name, script) for name, manifest in sorted(manifests.items())
+        for script in manifest.get('scripts', []) if isinstance(script, str)]
     if not shutil.which('osascript'):
         return page_failure("osascript isn't on this Mac, so the page can't be checked.")
     try:
