@@ -4,7 +4,8 @@
   the WB.* names its scripts define, its CSS classes or the slots it offers (core can't know whether it's on);
 - a module's scripts use only the WB.* names of core, itself and the modules in its "needs" (a module in "fills" only
   behind ?., since it may be off), and fill only slots core offers or those modules offer;
-- a module's Python imports only lib/, wb_shared and its own files, and asks app.service() only for its needs.
+- a module's Python imports only lib/, wb_shared and its own files, and asks app.service() only for its needs;
+  it reaches a feature not yet moved (app.repos, …) only as APP_REACHES allows.
 
 While the migration runs, features not yet moved still live in server/ and web/ (NOT_YET_MOVED). They're held to the
 first rule like core; REACHES lists what they're allowed to name until they move. Both lists shrink as modules move
@@ -28,21 +29,25 @@ CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications',
 NOT_YET_MOVED = {
     'server/wb_agents_view.py', 'server/wb_board.py', 'server/wb_branch.py', 'server/wb_commits.py',
     'server/wb_compare.py', 'server/wb_context.py', 'server/wb_dashboard.py', 'server/wb_flow.py',
-    'server/wb_general.py', 'server/wb_lessons.py', 'server/wb_loose.py', 'server/wb_mentions.py',
+    'server/wb_general.py', 'server/wb_lessons.py', 'server/wb_loose.py',
     'server/wb_repos.py', 'server/wb_review_tabs.py', 'server/wb_reviews.py',
     'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_cost.py', 'server/wb_ticket_writes.py',
     'server/wb_tickets.py', 'server/wb_worktree_actions.py', 'server/wb_worktrees.py',
     'web/agent-map.js', 'web/agents.js', 'web/boards.js', 'web/branch.js', 'web/changes.js', 'web/compare.js',
     'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js', 'web/general.js',
-    'web/lessons.js', 'web/loose.js', 'web/mentions.js', 'web/review.js',
+    'web/lessons.js', 'web/loose.js', 'web/review.js',
     'web/threads.js', 'web/ticket-chat.js', 'web/ticket-writes.js', 'web/tickets.js', 'web/workspace.js',
 }
 # (file outside modules/, what of a module it names) allowed until that file moves.
 REACHES = {
-    ('web/mentions.js', 'WB.palette'), ('web/mentions.js', '.palette'), ('web/mentions.js', '.palette-item'),
-    ('web/mentions.js', '.palette-keys'), ('web/mentions.js', '.palette-empty'), ('web/tickets.js', 'slot palette.sources'), ('web/tickets.js', 'slot palette.actions'),
+    ('web/tickets.js', 'slot palette.sources'), ('web/tickets.js', 'slot palette.actions'),
     ('web/ticket-chat.js', 'slot palette.actions'), ('web/ticket-writes.js', 'slot palette.actions'),
 }
+# Features not yet moved hang on the core App (workbench.build_app) as app.<name>; a module's Python may reach one
+# only as listed here, (module, name), until that feature is a module it can name in "needs" and ask app.service() for.
+APP_FEATURES = {'repos', 'general', 'worktrees', 'tickets', 'review'}
+APP_REACHES = {('mentions', 'repos'), ('mentions', 'tickets')}
+APP_ATTRIBUTE = re.compile(r'\bapp\.([A-Za-z_]\w*)')
 WB_DEFINED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)\s*=(?!=)')
 WB_USED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)(\?\.)?')
 PAGE_FILL = re.compile(r"\bWB\.fill\(\s*['\"]([\w.]+)['\"]")
@@ -174,6 +179,16 @@ class BoundariesTest(unittest.TestCase):
                 with self.subTest(module=name, file=path):
                     self.assertEqual(sorted(imports(text) & forbidden - LIB), [])
                     self.assertEqual(sorted(set(SERVICE.findall(text)) - set(module.manifest.get('needs', []))), [])
+
+    def test_a_module_reaches_features_not_yet_moved_only_as_allowed(self):
+        used = set()
+        for name, module in self.modules.items():
+            for path, text in module.server.items():
+                for attribute in set(APP_ATTRIBUTE.findall(text)) & APP_FEATURES:
+                    used.add((name, attribute))
+                    with self.subTest(module=name, file=path):
+                        self.assertIn((name, attribute), APP_REACHES, f'{path} reaches app.{attribute}')
+        self.assertEqual(sorted(APP_REACHES - used), [], 'APP_REACHES has entries nothing needs any more: remove them')
 
 
 if __name__ == '__main__':

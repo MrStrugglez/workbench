@@ -37,7 +37,6 @@ import wb_flow  # noqa: E402
 import wb_general  # noqa: E402
 import wb_lessons  # noqa: E402
 import wb_loose  # noqa: E402
-import wb_mentions  # noqa: E402
 import wb_modules  # noqa: E402
 import wb_repos  # noqa: E402
 import wb_review_tabs  # noqa: E402
@@ -57,7 +56,7 @@ VERSION = 3
 # ending in * is a prefix; its handler finds the rest of the path in query['*'].
 FEATURES = (wb_repos, wb_general, wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
             wb_board, wb_dashboard, wb_agents_view, wb_branch, wb_lessons, wb_loose, wb_flow,
-            wb_ticket_cost, wb_mentions, wb_control)
+            wb_ticket_cost, wb_control)
 WEB_FOLDER = os.path.join(os.path.dirname(SERVER_FOLDER), 'web')
 STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
                 '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',

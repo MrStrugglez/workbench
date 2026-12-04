@@ -1,8 +1,8 @@
 // @ mentions in a message to Claude, in any <textarea data-mentions>: type @ and a menu opens at the cursor with your
 // repos, files in them (@repo/… or a few letters of a name), tickets and chats, found the command palette's way
 // (WB.palette). Picking one puts its name in the text, coloured like a link, and Backspace takes it out whole. The
-// message sends what each still-present mention stands for (WB.mentions.refs), which the server tells Claude
-// (server/wb_mentions.py); in the chat it shows as a link (WB.mentions.html).
+// message carries what each still-present mention stands for (chat.sending), which the server tells Claude
+// (server/wb_mentions.py); in the chat it shows as a link (chat.userText).
 // The colouring is a copy of the text drawn under the box, whose own text is see-through, so it stays a plain textarea.
 
 (() => {
@@ -126,7 +126,7 @@
     const box = boxes.get(textarea);
     const typed = typedMention(textarea);
     if (box.dismissed !== typed?.start) box.dismissed = null;
-    if (!typed || !WB.palette || box.dismissed !== null || box.refs.has(`@${typed.query}`)) return closeMenu();
+    if (!typed || box.dismissed !== null || box.refs.has(`@${typed.query}`)) return closeMenu();
     if (menu?.textarea !== textarea) openMenu(textarea);
     menu.start = typed.start;
     if (menu.query !== typed.query) {
@@ -288,34 +288,39 @@
 
   function linkHtml(ref) {
     const label = WB.esc(ref.label);
-    if (ref.kind === 'file') return `<a class="mention file-link" href="#" data-file="${WB.esc(ref.path)}" title="${WB.esc(ref.path)}">${label}</a>`;
-    if (ref.kind === 'repo') return `<a class="mention" href="${WB.esc(WB.vscodeUrl(ref.path))}" title="Open ${WB.esc(ref.path)} in VS Code">${label}</a>`;
-    if (ref.kind === 'ticket') return `<a class="mention" href="#t/${Number(ref.projectId)}/${Number(ref.iid)}">${label}</a>`;
-    return `<a class="mention" href="#" data-mention-chat="${WB.esc(ref.chatId)}">${label}</a>`;
+    if (ref.kind === 'file') return `<a class="mention-link file-link" href="#" data-file="${WB.esc(ref.path)}" title="${WB.esc(ref.path)}">${label}</a>`;
+    if (ref.kind === 'repo') return `<a class="mention-link" href="${WB.esc(WB.vscodeUrl(ref.path))}" title="Open ${WB.esc(ref.path)} in VS Code">${label}</a>`;
+    if (ref.kind === 'ticket') return `<a class="mention-link" href="#t/${Number(ref.projectId)}/${Number(ref.iid)}">${label}</a>`;
+    return `<a class="mention-link" href="#" data-mention-chat="${WB.esc(ref.chatId)}">${label}</a>`;
   }
 
   document.addEventListener('click', (event) => {
     const link = event.target.closest('[data-mention-chat]');
     if (!link) return;
     event.preventDefault();
-    const chat = WB.palette?.source('chats').find((item) => item.chat.id === link.dataset.mentionChat);
+    const chat = WB.palette.source('chats').find((item) => item.chat.id === link.dataset.mentionChat);
     if (chat) chat.run();
     else WB.toast('That chat is gone.', 'error');
   });
 
-  WB.mentions = {
-    // The mentions still in the box, for sending.
+  // The mentions still in the box, for sending.
+  WB.fill('chat.sending', {
+    id: 'mentions',
     refs(textarea) {
       const box = boxes.get(textarea);
       if (!box) return [];
       const labels = new Set(pieces(textarea.value, [...box.refs.keys()]).filter((piece) => piece.label).map((piece) => piece.label));
       return [...labels].map((label) => box.refs.get(label));
     },
-    // A sent message's text, escaped, with its mentions as links and its line breaks kept.
+  });
+
+  // A sent message's text, escaped, with its mentions as links and its line breaks kept.
+  WB.fill('chat.userText', {
+    id: 'mentions',
     html(text, refs) {
       const byLabel = new Map((refs || []).map((ref) => [ref.label, ref]));
       return pieces(text || '', [...byLabel.keys()])
         .map((piece) => (piece.label ? linkHtml(byLabel.get(piece.label)) : WB.esc(piece.text).replaceAll('\n', '<br>'))).join('');
     },
-  };
+  });
 })();

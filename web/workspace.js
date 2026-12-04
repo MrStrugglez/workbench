@@ -469,7 +469,7 @@
       try {
         const form = fields(element);
         const images = await WB.images.ready(message);
-        const refs = WB.mentions.refs(message);
+        const refs = WB.sendingRefs(message);
         const result = await WB.api('/api/start', WB.ticketBody(ticket, { ...form, images, refs, mode: WB.newChatMode() }));
         dialog.close();
         const where = form.where === 'clone' ? `Switched to <code>${WB.esc(form.branch)}</code>` : `Made a worktree for <code>${WB.esc(form.branch)}</code>`;

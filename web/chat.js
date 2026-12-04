@@ -277,6 +277,15 @@
     WB.$('chat-hint').innerHTML = working ? `${WB.gloop.html('tool', { size: 16 })} Claude is working. You can still send messages.` : '';
   }
 
+  // What you sent, drawn by the first chat.userText fill that draws it (one that links what the message carried, say).
+  function userTextHtml(text, refs) {
+    for (const item of WB.slotItems('chat.userText')) {
+      const html = WB.callFill('chat.userText', item, 'html', text || '', refs || []);
+      if (typeof html === 'string') return html;
+    }
+    return WB.esc(text || '').replaceAll('\n', '<br>');
+  }
+
   function renderUser(event) {
     const rerun = rerunButton(event);
     if (event.source === 'review' || event.source === 'start') {
@@ -284,7 +293,7 @@
       return `<details class="msg user collapsible latest"><summary>${rerun}<span class="bubble-tag">${event.source === 'review' ? reviewKind(event.text) : 'Start'}</span>${WB.esc(first)}</summary>
         <div class="markdown">${WB.markdown(event.text)}</div>${WB.images.html(event.images)}</details>`;
     }
-    return `<div class="msg user latest">${rerun}${WB.images.html(event.images)}${WB.mentions.html(event.text, event.refs)}</div>`;
+    return `<div class="msg user latest">${rerun}${WB.images.html(event.images)}${userTextHtml(event.text, event.refs)}</div>`;
   }
 
   // A review message is your own review, colleagues' threads from GitLab, or a request for Claude's own review.
@@ -486,7 +495,12 @@
     WB.emit('place-chat-started', scope);
   }
 
-  // `images` are ids of pasted images (images.js) to send with the text; `refs` its @ mentions (mentions.js).
+  // What a message typed in `textarea` carries besides its text and images: each chat.sending fill's refs(textarea).
+  WB.sendingRefs = (textarea) => WB.slotItems('chat.sending')
+    .flatMap((item) => WB.callFill('chat.sending', item, 'refs', textarea) || []);
+
+  // `images` are ids of pasted images (images.js) to send with the text; `refs` what it carries besides
+  // (WB.sendingRefs), which the server's chat.incoming fills check and keep with the message.
   WB.sendToChat = async (text, images = [], refs = []) => {
     if ((!text.trim() && !images.length) || !place() || ask('canSend') === false) return;
     try {
@@ -513,7 +527,7 @@
     const input = WB.$('chat-input');
     const text = input.value.trim();
     if (!text && !WB.images.count(input)) return;
-    const refs = WB.mentions.refs(input);
+    const refs = WB.sendingRefs(input);
     input.value = '';
     WB.fitHeight(input);
     followFromBottom();
