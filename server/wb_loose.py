@@ -15,7 +15,6 @@ from datetime import date, datetime, timedelta
 
 import wb_git
 import wb_gitlab
-import wb_worktrees
 from wb_gitlab import GitLabError
 
 GIT_SECONDS = 30
@@ -94,7 +93,7 @@ def _branches(repo):
 def scan_clone(project, repo):
     head = wb_git.git(repo, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD', check=False).strip()
     folders = [_folder_state(repo, wb_git.current_branch(repo), False)]
-    folders += [_folder_state(w['path'], w['branch'], True) for w in wb_worktrees.listing(repo) if os.path.isdir(w['path'])]
+    folders += [_folder_state(w['path'], w['branch'], True) for w in wb_git.worktree_list(repo) if os.path.isdir(w['path'])]
     return {'project': project, 'repo': repo, 'folders': folders, 'branches': _branches(repo),
             'main': head[len('origin/'):] if head.startswith('origin/') else None}
 
@@ -170,7 +169,7 @@ class LooseEnds:
                 facts = pool.submit(self.gitlab_facts, force)
                 scans = list(pool.map(lambda item: scan_clone(*item), repos))
                 facts = facts.result()
-            root = os.path.realpath(wb_worktrees.root_for(self.app.repos.roots()))
+            root = self.app.worktrees.root()
             mine, cleanup = self.sections(scans, facts, root)
             value = {'mine': mine, 'review': facts.reviews, 'cleanup': cleanup, 'count': len(mine) + len(facts.reviews),
                      'staleDays': STALE_DAYS, 'clones': len(repos), 'gitlabError': facts.error}
@@ -245,7 +244,7 @@ class LooseEnds:
     def finished(self, scan, folder, facts, root, budget):
         """A worktree whose work is done: its branch's MR merged, or its ticket closed."""
         project, branch = scan['project'], folder['branch']
-        removable = folder['path'].startswith(root + os.sep)
+        removable = bool(root) and folder['path'].startswith(root + os.sep)
         if branch and (project, branch) in facts.open_mr:
             return None
         merged = facts.merged_mr.get((project, branch)) if branch else None

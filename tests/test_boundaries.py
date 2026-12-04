@@ -33,25 +33,26 @@ NOT_YET_MOVED = {
     'server/wb_lessons.py', 'server/wb_loose.py',
     'server/wb_review_tabs.py', 'server/wb_reviews.py',
     'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_cost.py', 'server/wb_ticket_writes.py',
-    'server/wb_tickets.py', 'server/wb_worktree_actions.py', 'server/wb_worktrees.py',
+    'server/wb_ticket_folders.py', 'server/wb_tickets.py',
     'web/boards.js', 'web/branch.js', 'web/changes.js', 'web/compare.js',
     'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js',
     'web/lessons.js', 'web/loose.js', 'web/review.js',
     'web/threads.js', 'web/ticket-chat.js', 'web/ticket-writes.js', 'web/tickets.js', 'web/workspace.js',
-    'web/worktree-settings.js',
 }
 # (file outside modules/, what of a module it names) allowed until that file moves.
 REACHES = {
     ('web/tickets.js', 'slot palette.sources'), ('web/tickets.js', 'slot palette.actions'),
     ('web/ticket-chat.js', 'slot palette.actions'), ('web/ticket-writes.js', 'slot palette.actions'),
-    ('server/wb_clones.py', '"repos"'), ('web/worktree-settings.js', 'slot settings.rows.repos'),
+    ('server/wb_clones.py', '"repos"'), ('server/wb_ticket_folders.py', '"worktrees"'),
     ('web/loose.js', '/api/folder/open'), ('web/workspace.js', '/api/folder/open'),
-    ('web/worktree-settings.js', '/api/folder/open'),
+    ('web/loose.js', '/api/worktree/remove'), ('web/workspace.js', '/api/worktree/open'),
+    ('web/workspace.js', '/api/worktree/lend'), ('web/workspace.js', '/api/worktree/remove'),
+    ('server/wb_tickets.py', '"worktrees"'),
 }
 # Features not yet moved hang on the core App (workbench.build_app) as app.<name>; a module's Python may reach one
 # only as listed here, (module, name), until that feature is a module it can name in "needs" and ask app.service() for.
 APP_FEATURES = {'repos', 'worktrees', 'tickets', 'review'}
-APP_REACHES = {('mentions', 'tickets')}
+APP_REACHES = {('mentions', 'tickets'), ('worktrees', 'tickets')}
 APP_ATTRIBUTE = re.compile(r'\bapp\.([A-Za-z_]\w*)')
 WB_DEFINED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)\s*=(?!=)')
 WB_USED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)(\?\.)?')

@@ -12,6 +12,7 @@ import time
 
 import wb_agents
 import wb_control
+import wb_git
 import wb_images
 import wb_scopes
 import wb_setup
@@ -19,7 +20,7 @@ import wb_slots
 import wb_trace
 import wb_usage
 from wb_chats import ChatManager
-from wb_shared import Conflict, NotFound, find_claude, one_shot
+from wb_shared import Conflict, NotFound, find_claude, one_shot, same_folder
 
 TEMP_FOLDERS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')
 
@@ -157,6 +158,17 @@ class App:
                               'label': wb_agents.step_label(waiting['tool'], waiting['input']), 'at': waiting['at'],
                               **({'input': waiting['input']} if waiting['tool'] == 'AskUserQuestion' else {})})
         return sorted(found, key=lambda item: item.get('at') or 0)
+
+    def require_quiet(self, folder, name):
+        """Refuses (Conflict) when Claude is working in the folder or something there is uncommitted, before a branch
+        moves out of it. name says which folder it is, as the message reads ("your clone")."""
+        busy = [chat for chat in self.chats.chats.values()
+                if same_folder(chat.meta['cwd'], folder) and chat.state in ('working', 'starting')]
+        if busy:
+            raise Conflict(f"Claude is working in {name} ({busy[0].meta['title']}). Stop it or let it finish first.")
+        dirty = wb_git.uncommitted_files(folder)
+        if dirty:
+            raise Conflict(f'{name[0].upper()}{name[1:]} has uncommitted changes. Commit or stash them first.', dirty[:30])
 
     def agents(self, window_ms):
         """Claude's agents active in the window (from its logs), each with what Workbench knows of it: the Workbench

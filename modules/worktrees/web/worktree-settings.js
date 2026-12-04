@@ -79,8 +79,7 @@
           run: async () => {
             await WB.api('/api/worktree/remove', { path });
             await load();
-            WB.reloadWorkspace?.();
-            WB.reloadProjects?.();
+            WB.emit('folders-changed');
           },
         }],
       });

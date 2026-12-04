@@ -179,6 +179,8 @@
     loadProjects();
     if ('gitlabHost' in changes) WB.reloadTickets();
   });
+  // A clone's branches or worktrees changed outside the ticket list (a worktree removed in Settings, say).
+  WB.on('folders-changed', loadProjects);
 
   function switchBranch(select) {
     const clone = projects.find((p) => p.project === select.dataset.project);

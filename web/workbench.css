@@ -1449,8 +1449,6 @@ label.set-row { cursor: pointer; }
 .set-group > .set-fold > summary:hover { background: var(--bg-strong); }
 .set-group > .set-fold[open] { padding-bottom: 12px; background: var(--bg); }
 .set-group .set-fold .set-row { padding: 8px 14px 8px 34px; }
-.set-setup { display: grid; gap: 8px; margin: 8px 14px 0 34px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); }
-.set-setup label { display: grid; gap: 4px; font-size: 13px; }
 
 /* ───────────── Images in what you write (images.js) ───────────── */
 .shot-strip { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 8px; }

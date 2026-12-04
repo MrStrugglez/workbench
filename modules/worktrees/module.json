@@ -1,0 +1,14 @@
+{
+  "name": "worktrees",
+  "title": "Worktrees",
+  "about": "Gives each ticket its own folder with its branch checked out, so Claude works on several tickets of a repo at once while your clone stays yours; lends a branch to your clone and back.",
+  "needs": ["repos"],
+  "fills": [],
+  "server": ["server/wb_worktrees.py", "server/wb_worktree_actions.py"],
+  "scripts": ["web/worktree-settings.js"],
+  "styles": ["web/worktrees.css"],
+  "routes": ["GET /api/worktrees", "POST /api/worktree/open", "POST /api/worktree/lend", "POST /api/worktree/remove"],
+  "offers": [],
+  "data": ["lent.json"],
+  "config": ["worktreeSetup"]
+}

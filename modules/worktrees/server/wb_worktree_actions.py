@@ -1,41 +1,36 @@
 """Moving a ticket's branch between folders (wb_worktrees does the git side): opening the ticket's worktree, lending
 its branch to your clone and back (lent.json remembers what the clone was on), switching the clone's branch, removing
 a worktree, and Settings' list of worktrees. A branch only moves out of a folder when Claude isn't working there and
-nothing there is uncommitted."""
+nothing there is uncommitted. Tickets reach it as its service."""
 
 import os
 
 import wb_git
 import wb_worktrees
-from wb_shared import Conflict, NotFound, same_folder
+from wb_shared import Conflict, NotFound
 
 
 class Worktrees:
     def __init__(self, app):
         self.app = app
 
-    def path(self, repo, iid):
-        return wb_worktrees.path_for(self.app.repos.roots(), repo, iid)
+    def repos(self):
+        return self.app.service('repos')
 
-    def require_quiet(self, folder, name):
-        busy = [chat for chat in self.app.chats.chats.values()
-                if same_folder(chat.meta['cwd'], folder) and chat.state in ('working', 'starting')]
-        if busy:
-            raise Conflict(f"Claude is working in {name} ({busy[0].meta['title']}). Stop it or let it finish first.")
-        dirty = wb_git.uncommitted_files(folder)
-        if dirty:
-            raise Conflict(f'{name[0].upper()}{name[1:]} has uncommitted changes. Commit or stash them first.', dirty[:30])
+    def root(self):
+        """The folder Workbench's worktrees are in."""
+        return os.path.realpath(wb_worktrees.root_for(self.repos().roots()))
+
+    def path(self, repo, iid):
+        return wb_worktrees.path_for(self.repos().roots(), repo, iid)
+
+    def place(self, repo, branch, iid, current):
+        """Where the ticket's branch is checked out, and its worktree folder: see wb_worktrees.place_of."""
+        return wb_worktrees.place_of(repo, branch, self.path(repo, iid), current)
 
     @staticmethod
-    def fetch_for(repo, branch, base):
-        """Fetches what starting on the branch needs: the base it starts from, and the branch itself when it isn't here."""
-        target_branch = base[len('origin/'):] if base.startswith('origin/') else None
-        wb_git.fetch_quietly(repo, *([target_branch] if target_branch else []))
-        if not wb_git.ref_exists(repo, f'refs/heads/{branch}'):
-            wb_git.fetch_quietly(repo, branch)
-        if not wb_git.ref_exists(repo, f'refs/heads/{branch}') and not wb_git.ref_exists(repo, f'refs/remotes/origin/{branch}') \
-                and not wb_git.ref_exists(repo, base):
-            raise Conflict(f'Can\'t find {base} to start the branch from.')
+    def setup_state(path):
+        return wb_worktrees.setup_state(path)
 
     def switch_to(self, repo, branch, base):
         if wb_git.current_branch(repo) == branch:
@@ -43,14 +38,9 @@ class Worktrees:
         holder = next((w['path'] for w in wb_worktrees.listing(repo) if w['branch'] == branch), None)
         if holder:
             raise Conflict(f'{branch} is checked out in its worktree ({holder}). Use "Try it in my clone" to move it here.')
-        self.require_quiet(repo, f"this clone ({wb_git.current_branch(repo) or 'a detached HEAD'})")
-        self.fetch_for(repo, branch, base)
-        if wb_git.ref_exists(repo, f'refs/heads/{branch}'):
-            wb_git.git(repo, 'switch', branch)
-        elif wb_git.ref_exists(repo, f'refs/remotes/origin/{branch}'):
-            wb_git.git(repo, 'switch', '--track', '-c', branch, f'origin/{branch}')
-        else:
-            wb_git.git(repo, 'switch', '--no-track', '-c', branch, base)
+        self.app.require_quiet(repo, f"this clone ({wb_git.current_branch(repo) or 'a detached HEAD'})")
+        fetch_for(repo, branch, base)
+        wb_git.switch_branch(repo, branch, base)
 
     def open(self, repo, iid, branch, base):
         """The ticket's worktree with the branch checked out: the one it has (checked out again if it was lent out), or
@@ -65,9 +55,9 @@ class Worktrees:
             return path, False
         if os.path.exists(path):
             raise Conflict(f'{path} is in the way of the ticket\'s worktree: move or delete it first.')
-        self.fetch_for(repo, branch, base)
+        fetch_for(repo, branch, base)
         wb_worktrees.create(repo, path, branch, base)
-        self.app.repos.forget(worktrees_only=True)
+        self.repos().forget(worktrees_only=True)
         return path, True
 
     def set_up(self, repo, project, path, then=None):
@@ -107,8 +97,8 @@ class Worktrees:
 
     def lend(self, repo, path, branch):
         """Moves the branch from its worktree to the clone, remembering what the clone was on to go back to."""
-        self.require_quiet(path, 'its worktree')
-        self.require_quiet(repo, 'your clone')
+        self.app.require_quiet(path, 'its worktree')
+        self.app.require_quiet(repo, 'your clone')
         self.remember_lent(repo, branch, wb_git.current_branch(repo))
         wb_worktrees.lend(repo, path, branch)
 
@@ -116,26 +106,26 @@ class Worktrees:
         """Removes one of Workbench's worktrees (the branch stays): only when Claude isn't working there, nothing is
         uncommitted, and its commits are on a branch."""
         path = os.path.realpath(body.get('path') or '')
-        root = os.path.realpath(wb_worktrees.root_for(self.app.repos.roots()))
-        repo = next((repo for repo in self.app.repos.by_project().values()
+        root = self.root()
+        repo = next((repo for repo in self.repos().by_project().values()
                      if any(w['path'] == path for w in wb_worktrees.listing(repo))), None)
         if not repo or not path.startswith(root + os.sep):
             raise NotFound("That isn't one of Workbench's worktrees.")
-        self.require_quiet(path, 'the worktree')
+        self.app.require_quiet(path, 'the worktree')
         detached = next(w for w in wb_worktrees.listing(repo) if w['path'] == path)['branch'] is None
         if detached and not wb_git.git(path, 'branch', '--all', '--contains', 'HEAD', check=False).strip():
             raise Conflict('The worktree is on commits no branch has. Put them on a branch first, or they\'d be lost.')
         wb_worktrees.remove(repo, path)
-        self.app.repos.forget(worktrees_only=True)
+        self.repos().forget(worktrees_only=True)
         return {'ok': True}
 
     def listing(self):
         """Settings' list: for each clone, what a new worktree gets, and Workbench's worktrees of it with their state."""
         config = self.app.config()
-        root = os.path.realpath(wb_worktrees.root_for(self.app.repos.roots(config)))
+        root = self.root()
         tickets = self.app.tickets.loaded()
         result = []
-        for project, repo in sorted(self.app.repos.by_project().items()):
+        for project, repo in sorted(self.repos().by_project().items()):
             found = []
             for worktree in wb_worktrees.listing(repo):
                 path = worktree['path']
@@ -164,6 +154,11 @@ class Worktrees:
         self.app._save('lent.json', lent)
 
 
+def fetch_for(repo, branch, base):
+    if not wb_git.fetch_for_branch(repo, branch, base):
+        raise Conflict(f'Can\'t find {base} to start the branch from.')
+
+
 def save_setup(changes, config):
     if 'worktreeSetup' in changes:
         config['worktreeSetup'] = {project: {'copy': [p.strip() for p in setup.get('copy', []) if p.strip()],
@@ -171,12 +166,26 @@ def save_setup(changes, config):
                                    for project, setup in changes['worktreeSetup'].items()}
 
 
+_made = []
+
+
+def the_worktrees(app):
+    """The one Worktrees of this server (this file is loaded once per start)."""
+    if not _made:
+        _made.append(Worktrees(app))
+    return _made[0]
+
+
+def service(app):
+    return the_worktrees(app)
+
+
 def fills(app):
     return {'settings.save': save_setup}
 
 
 def routes(app):
-    worktrees = app.worktrees
+    worktrees = the_worktrees(app)
     return {
         'GET /api/worktrees': lambda query: worktrees.listing(),
         'POST /api/worktree/open': worktrees.open_for_ticket,

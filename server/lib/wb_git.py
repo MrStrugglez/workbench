@@ -120,6 +120,27 @@ def fetch_quietly(repo, *branches):
         return str(error)
 
 
+def fetch_for_branch(repo, branch, base):
+    """Fetches what starting on the branch needs: the base it starts from, and the branch itself when it isn't here.
+    Returns whether there's something to start from (the branch, here or on origin, or the base)."""
+    target_branch = base[len('origin/'):] if base.startswith('origin/') else None
+    fetch_quietly(repo, *([target_branch] if target_branch else []))
+    if not ref_exists(repo, f'refs/heads/{branch}'):
+        fetch_quietly(repo, branch)
+    return ref_exists(repo, f'refs/heads/{branch}') or ref_exists(repo, f'refs/remotes/origin/{branch}') \
+        or ref_exists(repo, base)
+
+
+def switch_branch(repo, branch, base):
+    """Checks the branch out in the folder: the local branch, else one tracking origin's, else a new one from base."""
+    if ref_exists(repo, f'refs/heads/{branch}'):
+        git(repo, 'switch', branch)
+    elif ref_exists(repo, f'refs/remotes/origin/{branch}'):
+        git(repo, 'switch', '--track', '-c', branch, f'origin/{branch}')
+    else:
+        git(repo, 'switch', '--no-track', '-c', branch, base)
+
+
 def push(repo, branch):
     git(repo, 'push', '--quiet', '-u', 'origin', f'{branch}:{branch}', timeout=NETWORK_TIMEOUT_SECONDS)
 

@@ -1,0 +1,4 @@
+/* Settings → Repos: each clone's setup for new worktrees. */
+
+.set-setup { display: grid; gap: 8px; margin: 8px 14px 0 34px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); }
+.set-setup label { display: grid; gap: 4px; font-size: 13px; }

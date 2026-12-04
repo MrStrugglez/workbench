@@ -12,7 +12,6 @@ import wb_git
 import wb_gitlab
 import wb_images
 import wb_skills
-import wb_worktrees
 from wb_gitlab import GitLabError
 from wb_shared import NUMBER, Conflict, NotFound, Raw, same_folder, ticket_ids
 
@@ -67,10 +66,10 @@ class Tickets:
         refs = set(wb_git.git(repo, 'for-each-ref', '--format=%(refname)', f'refs/heads/{branch}',
                               f'refs/remotes/origin/{branch}', check=False).split())
         current = wb_git.current_branch(repo)
-        place, folder, worktree = wb_worktrees.place_of(repo, branch, self.app.worktrees.path(repo, iid), current)
+        place, folder, worktree = self.app.worktrees.place(repo, branch, iid, current)
         merged = any(m['state'] == 'merged' and m['sourceBranch'] == branch for m in ticket['mergeRequests'])
         result.update(mergedBranch=merged, currentBranch=current, checkedOut=folder is not None, place=place, folder=folder,
-                      worktree={'path': worktree, 'setup': wb_worktrees.setup_state(worktree)} if worktree else None,
+                      worktree={'path': worktree, 'setup': self.app.worktrees.setup_state(worktree)} if worktree else None,
                       localBranch=f'refs/heads/{branch}' in refs, remoteBranch=f'refs/remotes/origin/{branch}' in refs)
         return result
 
@@ -164,7 +163,7 @@ class Tickets:
                 continue
             out = wb_git.git(repo, 'for-each-ref', '--sort=-committerdate', '--count=40', '--format=%(refname:short)', 'refs/heads', check=False)
             result.append({'project': project, 'repo': repo, 'current': wb_git.current_branch(repo), 'branches': out.split(),
-                           'worktrees': wb_worktrees.listing(repo)})
+                           'worktrees': wb_git.worktree_list(repo)})
         return result
 
     def checkout(self, body):
@@ -174,7 +173,7 @@ class Tickets:
             raise Conflict('No local clone of that project.')
         if not wb_git.ref_exists(repo, f'refs/heads/{branch}'):
             raise Conflict(f'There is no local branch {branch}.')
-        holder = next((w['path'] for w in wb_worktrees.listing(repo) if w['branch'] == branch), None)
+        holder = next((w['path'] for w in wb_git.worktree_list(repo) if w['branch'] == branch), None)
         if holder:
             self.app.worktrees.lend(repo, holder, branch)
             return {'ok': True, 'lent': True}
