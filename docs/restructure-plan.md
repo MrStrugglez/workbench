@@ -1,0 +1,517 @@
+# Restructure plan: a small core plus modules
+
+Written 2026-12-04. A plan only: nothing here is built yet.
+
+The goal: every feature is a module you can turn off, or remove completely, while the rest of Workbench keeps working.
+The core is the app shell (server, routing, page frame, sidebar, dialogs, look and feel, settings frame), the chat
+engine and the Workbench chat. Everything else is a module.
+
+The rule that holds it together: **core never names a module, and a module only names the modules it says it needs.**
+Every place where one part reaches into another today becomes a named *slot*: the owner of the place offers it, and
+modules fill it.
+
+---
+
+## 1. What exists today
+
+### Server (server/, 1 process, Python 3.9, standard library)
+
+| File | Job | Imports (wb_*) | Used by |
+|---|---|---|---|
+| workbench.py (1666 lines) | HTTP handler, request guard, static files, **the App** (config, repos, worktrees, ticket workspace, start/switch/commit/push/MR, reviews, GitLab threads, testing steps, board, agents, dashboard, chat_file, scopes) and ~90 routes in one if/elif chain | almost all | – |
+| wb_shared | errors, ticket ids, Claude CLI, one-shot drafts | – | workbench, lessons, branch |
+| wb_chats | the chat engine (`claude -p`, events, permissions) | scopes | workbench |
+| wb_scopes | kinds of chat and what each is told | control, general, reviews | chats, workbench |
+| wb_images | pasted images | – | workbench |
+| wb_control | control centre, Workbench chat's prompt, tests, syntax check, rebuild | – | scopes, workbench (FEATURE_MODULES) |
+| wb_general | general chat folder and prompt | – | scopes, workbench |
+| wb_git | git helpers | – | compare, context, loose, branch, worktrees, workbench |
+| wb_gitlab | glab: tickets, MRs, boards, uploads | – | context, flow, loose, lessons, workbench |
+| wb_setup | GitLab host detection, setup checklist | – | workbench |
+| wb_worktrees | ticket worktrees | git | loose, workbench |
+| wb_compare | Changes tab diff | git | branch, context, workbench |
+| wb_reviews | local reviews, Claude's replies read back | – | scopes, lessons, workbench (`on_assistant_text`) |
+| wb_testing | testing steps prompt and section | – | workbench |
+| wb_skills | skills for a ticket chat | – | workbench |
+| wb_context | related context for a ticket chat | compare, git, gitlab | workbench (`ticket_context`) |
+| wb_agents | every agent, from Claude Code's logs | – | usage, office, trace, ticket_cost, workbench |
+| wb_trace | one agent's trace; reading files from logs | agents | workbench (agents view **and** core `chat_file`) |
+| wb_usage | token usage | agents | ticket_cost, workbench (dashboard) |
+| wb_office | the Office's feed | agents | workbench |
+| wb_branch | branch health | compare, git | FEATURE_MODULES |
+| wb_lessons | review lessons | gitlab, reviews | FEATURE_MODULES |
+| wb_loose | Loose ends | git, gitlab, worktrees | FEATURE_MODULES |
+| wb_flow | Board card age | gitlab | FEATURE_MODULES |
+| wb_ticket_cost | Claude's cost per ticket | agents, usage | FEATURE_MODULES |
+| wb_search | chat search for the palette | – | FEATURE_MODULES, mentions |
+| wb_mentions | @ mentions | search | FEATURE_MODULES, workbench (`deliver`) |
+
+`FEATURE_MODULES` already gives 8 files their own `routes(app)`. The other ~80 routes still live in workbench.py and
+call App methods.
+
+### Page (web/, plain JS, one `WB` namespace, 37 scripts listed by hand in index.html)
+
+| Script | Job | Reaches into (other than app.js helpers) |
+|---|---|---|
+| app.js | WB, api, helpers, dialogs, toasts, panels, splitters, `#t/` routing, `CHAT_PLACES` (names `workbench` and `general`) | ticket list ids in SIZES |
+| views.js | views by #hash | hard-coded TITLES, `t/` and `agents/` prefixes, "tickets stays mounted" |
+| rail.js | sidebar badges | knows dashboard, chat, agents, tickets, loose |
+| index.html | the frame | hard-codes every rail link, every view pane, the Tickets layout, the chat panel inside it, `for-tickets` header buttons, every script, every icon |
+| chat.js | chat panel | `selectedTicket`, `reloadWorkspace`, `runWorkspaceAction`, `WB.mentions`, `WB.images`, scope chip |
+| questions.js, scope.js, images.js, viewer.js, file-links.js, dropdown.js, menu.js, gloop.js, highlight.js | shared UI | – |
+| tickets.js | ticket list; **also polls `/api/chats` and emits `chats-loaded`** that rail, dashboard and popups rely on | – |
+| workspace.js | ticket header, tabs, actions | `WB.flow`, `testingSteps`, `closeTicket`, `mentions`; ad-hoc slots `[data-branch-slot]`, `[data-ticket-cost]` |
+| changes.js, compare.js, diff-view.js, diff-matches.js, threads.js, review.js | Changes and Review tabs | `WB.lessons` (review.js) |
+| ticket-writes.js | new ticket, close, testing steps | – |
+| boards.js + flow.js | Board, card age | `newTicket`, `closeTicket`, `labelChip`, `WB.flow` |
+| dashboard.js | Dashboard | `chatBadge`, `mrBadge`, `reviewBadge`, `ticketPlaceIcon` (tickets.js), `WB.flow` |
+| agents.js, agent-map.js | Agents view | – |
+| office.js + web/office/ | Office | – |
+| general.js | general Chat view | – |
+| workbench.js | control centre | – |
+| loose.js | Loose ends | `reloadProjects` |
+| branch.js | branch health chip | `[data-branch-slot]` |
+| lessons.js | lessons line and dialog | `[data-lessons-line]` |
+| popups.js | pop-ups; **also sets the Dock badge** | – |
+| palette.js | ⌘K palette | `newTicket`, `openSettings`, clicks `#chat-new`, reads `.rail a` |
+| mentions.js | @ menu | `WB.palette` |
+| settings.js | Settings: Notifications, Chats, Repos | `WB.popups`, scope texts, general folder, repos, worktrees |
+
+### Styles
+
+workbench.css (2354 lines): tokens at the top, then shared parts and the Tickets page mixed together up to ~line 1050,
+then a section per feature from "Dashboard" on. Some feature sections reuse another's classes (Loose ends uses the
+Dashboard's cards).
+
+### Data (data/)
+
+config.json (keys: roots, repos, gitlabHost, generalFolder, scopeTexts, worktreeSetup, hiddenAgents, …), chats/,
+images/, reviews/, lessons.json, lent.json, started-from.json, server.log, server.pid, and **inbox.json, left behind
+by the Inbox that was cut.**
+
+### Tests (tests/)
+
+Unit tests for agents, compare, control, git, reviews, scopes, testing, trace, usage, and the request guard (which
+already runs the real handler on a free port with a stand-in App). Nothing boots the whole App, nothing checks the
+page, and nothing checks boundaries.
+
+### The couplings that matter
+
+1. **workbench.py** names every feature: imports, App methods, the route chain, `on_assistant_text` (reviews),
+   `deliver` (mentions), `ticket_context` (context), `chat_file` (repos + trace), `dashboard`/`agents` (tickets, repos).
+2. **index.html** names every view, script, icon and header button.
+3. **The chat panel lives inside the Tickets layout**; other views borrow it. chat.js calls into the ticket workspace.
+4. **Chat polling lives in tickets.js** (`chats-loaded`), so the sidebar badges, Dashboard and pop-ups depend on
+   Tickets. The **Dock badge lives in popups.js**.
+5. **wb_scopes** imports reviews, general and control to build each scope's prompt.
+6. **`WB.emit` has no error guard**: one listener that throws stops every listener after it. With modules this turns
+   one broken module into a broken app.
+7. Settings sections are hard-coded and reach into popups, general, repos and worktrees.
+
+---
+
+## 2. The proposed split
+
+### Core
+
+**Server:** `workbench.py` (start, guard, static, the route table, the module loader), `wb_app.py` (the core App:
+data folder, config, chats, images, waiting prompts), `wb_modules.py` (finding, ordering and loading modules),
+`wb_slots.py` (server slots), `wb_chats.py`, `wb_scopes.py` (now a registry), `wb_images.py`, `wb_control.py` (control
+centre + Workbench chat), `wb_shared.py`.
+
+**Page:** index.html (frame only), app.js (helpers, dialogs, toasts, panels), `slots.js` (new), views.js and rail.js
+(both driven by the module list), chat.js, questions.js, scope.js, images.js, viewer.js, file-links.js, dropdown.js,
+menu.js, gloop.js, workbench.js (control centre), settings.js (the frame plus Notifications, Chats and **Modules**).
+
+**Moved into core from features:** polling `/api/chats` and emitting `chats-loaded`; the Dock badge (it counts
+waiting prompts whether pop-ups are on or not, as already decided); `step_label`; the chat panel's own home.
+
+### Shared libraries: `server/lib/`
+
+Pure code with no routes, no settings, no data and no page: `wb_git`, `wb_gitlab`, `wb_setup`, `wb_agents` (log
+reading), `wb_usage`, `wb_trace`. Modules import them freely. The log readers keep one shared instance per process (as
+App does today), so several modules reading Claude's logs don't read them twice. Core itself only uses `wb_trace` (for
+files a chat links to) and `step_label`.
+
+On the page the shared pieces are the design tokens and shared components in `workbench.css`, plus the core scripts
+above.
+
+### Modules
+
+| Module | Has | Needs | Fills slots of (optional) |
+|---|---|---|---|
+| **office** | Office view, wb_office, web/office/ | – | – |
+| **popups** | pop-ups, their switch | – | core settings (Notifications row) |
+| **repos** | finding clones, the GitLab server and sign-in, setup checklist, Settings → Repos, `/api/projects`, reveal, open folder | – | core (file roots for chats) |
+| **worktrees** | wb_worktrees, worktree routes, lent.json, per-repo worktree setup | repos | repos (a row per repo in Settings) |
+| **agents** | Agents view, map, traces, hidden agents | repos | – |
+| **general** | Chat view, the `general` scope, general folder | repos | core settings (Chats row) |
+| **palette** | ⌘K palette, wb_search (chat search) | – | – |
+| **mentions** | @ menu, wb_mentions | palette, repos | core chat (refs on send, links in sent text) |
+| **loose** | Loose ends view, wb_loose | repos, worktrees | – |
+| **tickets** | ticket list, ticket page frame + Ticket tab, start/switch/commit/push/MR, skills, ticket writes (new, close, testing steps), the `ticket` scope | repos, worktrees | palette (tickets, new ticket), dashboard (failed pipelines) |
+| **review** | Changes and Review tabs, compare, diff, threads, wb_compare, wb_reviews, GitLab MR threads, self-review | tickets | dashboard (Claude's questions), core chat (replies read back), ticket scope prompt |
+| **context** | wb_context: related tickets/MRs in a ticket chat's prompt | tickets | – |
+| **branch** | branch health chip | tickets | – |
+| **lessons** | review lessons | review | – |
+| **ticket-cost** | Claude's cost per ticket | tickets | dashboard |
+| **board** | Board view, card age (the board half of today's flow.js + wb_flow) | tickets | – |
+| **dashboard** | Dashboard | tickets | – |
+
+Splitting **review** out of **tickets** is an open decision (D2); I recommend it. flow.js is split: card age goes to
+board, cost goes to ticket-cost.
+
+```
+            core  (shell, chat engine, Workbench chat, settings frame, slots, lib/)
+             │
+  office  popups  palette ── mentions
+             │                 │
+            repos ─────────────┘
+          ┌───┼──────────┬───────────┐
+       agents general worktrees      │
+                     ┌───┴───┐       │
+                   loose   tickets ──┘
+          ┌──────┬────────┼─────────┬───────────┬──────────┐
+       review  context  branch  ticket-cost   board   dashboard
+          │
+       lessons
+```
+
+---
+
+## 3. The plumbing
+
+### 3.1 Folder layout
+
+```
+server/            core server
+server/lib/        shared libraries
+web/               core page (index.html, app.js, …, workbench.css = tokens + shared components + core parts)
+modules/<name>/
+  module.json      what the module is
+  server/          its Python (one job per file, as now)
+  web/             its scripts, styles and icons.svg
+  tests/           its tests
+docs/modules.md    how to write a module (written in the last phase)
+```
+
+### 3.2 module.json
+
+```json
+{
+  "name": "board",
+  "title": "Board",
+  "about": "Every ticket in a project, how it's moving, and tickets to pick up.",
+  "needs": ["tickets"],
+  "fills": ["dashboard"],
+  "server": ["server/wb_board.py", "server/wb_flow.py"],
+  "scripts": ["web/boards.js", "web/board-age.js"],
+  "styles": ["web/board.css"],
+  "icons": "web/icons.svg",
+  "views": [{ "id": "board", "label": "Board", "icon": "board", "group": "work", "order": 30,
+              "title": "Board: every ticket in a project, how it's moving, and tickets to pick up" }],
+  "routes": ["GET /api/boards/projects", "GET /api/boards/labels", "GET /api/boards/tickets", "POST /api/board/move",
+             "POST /api/boards/take", "GET /api/flow"],
+  "offers": ["board.card"],
+  "data": [],
+  "config": []
+}
+```
+
+- `needs`: modules that must be on. `fills`: modules whose slots it fills if they're there (never required).
+- `routes`, `data` and `config` are declared, so a test can check that no two modules claim the same thing, and
+  Settings can say what a module keeps.
+- `data`: paths inside data/ it owns. Existing files stay exactly where they are (`"reviews/"`, `"lessons.json"`);
+  a new module gets `data/modules/<name>/`. Nothing in data/ is moved or rewritten by the restructure.
+- `offers`: the slot names it owns, so a filler can be checked against it.
+
+### 3.3 Finding and loading: server
+
+`wb_modules.py`, at start-up:
+
+1. Read every `modules/*/module.json`; skip any that's malformed (logged, shown in Settings).
+2. Drop the ones turned off in config (`modulesOff: [...]`), then any whose `needs` aren't on (repeat until stable).
+3. Order them so a module loads after what it needs; a cycle is an error for every module in it.
+4. Import each server file under a unique name (`wbmod_board_wb_flow`) with its own folder on the path, so two
+   modules can't clash. If importing or `routes(app)` raises, that module is marked failed with the error, its
+   routes are not added, its dependents are dropped, and the rest of Workbench starts normally.
+5. Each server file may define (all optional, extending today's `routes(app)` convention):
+   - `routes(app)` → `{'GET /api/x': handler(query), 'POST /api/y': handler(body)}`
+   - `fills(app)` → `{'slot name': function}`
+   - `service(app)` → an object other modules reach with `app.service('repos')` (only allowed for names in `needs`;
+     `app.service` checks it)
+   - `stop(app)` → called when the server stops
+6. The route table is the union of core's and every loaded module's; a route claimed twice stops start-up with a
+   clear error (this is a bug, never a user's doing).
+
+Modules import `wb_shared` and `server/lib/` directly; they never import core's `workbench`/`wb_app`, and never
+another module's files (that goes through `app.service`).
+
+### 3.4 Finding and loading: page
+
+The server serves `index.html` with the module parts filled in for the modules that are on:
+
+- `<link>` for each module's styles after workbench.css;
+- each module's icons.svg symbols inside the shared `<defs>`;
+- `<script>` tags in load order (core scripts first, then modules in dependency order, each in its manifest's
+  order), still plain synchronous scripts, so `WB.on('ready')` keeps working as now;
+- `window.WB_MODULES = [{name, title, views, …}]` for the rail, views and Settings.
+
+Module files are served from `/m/<name>/<file>` with the same path checks as `web/`.
+
+`WB.emit` gets a guard: each listener runs in its own try/catch; an error is logged with the module it came from (a
+script's module is known from its URL) and shown once as a toast, and the other listeners still run. Slot fills get
+the same guard.
+
+### 3.5 Slots
+
+One mechanism, two halves.
+
+**Page** (`slots.js`):
+
+```js
+WB.fill('ticket.header', { id: 'branch-health', order: 20, render(element, ticket) { … } });
+WB.slotItems('dashboard.cards')                 // what's been filled, in order, for the owner to draw
+WB.renderSlot('ticket.header', container, ticket) // gives each fill its own child element, guarded
+```
+
+**Server** (`wb_slots.py`): `app.slot('chat.replied')` returns the fills in load order; core and module code call
+them, guarded the same way.
+
+Slots core offers (the only names core knows):
+
+| Slot | Side | Filled by (today's code) |
+|---|---|---|
+| `rail` | page | built from manifests' `views`; badges via `WB.rail.count(view, …)` / `WB.rail.gloop(view, …)` |
+| `bar` | page | header buttons shown for one view (Tickets' filter, refresh, list toggle) |
+| `settings.sections` | page | Repos (repos); core's own: Notifications, Chats, Modules |
+| `settings.rows.<section>` | page | pop-ups switch (popups), general folder (general), worktree setup per repo (worktrees, in repos' section) |
+| `chat.places` | page | where a chat lives: Workbench (core), Chat (general), the selected ticket (tickets); replaces `CHAT_PLACES` and chat.js's calls into the workspace |
+| `chat.sending` | page | extra fields for a message (mentions' `refs`) |
+| `chat.userText` | page | drawing what you sent (mentions' links) |
+| `chat.scopes` | server | kinds of chat: `workbench` (core), `general`, `ticket`; each with its label, prompt, folder and GitLab rules (replaces `SCOPES`, `KEPT_FROM_GITLAB`, `ASKS_FOR_GITLAB`) |
+| `chat.told` | server | extra prompt for a scope (review's `HOW_TO_ANSWER` for ticket chats) |
+| `chat.incoming` | server | what a message carries (mentions' note) |
+| `chat.replied` | server | Claude's reply text (reviews' replies and suggestions) |
+| `files.roots` | server | folders a chat's file links may read (repos' clones) |
+| `settings.values` | server | what Settings shows (repos' GitLab host, detected host, …) |
+| `setup.checks` | server | the setup checklist (repos: glab, clones) for the start-up wizard to come |
+
+Slots modules offer (named in their manifest's `offers`):
+
+| Owner | Slot | Filled by |
+|---|---|---|
+| tickets | `ticket.header` | branch, ticket-cost |
+| tickets | `ticket.tabs` | review (Changes, Review) |
+| tickets | `ticket.menu` | (testing steps and close stay in tickets; room for more) |
+| tickets | `ticket.context` (server) | context |
+| review | `review.top` | lessons |
+| dashboard | `dashboard.cards`, `dashboard.ticketRow`, `dashboard.attention` (server) | ticket-cost, tickets (failed pipelines), review (Claude's questions) |
+| palette | `palette.sources`, `palette.actions` | tickets (tickets, New ticket), general and core (New chat) |
+| board | `board.card` | (card age stays inside board; room for more) |
+
+This turns today's ad-hoc `[data-branch-slot]`, `[data-ticket-cost]`, `[data-lessons-line]` and `WB.flow?.…` into the
+same named thing, and the memory note on mentions still holds: the @ menu uses `palette.sources`, so there's one
+search and reference engine.
+
+### 3.6 Views
+
+`WB.registerView` stays. views.js takes titles, hash prefixes (`"hash": ["t/", "tickets"]`) and "stays mounted while
+hidden" (`"keepAlive": true`, Tickets only) from the manifests instead of its hard-coded table. The home view (empty
+#hash) is Tickets when it's on, else the Workbench view. A hash for a view that's off opens the home view.
+
+The chat panel gets its own home in the frame; Tickets borrows it like the Chat and Workbench views already do
+(`WB.borrowChat`), so the chat works with Tickets off.
+
+### 3.7 Turning a module on or off
+
+Settings gets a fourth section, **Modules**: each module with its title, one line on what it does, a switch, and
+"Keeps: reviews/ (2.1 MB)". Turning one off that others need lists them and turns them off too, after you confirm;
+turning one on turns on what it needs.
+
+The choice is saved in config.json as `modulesOff`, and takes effect on restart: the section shows "Restart to
+apply" with the same Restart button (and the same "Claude is working in a chat" check) as the control centre. The page
+reloads itself after the restart. No live switching (see 3.9).
+
+A module that failed to load shows here in red with its error, so the app never just silently loses a feature.
+
+### 3.8 Uninstalling and data
+
+- **Off** keeps everything: code, data, config keys.
+- **Uninstalled** means its folder is gone from modules/ (done in a Workbench chat, or by you; it's in git, so it can
+  come back). Settings doesn't delete code.
+- **Data is never deleted with a module.** Settings → Modules lists "Left behind" data of modules that are off or
+  no longer installed (from the manifests, and for uninstalled ones from a small record core keeps of what each
+  module declared). Each has **Move to Trash**, which asks first and moves to ~/.Trash, so it can be got back.
+  Config keys a module owned are left in config.json (harmless) and listed the same way.
+- data/inbox.json (from the cut Inbox) is the first "left behind" item.
+
+### 3.9 Restarting or reloading one module
+
+The server is one process, so a module can't be restarted on its own: re-importing Python code in a running process
+leaves old threads, caches and objects behind, which is worse than a restart. So:
+
+- server code of any module changed → **Restart** (whole server; chats stop and carry on with `--resume`, as now);
+- page code changed → **Reload**;
+- the control centre's "what changed" names the module ("Board: server changed → Restart"), by checking each
+  module folder's files instead of only server/*.py and web/**.
+- each module's `stop(app)` runs on shutdown, so its background work ends cleanly.
+
+### 3.10 What the control centre and the Workbench chat need
+
+- tests: run `tests/` and every `modules/*/tests/` (one unittest discovery each, or one loader);
+- syntax check: web/**/*.js and modules/*/web/**/*.js;
+- the Workbench chat's prompt (`wb_control.CONTEXT`) describes the new layout and the boundary rules, and no longer
+  says the folder isn't a git repo.
+
+---
+
+## 4. Migration, phase by phase
+
+Each phase ends with every test passing, a page check with no errors, and one local commit. It's me doing it in
+Workbench chats; you Restart/Reload when I say. The Mac app doesn't change at all.
+
+**Tests added once and run in every phase after:**
+
+- `tests/test_boot.py` — starts the real server (`workbench.py serve`) on a free port with a throwaway data folder
+  and `WORKBENCH_OFFLINE=1` (glab answers from fixtures, never the network), then asks `/`, `/api/version`,
+  `/api/modules`, and every module's GET routes that don't need a ticket; all must answer without a 500.
+  **`test_boot_each_off`** repeats it once per module with only that module (and what needs it) turned off, and
+  checks its routes are gone, its scripts aren't in the page, and everything else still answers.
+- `tools/page-check.swift` (built like the Mac app, run from tests) — loads a Workbench page in an off-screen
+  WKWebView and reports script errors, failed requests and whether `ready` ran. `test_page_each_off` runs it against
+  the same throwaway servers: the page must boot clean with each module off, and with all of them off.
+- `tests/test_modules.py` — every manifest is valid; needs exist and have no cycles; files listed exist and every
+  file in a module folder is listed; no route, data path, config key or slot is claimed twice; every slot a module
+  fills is offered by core or by a module it needs or fills.
+- `tests/test_boundaries.py` — reads the code: core files name no module (no module names, no module `WB.*` names,
+  no module routes); a module's scripts use only `WB.*` from core or from modules in `needs` (and from `fills`
+  modules only behind `?.`); module Python imports only lib/, wb_shared and its own files. While the migration runs it
+  has an allow-list of not-yet-moved code, which must shrink each phase and be empty at the end.
+- `tests/test_routes_snapshot.py` — the full list of routes from before the restructure; every one must still exist
+  (with a module on) after each phase, so no route is lost in a move.
+
+**Phase 0. Git.** `git init` (no remote), `.gitignore` for data/, Workbench.app/, `__pycache__/`, .DS_Store;
+commit everything as it is; tag `before-restructure`. Proven by: current tests pass; `git status` clean.
+
+**Phase 1. Safety net, nothing moved.** Offline mode for glab; `test_boot.py`; `page-check`; route snapshot;
+`WB.emit` listener guard. Proven by: the new tests pass on today's code.
+
+**Phase 2. Split workbench.py in place.** The App's feature methods and their routes go into per-feature files in
+server/ (tickets, worktrees, repos, review, board, dashboard, agents) with `routes(app)`, as wb_branch etc. already
+do; workbench.py becomes start-up, guard, static and the route table; libraries go to server/lib/. Same behaviour.
+Proven by: route snapshot, boot, guard tests, all unit tests.
+
+**Phase 3. Core plumbing, still no feature moved.** wb_modules, wb_slots, manifests read from modules/ (none yet),
+index.html filled by the server, `slots.js`, data-driven rail and views, chat polling and Dock badge into core, the
+chat panel's own home, `chat.places`, scopes as a registry, Settings → Modules. Today's features fill the new slots
+from where they are. Proven by: test_modules with fake modules in a temp folder (broken import, missing need, cycle,
+duplicate route — each must leave the rest running), boot, page-check, snapshot.
+
+**Phases 4–19. One module each**, in this order (smallest and most self-contained first). Each: write module.json,
+replace its direct reaches with slots, move its files, move its CSS section into its own file, move its tests.
+Proven each time by: test_modules, test_boundaries (allow-list shrinks), snapshot, **test_boot_each_off and
+test_page_each_off now including this module**, and its own tests from the new place.
+
+| # | Module | Notes |
+|---|---|---|
+| 4 | office | web/office/ moves; tools/port-office.js writes to the new place |
+| 5 | popups | badge already in core |
+| 6 | palette | chat search with it; tickets/chats as sources; actions slot |
+| 7 | mentions | needs palette; repos part waits on repos (fill added in 8) |
+| 8 | repos | the foundation; Settings → Repos becomes its section; `files.roots` |
+| 9 | general | `general` scope, Chat view, folder row in Settings → Chats |
+| 10 | agents | Dashboard gets its own agent list route so it doesn't need Agents |
+| 11 | worktrees | lent.json, worktree setup row |
+| 12 | loose | its badge via `WB.rail.count`; its own copy of the card styles it borrowed |
+| 13 | ticket-cost | fills `ticket.header` and `dashboard.ticketRow` (offered by tickets/dashboard while they're still in place) |
+| 14 | branch | fills `ticket.header` |
+| 15 | dashboard | the slots it offers; failed pipelines and questions become fills |
+| 16 | board | with the card age half of flow.js |
+| 17 | context | fills `ticket.context` |
+| 18 | lessons | fills `review.top` |
+| 19 | review | Changes and Review tabs via `ticket.tabs`; `chat.replied`; prompt via `chat.told` |
+| 20 | tickets | last; the ticket list, page frame and its layout leave index.html |
+
+Until tickets moves (phase 20), modules that need tickets name it in `needs`, and a temporary
+`modules/tickets/module.json` marked `"inPlace": true` points at its current files, so the loader, Settings and
+test_boot_each_off already treat it as a module. Same for review before phase 19.
+
+**Phase 21. Finish.** Allow-list empty; workbench.css holds only tokens, shared components and core parts; index.html
+is the frame; `wb_control.CONTEXT` rewritten; docs/modules.md (how to write a module, the slot list, the rules);
+memory notes updated. Proven by: the whole suite, boot and page check with **every** module off (core alone: the
+Workbench view and its chat work), and with every module on.
+
+At the ends of phases 3, 8, 15 and 20 I'll ask you to use the app for a few minutes before going on, since those
+change the most.
+
+---
+
+## 5. Risks
+
+| Risk | What could go wrong | How the plan handles it |
+|---|---|---|
+| One module breaks all | an error in a listener or slot stops others | emit and slot guards (phase 1), failed modules marked, not fatal |
+| Hidden couplings | DOM ids (`#chat-new` clicked from the palette), shared CSS classes, `WB.state` fields | boundary test reads for module ids/classes too; palette uses a `newChat()` per place instead of clicking; shared components named in core CSS |
+| The chat panel move | the hardest core change (chat.js calls into the ticket page) | its own step in phase 3, with a page check of every view's chat |
+| Chats of a module that's off | old chats with scope `general` or `ticket` | core shows them read-only with "from a module that's off"; never drops them |
+| config.json is shared | two modules writing it at once, or one writing another's key | one core `save_config` with a lock; keys declared in manifests; test checks no key is claimed twice |
+| Load order | a script needing another's `WB.x` at load time | dependency order + manifest order; boundary test flags load-time use of a `fills` module |
+| Ticket page regressions | review/tickets are ~4000 lines across server and page | they go last, with the route snapshot, page check and a pause for you to try it |
+| Restart stops chats | turning modules on/off needs a restart | same check and wording as the control centre's Restart |
+| Network in tests | glab calls during boot tests | `WORKBENCH_OFFLINE=1` |
+| My own data rule | moving data would break "never edit data/" | data stays where it is; manifests point at it |
+| Over-engineering | slots nobody fills | a slot is only offered when something fills it today |
+
+---
+
+## 6. Decisions
+
+Decided by you on 2026-12-04: D1 `server/lib/`, D2 split Tickets + Review, D3 keep data with Move to Trash on
+request, D4 one local commit per phase. D5–D9 follow the recommendation unless you say otherwise.
+
+- **D1. Shared libraries (git, GitLab client, Claude-log readers): core `server/lib/`, or their own always-on
+  modules?** Recommend `server/lib/`: they have no screen, route, setting or data, so turning them off means nothing;
+  keeping them as libraries keeps the module graph small.
+- **D2. Tickets as one module, or Tickets + Review (Changes and Review tabs)?** Recommend splitting: it's the biggest
+  feature, lessons and the dashboard only need the review half, and the tabs become a clean `ticket.tabs` slot.
+- **D3. Uninstalling and data.** Recommend: data is never deleted with a module; Settings lists data left behind,
+  with Move to Trash (asks first). Code is removed in a Workbench chat, not from Settings.
+- **D4. Commits.** Recommend: I commit to the local repo at the end of every phase (one commit per phase, plain
+  message, no remote), so any phase can be undone.
+- **D5. Palette: module or core?** Recommend module, as you listed it; mentions needs it, and tickets/chats are
+  sources, so it stays the one search engine.
+- **D6. Turning on/off: on restart, or live?** Recommend on restart (safe; live switching can't unload page code).
+- **D7. Pop-ups: module or core?** Recommend module; the Dock badge moves to core so it counts with pop-ups off.
+- **D8. Repos: module or core?** Recommend module (repos), needed by most others; core alone runs only the Workbench
+  chat, which doesn't need your clones.
+- **D9. Settings → Modules as a fourth section.** You asked for on/off in Settings; this is the one new section.
+
+---
+
+## 7. Running the phases
+
+Each phase runs in its own Workbench chat, one at a time. A phase chat:
+
+1. reads this plan (Progress below first) and the memory note `restructure-modules`;
+2. does only its phase, then runs every test the phase names;
+3. commits to the local repo (one plain commit, no attribution lines) and updates Progress: done, what changed in
+   the slot list or rules, anything the next phase should know, and what the user must press (Restart/Reload);
+4. starts the next phase's chat itself, **except** after phases 3, 8, 15 and 20: there it stops and asks the user to
+   try the app, and the user says when to go on. It also stops, rather than starting the next, if a test fails that it
+   can't fix or a decision is needed.
+
+It never restarts the server itself (that stops the running chat); it tells the user to press Restart at the end of its
+turn. Starting the next chat, with the next phase's number filled in:
+
+```
+curl -s -X POST http://127.0.0.1:47824/api/workbench/chat -H 'Content-Type: application/json' -H 'X-Workbench: 1' \
+  -d '{"text": "Restructure, phase N: do phase N of docs/restructure-plan.md. Read its Progress section and the memory note restructure-modules first, follow section 7, and keep to this phase only."}'
+```
+
+## 8. Progress
+
+| Phase | State | Commit | Notes |
+|---|---|---|---|
+| 0 | done 2026-12-04 | tag `before-restructure` | Local repo on branch `main`, no remote. `.gitignore`: data/, Workbench.app/, `__pycache__/`, .DS_Store, .claude/settings.local.json. 82 tests pass. No slot or rule changes. Next phase should know: run tests with `python3 -I -m unittest discover -s tests -t .`; `wb_control.CONTEXT` (the Workbench chat's prompt) still says the folder isn't a git repo, which is left for phase 21. Nothing to press. |
+| 1 | started 2026-12-04 | | |

@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Agent office</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="darkreader-lock">
+  <meta name="color-scheme" content="dark">
+  <link rel="stylesheet" href="mod-office.css">
+  <link rel="stylesheet" href="host.css">
+</head>
+<body>
+  <main id="office">
+    <div id="stage">
+      <img id="scene" alt="The office">
+      <div id="live"></div>
+      <img id="guide" alt="">
+    </div>
+  </main>
+  <nav id="toolbar">
+    <button id="rooms-button" class="tool" type="button" title="Hold Ctrl (⌘ on a Mac) to see the rooms"><span class="icon">🗺️</span><span class="label">Rooms</span></button>
+    <button id="zoom-reset" class="tool" type="button" title="Back to the whole office" hidden><span class="icon">⤢</span><span class="label">Fit</span></button>
+    <button id="menu-button" class="tool" type="button" title="Menu" aria-haspopup="menu" aria-expanded="false"><span class="icon">☰</span><span class="label">Menu</span></button>
+    <button id="drawer" class="tool" type="button"><span class="icon">📋</span><span class="label">Activity</span></button>
+  </nav>
+  <div id="menu" role="menu" hidden>
+    <button id="motion-toggle" type="button" role="menuitem"><span class="icon">✨</span><span class="label" id="motion-label"></span></button>
+    <button id="clear-log" type="button" role="menuitem"><span class="icon">🧹</span><span class="label">Clear the activity log</span></button>
+    <button id="close-office" class="danger" type="button" role="menuitem"><span class="icon">⏻</span><span class="label">Close the office</span></button>
+  </div>
+  <aside id="log">
+    <div id="grip" title="Drag to resize"></div>
+    <header>
+      <div class="log-title"><h1>ACTIVITY</h1><span class="sub" id="count">Quiet in here</span><button id="log-close" type="button" title="Close">✕</button></div>
+      <div id="tabs" role="tablist"></div>
+      <div id="filters"></div>
+    </header>
+    <div id="entries"></div>
+    <form id="new-chat" hidden>
+      <h2>START A NEW CHAT</h2>
+      <p class="hint">Runs in the background on the Mac in auto mode. It shows up here like any chat, and you can open it in VS Code later.</p>
+      <label for="new-project">Project</label>
+      <select id="new-project" required></select>
+      <label for="new-text">What should Claude do?</label>
+      <textarea id="new-text" rows="4" maxlength="2000" required></textarea>
+      <button type="submit">▶ Start chat</button>
+      <div id="new-note" class="note"></div>
+    </form>
+    <section id="claudes" hidden>
+      <h2 id="claudes-title">YOUR CLAUDES</h2>
+      <div id="claude-list"></div>
+    </section>
+  </aside>
+  <div id="card"></div>
+  <div id="toasts"></div>
+  <div id="closed" hidden><div><h2>The office is closed</h2><p>Type /open_office in any chat to open it again.</p></div></div>
+  <dialog id="who">
+    <div class="who-head"><h2 id="who-name"></h2><span id="who-now"></span><button id="who-close" type="button" title="Close (Esc)">✕</button></div>
+    <div class="who-body">
+      <div id="who-preview"></div>
+      <div class="who-recent"><h3>Recent activity</h3><ol id="who-recent"></ol></div>
+    </div>
+    <div class="who-actions"><h3>Make them…</h3><div id="who-buttons"></div><div id="who-note"></div></div>
+  </dialog>
+  <dialog id="viewer">
+    <div class="bar"><span id="viewer-name"></span><a id="viewer-open" target="_blank" rel="noopener">Open full size ↗</a><button id="viewer-close" type="button" title="Close (Esc)">✕</button></div>
+    <div id="viewer-frame"><img id="viewer-image" alt=""></div>
+  </dialog>
+  <script type="module" src="host.js"></script>
+</body>
+</html>

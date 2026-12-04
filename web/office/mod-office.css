@@ -1,0 +1,259 @@
+/* The office page: the office fills the window, the activity panel sits on the right on wide screens. */
+
+html, body { margin: 0; height: 100%; height: 100dvh; background: #16151a; overflow: hidden; font-family: -apple-system, "Segoe UI", sans-serif; }
+body { display: flex; }
+
+/* The building is a fixed background image; the people are a live layer drawn exactly on top of it. */
+#office { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+#stage { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+#office.zoomed { cursor: grab; }
+#office.panning { cursor: grabbing; }
+#office.panning .who { cursor: grabbing; }
+#scene, #scene-moving, #live, #live svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#scene, #scene-moving { object-fit: contain; pointer-events: none; }
+/* A soft vignette darkens the edges a touch, which draws the eye to the middle of the office. */
+#stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 62%, rgba(8, 6, 14, .38) 100%); }
+.who { cursor: pointer; }
+
+/* On phones and narrow windows the office covers the whole screen edge to edge, whichever way it's held, and you
+   swipe to look around the part that doesn't fit (the page sizes the stage; see fitStage). The buttons stay put. */
+@media (max-width: 1100px) {
+  html, body { touch-action: pan-x pan-y; }
+  #office { position: fixed; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior: none; touch-action: pan-x pan-y; }
+  #office::-webkit-scrollbar { display: none; }
+  #stage { position: relative; inset: auto; will-change: auto; }
+  #stage::after { display: none; }
+  body #log header { padding-top: calc(14px + env(safe-area-inset-top)); }
+  #log #log-close { display: grid; }
+  #log #filters { flex-wrap: nowrap; overflow-x: auto; margin-right: -18px; padding-right: 18px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #log #filters::-webkit-scrollbar { display: none; }
+  #log .chip { flex: none; }
+}
+
+/* Lite motion: the building is one still picture and people lose their soft glow, which a phone otherwise has to
+   blur again every frame for everyone walking about. */
+body.lite #live [filter] { filter: none; }
+
+/* The toolbar: every button the same size, in one row along the bottom. On wide screens it sits at the office's
+   bottom left, beside the activity panel; on phones it's centred along the bottom edge. */
+#toolbar { position: fixed; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 6; display: flex; gap: 8px; }
+.tool { box-sizing: border-box; height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border-radius: 22px; border: 1px solid #d4a017; background: rgba(18, 16, 24, .92); color: #f4f1ea; font: 700 13px -apple-system, "Segoe UI", sans-serif; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tool .icon { font-size: 16px; line-height: 1; }
+.tool:hover, .tool[aria-expanded="true"] { background: #d4a017; color: #141218; }
+.tool[hidden] { display: none; }
+#drawer { display: none; }
+#rooms-button { touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (max-width: 1100px) {
+  #toolbar { left: 50%; transform: translateX(-50%); width: min(calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)), 520px); }
+  #toolbar .tool { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+  .tool .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #drawer { display: inline-flex; }
+  body.drawer-open #toolbar { display: none; }
+}
+@media (max-width: 360px) {
+  #toolbar { gap: 6px; }
+  #toolbar .tool .label { display: none; }
+  .tool .icon { font-size: 18px; }
+}
+
+/* The menu opens just above the toolbar. */
+#menu { position: fixed; left: calc(12px + env(safe-area-inset-left)); bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 7; min-width: 250px; padding: 6px; border-radius: 14px; border: 1px solid #d4a017; background: rgba(18, 16, 24, .97); box-shadow: 0 12px 34px rgba(0, 0, 0, .6); display: flex; flex-direction: column; gap: 2px; }
+#menu[hidden] { display: none; }
+#menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: #f4f1ea; font-size: 14px; text-align: left; cursor: pointer; }
+#menu button:hover { background: #2a2430; }
+#menu .icon { width: 20px; text-align: center; font-size: 16px; }
+#menu .danger { color: #ffb3a8; }
+#menu .danger:hover { background: #c0392b; color: #fff; }
+@media (max-width: 1100px) { #menu { left: 50%; transform: translateX(-50%); width: min(86vw, 320px); } }
+
+/* Shown once the office has been closed from the menu. */
+#closed { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 7, 10, .88); color: #f4f1ea; text-align: center; }
+#closed[hidden] { display: none; }
+#closed h2 { margin: 0 0 6px; font: 900 20px Impact, "Arial Black", sans-serif; letter-spacing: .14em; color: #e0b84a; }
+#closed p { margin: 0; color: #a59f94; }
+
+/* Activity panel */
+#log { position: relative; width: 400px; flex: none; height: 100vh; display: flex; flex-direction: column; background: linear-gradient(180deg, #1d1a23, #141218); border-left: 1px solid #3b3a42; color: #f4f1ea; }
+#grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 2; }
+#grip:hover, #grip.dragging { background: linear-gradient(90deg, transparent 3px, #d4a017 3px, #d4a017 5px, transparent 5px); }
+body.resizing { cursor: col-resize; user-select: none; }
+#log header { padding: 16px 18px 12px; border-bottom: 1px solid #2d2836; }
+#log h1 { margin: 0; font: 900 15px Impact, "Arial Black", sans-serif; letter-spacing: .14em; color: #e0b84a; }
+#log .sub { font-size: 12px; color: #a59f94; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* contain: the feed changing never makes the browser lay out or repaint anything outside it. */
+#entries { flex: 1; overflow-y: auto; padding: 6px 10px 16px; scrollbar-width: thin; scrollbar-color: #3b3a42 transparent; contain: content; }
+/* On narrow screens the panel becomes a drawer that slides in from the right. */
+@media (max-width: 1100px) {
+  #log { position: fixed; top: 0; right: 0; bottom: 0; height: auto; width: min(100vw, 520px) !important; z-index: 8; transform: translateX(100%); transition: transform .25s ease; box-shadow: -10px 0 30px rgba(0, 0, 0, .5); visibility: hidden; }
+  body.drawer-open #log { transform: none; visibility: visible; }
+  #grip { display: none; }
+}
+
+#filters { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.chip { border: 1px solid #3b3a42; background: transparent; color: #a59f94; border-radius: 12px; padding: 2px 8px; font-size: 11.5px; cursor: pointer; }
+.chip:hover { border-color: #6d6876; color: #f4f1ea; }
+.chip.on { background: color-mix(in srgb, var(--k) 22%, transparent); border-color: var(--k); color: #f4f1ea; }
+
+.group { margin: 8px 2px 10px; padding: 9px 9px 5px; border-radius: 10px; background: rgba(255, 255, 255, .025); border: 1px solid rgba(255, 255, 255, .05); border-left: 3px solid var(--c); }
+.group.new, .line.new { animation: unfold .5s ease-out; overflow: hidden; }
+.group .head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; min-width: 0; }
+.group .avatar { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c); display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #141218; box-shadow: 0 0 0 2px rgba(255, 244, 214, .18); }
+.group .person { min-width: 0; }
+.group .who-name { font-weight: 700; font-size: 13.5px; color: var(--c); line-height: 1.1; }
+.group .chat { font-size: 11px; color: #7d7886; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group .when { margin-left: auto; flex: none; font-size: 11px; color: #7d7886; font-variant-numeric: tabular-nums; }
+
+.line { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 3px 2px; border-radius: 6px; }
+.line:hover { background: rgba(255, 255, 255, .04); }
+.badge { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 12.5px; background: color-mix(in srgb, var(--k) 22%, transparent); border: 1px solid color-mix(in srgb, var(--k) 55%, transparent); }
+.what { font-size: 12.5px; color: #cfc9bd; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; }
+.what b { color: #f4f1ea; font-weight: 650; }
+.what b.code { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; font-weight: 500; background: rgba(255, 255, 255, .07); padding: 0 4px; border-radius: 4px; }
+.line .t { font-size: 10.5px; color: #6d6876; font-variant-numeric: tabular-nums; }
+.line.arrive .what { color: #9fd8a8; }
+.line.leave .what { color: #a59f94; font-style: italic; }
+.line.rest .what { color: #c9b8ff; }
+.empty { padding: 30px 12px; text-align: center; color: #6d6876; font-size: 12.5px; }
+/* A new entry opens up downwards into the list, pushing what's below it along. */
+@keyframes unfold {
+  from { opacity: 0; max-height: 0; transform: translateY(-6px); }
+  60% { opacity: 1; }
+  to { opacity: 1; max-height: 260px; transform: none; }
+}
+
+/* Your Claudes, under the feed. On the All tab each chat is one row that opens its tab; on a chat's tab it's that
+   chat's controls: send it home, open it in VS Code, and a box to message it. */
+#claudes { flex: none; max-height: 45%; overflow-y: auto; padding: 10px 12px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid #2d2836; background: rgba(0, 0, 0, .18); }
+.claude { padding: 8px 10px; border-radius: 10px; border: 1px solid #3b3a42; background: rgba(255, 255, 255, .03); }
+.claude + .claude { margin-top: 6px; }
+.claude[hidden] { display: none; }
+.claude .top { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; }
+.claude .words { flex: 1; min-width: 0; }
+.claude .title { font-weight: 700; font-size: 13.5px; color: #f4f1ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.claude .project { font-size: 11px; color: #8d8796; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.claude .state { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #2d2836; color: #a59f94; font-variant-numeric: tabular-nums; }
+.claude .state.working { background: rgba(61, 214, 140, .15); color: #7fe0b0; }
+.claude.compact { cursor: pointer; }
+.claude.compact:hover { border-color: #6d6876; }
+.claude.compact .body { display: none; }
+.claude .actions { display: flex; gap: 6px; margin-top: 8px; }
+.claude .actions button { flex: 1; height: 36px; border-radius: 9px; border: 1px solid #3b3a42; background: transparent; color: #cfc9bd; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.claude .actions button:hover { border-color: #d4a017; color: #fff; }
+.claude .actions .home { border-color: #c0392b; color: #ffb3a8; }
+.claude .actions .home:hover { background: #c0392b; color: #fff; }
+.claude .actions button[hidden] { display: none; }
+.claude form { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+.claude textarea { flex: 1; min-width: 0; min-height: 40px; box-sizing: border-box; padding: 9px 10px; border-radius: 9px; border: 1px solid #3b3a42; background: #0f0e13; color: #f4f1ea; font: 15px/1.35 -apple-system, "Segoe UI", sans-serif; resize: none; overflow-y: auto; max-height: 180px; }
+.claude textarea:focus { outline: none; border-color: #d4a017; }
+.claude form button { flex: none; height: 40px; border: 0; border-radius: 9px; padding: 0 14px; background: #d4a017; color: #141218; font-weight: 800; cursor: pointer; }
+.claude .sent { margin-top: 5px; min-height: 0; font-size: 11.5px; color: #9fd8a8; }
+
+/* Hover card */
+#card { position: fixed; display: none; max-width: 300px; padding: 10px 12px; border-radius: 8px; background: rgba(18, 16, 24, .94); border: 1px solid #d4a017; color: #f4f1ea; font-size: 13px; line-height: 1.35; pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+#card .name { font-weight: 700; font-size: 14px; color: #e0b84a; margin-bottom: 4px; padding-right: 74px; }
+#card .leaves { position: absolute; top: 9px; right: 10px; padding: 2px 7px; border-radius: 10px; background: #3a1a20; border: 1px solid #c0392b; color: #ffb3a8; font-size: 11px; font-variant-numeric: tabular-nums; }
+#card .leaves.soon { background: #c0392b; color: #fff; }
+#card .project { font-size: 12px; color: #a59f94; margin-top: -2px; }
+#card .label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #a59f94; margin-top: 6px; }
+#card .thought { font-style: italic; color: #d8d2ff; }
+#card .earlier { color: #c9c3b5; font-size: 12px; }
+
+/* Images in the log, and the viewer they open in */
+.line.has-image { grid-template-columns: 24px 1fr auto auto; cursor: zoom-in; }
+.thumb { width: 34px; height: 26px; object-fit: cover; border-radius: 4px; border: 1px solid #d4a017; background: #0f0e13; }
+.thumb.gone { opacity: .3; }
+#viewer { padding: 0; border: 1px solid #d4a017; border-radius: 12px; background: #141218; color: #f4f1ea; max-width: 94vw; max-height: 92vh; box-shadow: 0 20px 60px rgba(0, 0, 0, .7); overflow: hidden; }
+#viewer::backdrop { background: rgba(8, 7, 10, .82); backdrop-filter: blur(3px); }
+#viewer[open] { display: flex; flex-direction: column; animation: unfold .25s ease-out; }
+#viewer .bar { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; border-bottom: 1px solid #2a2730; font-size: 13px; }
+#viewer-name { flex: 1; font-family: ui-monospace, Menlo, monospace; color: #e0b84a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewer-open { color: #a59f94; text-decoration: none; font-size: 12px; }
+#viewer-open:hover { color: #f4f1ea; }
+#viewer-close { border: 0; background: none; color: #a59f94; font-size: 16px; cursor: pointer; }
+#viewer-close:hover { color: #f4f1ea; }
+#viewer-frame { overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#1b1920 0 25%, #222028 0 50%) 0 0 / 16px 16px; }
+#viewer-image { display: block; max-width: 92vw; max-height: calc(92vh - 42px); cursor: zoom-in; }
+#viewer.actual #viewer-image { max-width: none; max-height: none; cursor: zoom-out; }
+
+/* The room guide, held open with Ctrl or ⌘ */
+#guide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: 2; opacity: 0; transition: opacity .18s ease-out; }
+#guide.shown { opacity: 1; }
+
+/* Important moments in the log: a tinted, bold line with a tag, and a notice over the office */
+.line.big { grid-template-columns: 28px 1fr auto; margin: 5px 0; padding: 6px 8px 6px 6px; border-radius: 8px; background: color-mix(in srgb, var(--tone) 13%, transparent); border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent); border-left: 4px solid var(--tone); }
+.line.big .badge { width: 26px; height: 26px; font-size: 15px; border-color: var(--tone); background: color-mix(in srgb, var(--tone) 28%, transparent); }
+.line.big .what, .line.big.arrive .what, .line.big.leave .what, .line.big.rest .what { font-size: 13.5px; font-weight: 650; color: #fff; font-style: normal; }
+.line.big.has-image { grid-template-columns: 28px 1fr auto auto; }
+/* The tag sits on its own small row above the text, so the text always has the line's full width. */
+.line.big .what .tag { display: table; margin-bottom: 3px; }
+.tag { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; padding: 2px 6px; border-radius: 6px; background: var(--tone); color: #141218; white-space: nowrap; }
+.line.big.new { animation: unfold .5s ease-out, ping 1.4s ease-out .4s 2; }
+@keyframes ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 75%, transparent); } to { box-shadow: 0 0 0 9px transparent; } }
+#toasts { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; width: max-content; max-width: 92%; }
+.toast { display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: 12px; background: rgba(18, 16, 24, .95); border: 1px solid var(--tone); border-left: 5px solid var(--tone); color: #e8e2d6; font-size: 13.5px; box-shadow: 0 8px 26px rgba(0, 0, 0, .55); animation: toast-in .35s ease-out; transition: opacity .4s, transform .4s; }
+.toast b { color: #fff; }
+.toast .em { font-size: 19px; }
+.toast.out { opacity: 0; transform: translateY(-8px); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* A character's panel: preview, recent activity and demo buttons */
+#live .who { cursor: pointer; }
+#who { padding: 0; border: 1px solid #d4a017; border-radius: 14px; background: #141218; color: #f4f1ea; width: min(92vw, 660px); box-shadow: 0 20px 60px rgba(0, 0, 0, .7); }
+#who::backdrop { background: rgba(8, 7, 10, .7); backdrop-filter: blur(2px); }
+#who[open] { animation: unfold .25s ease-out; }
+.who-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid #2a2730; }
+#who-name { margin: 0; font-size: 16px; color: #e0b84a; }
+#who-now { flex: 1; font-size: 12px; color: #9fd8a8; }
+#who-close { border: 0; background: none; color: #a59f94; font-size: 16px; cursor: pointer; }
+#who-close:hover { color: #fff; }
+.who-body { display: grid; grid-template-columns: 210px 1fr; gap: 16px; padding: 14px 16px; }
+#who-preview { height: 230px; border-radius: 12px; background: radial-gradient(circle at 50% 78%, #3a2f4a 0, #1d1a26 45%, #141218 75%); border: 1px solid #2a2730; overflow: hidden; }
+#who-preview svg { width: 100%; height: 100%; }
+.who-recent h3, .who-actions h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #a59f94; }
+#who-recent { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: #c9c3b5; }
+#who-recent li::marker { color: #d4a017; }
+#who-recent li:first-child { color: #fff; font-weight: 650; }
+.who-actions { padding: 0 16px 16px; }
+#who-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+#who-buttons button { border: 1px solid #3b3a42; background: #1d1a23; color: #f4f1ea; border-radius: 9px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; }
+#who-buttons button:hover { border-color: #d4a017; background: #2a2430; }
+#who-note { margin-top: 8px; min-height: 16px; font-size: 12px; color: #9fd8a8; }
+@media (max-width: 560px) { .who-body { grid-template-columns: 1fr; } #who-preview { height: 180px; } }
+
+/* The log's title row; its close button shows when the panel is a drawer on a phone. */
+.log-title { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.log-title .sub { flex: 1; min-width: 0; }
+#log-close { display: none; place-items: center; width: 36px; height: 36px; margin-left: auto; border: 1px solid #3b3a42; background: transparent; color: #a59f94; border-radius: 18px; font-size: 15px; cursor: pointer; }
+#log-close:hover { border-color: #d4a017; color: #f4f1ea; }
+
+/* Tabs: everything, one per chat (its Claude and its agents), and a new chat. Each chat tab says what the chat is
+   called and, underneath, the project it runs in. */
+#tabs { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-right: -18px; padding-right: 18px; }
+#tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; box-sizing: border-box; height: 44px; max-width: 190px; display: flex; align-items: center; gap: 7px; padding: 0 12px; border-radius: 10px; border: 1px solid #3b3a42; background: rgba(255, 255, 255, .03); color: #cfc9bd; cursor: pointer; text-align: left; }
+.tab:hover { border-color: #6d6876; color: #f4f1ea; }
+.tab.on { border-color: #d4a017; background: rgba(212, 160, 23, .16); color: #fff; }
+.tab .words { min-width: 0; display: flex; flex-direction: column; }
+.tab .name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab .project { font-size: 10.5px; color: #8d8796; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #6d6876; }
+.tab .dot.working { background: #3dd68c; box-shadow: 0 0 6px #3dd68c; }
+.tab .dot.finished { background: transparent; border: 1.5px solid #6d6876; box-sizing: border-box; }
+.tab.all, .tab.new { font-size: 13px; font-weight: 700; }
+.tab.new { border-style: dashed; color: #e0b84a; }
+#log.one-chat .group .chat { display: none; }
+
+/* The new chat form, in place of the feed while its tab is open. */
+#new-chat { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 14px 18px calc(18px + env(safe-area-inset-bottom)); }
+#new-chat[hidden] { display: none; }
+#new-chat h2, #claudes h2 { margin: 0 0 4px; font: 900 12px Impact, "Arial Black", sans-serif; letter-spacing: .16em; color: #e0b84a; }
+#new-chat .hint { margin: 0 0 8px; font-size: 12.5px; line-height: 1.4; color: #a59f94; }
+#new-chat label { margin-top: 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #a59f94; }
+#new-chat select, #new-chat textarea { box-sizing: border-box; width: 100%; padding: 10px 11px; border-radius: 9px; border: 1px solid #3b3a42; background: #0f0e13; color: #f4f1ea; font: 15px/1.4 -apple-system, "Segoe UI", sans-serif; }
+#new-chat select { height: 44px; }
+#new-chat textarea { resize: vertical; min-height: 110px; }
+#new-chat select:focus, #new-chat textarea:focus { outline: none; border-color: #d4a017; }
+#new-chat button { margin-top: 10px; height: 44px; border: 0; border-radius: 10px; background: #d4a017; color: #141218; font-weight: 800; font-size: 14px; cursor: pointer; }
+#new-chat button:disabled { opacity: .5; cursor: default; }
+.note { min-height: 16px; font-size: 12.5px; color: #9fd8a8; }
+.note.bad { color: #ff8a7a; }

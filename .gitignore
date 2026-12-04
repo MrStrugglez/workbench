@@ -1,0 +1,5 @@
+data/
+Workbench.app/
+__pycache__/
+.DS_Store
+.claude/settings.local.json

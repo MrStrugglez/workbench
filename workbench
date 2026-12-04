@@ -1,0 +1,71 @@
+#!/bin/bash
+# Starts and stops the Workbench server. Workbench.app uses start and stop itself; these are for the terminal.
+#   workbench open      open Workbench.app (which starts the server)
+#   workbench start     start the server in the background
+#   workbench stop      stop it (asks first if Claude is working in a chat; --force doesn't ask)
+#   workbench restart   stop, then start (after updating its code)
+#   workbench status    is it running?
+#   workbench log       follow the server log
+
+set -u
+HOME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DATA="$HOME_DIR/data"
+PID_FILE="$DATA/server.pid"
+LOG="$DATA/server.log"
+PORT=47824
+URL="http://127.0.0.1:$PORT/"
+
+is_running() {
+  [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
+}
+
+start() {
+  if is_running; then
+    echo "Workbench is already running: $URL"
+    return 0
+  fi
+  mkdir -p "$DATA"
+  nohup /usr/bin/python3 -I "$HOME_DIR/server/workbench.py" serve "$PORT" "$DATA" >>"$LOG" 2>&1 &
+  echo $! >"$PID_FILE"
+  for _ in $(seq 1 30); do
+    if curl -s -o /dev/null "$URL"; then
+      echo "Workbench is running: $URL"
+      return 0
+    fi
+    if ! is_running; then break; fi
+    sleep 0.2
+  done
+  echo "Workbench didn't start. The end of $LOG:"
+  tail -5 "$LOG"
+  rm -f "$PID_FILE"
+  return 1
+}
+
+stop() {
+  if ! is_running; then
+    echo "Workbench isn't running."
+    rm -f "$PID_FILE"
+    return 0
+  fi
+  if [ "${1:-}" != "--force" ] && curl -s -m 2 "${URL}api/version" | grep -q '"runningChats": true'; then
+    read -r -p "Claude is working in a Workbench chat. Stop it anyway? [y/N] " answer
+    case "$answer" in [yY]*) ;; *) echo "Left running."; return 1 ;; esac
+  fi
+  kill "$(cat "$PID_FILE")"
+  for _ in $(seq 1 25); do
+    is_running || break
+    sleep 0.2
+  done
+  rm -f "$PID_FILE"
+  echo "Workbench stopped."
+}
+
+case "${1:-}" in
+  start) start ;;
+  open) open "$HOME_DIR/Workbench.app" ;;
+  stop) stop "${2:-}" ;;
+  restart) stop && start ;;
+  status) if is_running; then echo "Running: $URL"; else echo "Not running."; fi ;;
+  log) tail -f "$LOG" ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# //' ; exit 1 ;;
+esac

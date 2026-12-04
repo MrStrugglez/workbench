@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Workbench's icon: a chat bubble standing on bench legs, a prompt inside: you and your agents at work. This is the
+       edge-to-edge version for the browser (icon-512, icon-192, favicon); mac/icon.svg is the same drawing on the macOS
+       icon grid for the app. Render the PNGs from these files after changing them. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262f3b"/><stop offset="1" stop-color="#10151c"/></linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd17a"/><stop offset="1" stop-color="#2a9a45"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-opacity="0.35"/></filter>
+  </defs>
+  <g transform="translate(-62.14 -62.14) scale(1.2427)">
+    <rect x="50" y="50" width="412" height="412" rx="92" fill="url(#tile)"/>
+    <rect x="51.5" y="51.5" width="409" height="409" rx="90.5" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="3"/>
+    <g transform="translate(0 -12)">
+    <path d="M168 300 L150 398 M344 300 L362 398" stroke="#e6ebf0" stroke-width="28" stroke-linecap="round"/>
+    <path d="M158 356 H354" stroke="#e6ebf0" stroke-opacity="0.75" stroke-width="16" stroke-linecap="round"/>
+    <rect x="126" y="138" width="260" height="170" rx="44" fill="url(#bubble)"/>
+    <path d="M196 300 L176 342 L240 304 Z" fill="#2f9f4b"/>
+    <path d="M178 196 L218 223 L178 250" fill="none" stroke="#0e2a17" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="238" y="238" width="80" height="24" rx="12" fill="#0e2a17"/>
+    </g>
+  </g>
+</svg>

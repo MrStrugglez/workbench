@@ -1,0 +1,8 @@
+/* The mod's controls Workbench doesn't run: starting chats, sending a Claude home or messaging it, opening it in VS
+   Code, and closing the office for every chat. */
+#close-office,
+#new-chat,
+.tab.new,
+.claude .body {
+  display: none !important;
+}
