@@ -5,6 +5,14 @@
 (() => {
   // New ticket
 
+  WB.fill('palette.actions', {
+    id: 'new-ticket', order: 30,
+    items: () => [...new Set((WB.state.tickets || []).map((t) => t.project))].map((project) => ({
+      id: `new-ticket:${project}`, label: `New ticket in ${project.split('/').pop()}`, hint: project, icon: 'plus',
+      run: () => WB.newTicket(project, [], () => WB.reloadTickets()),
+    })),
+  });
+
   WB.newTicket = (project, columns, done) => {
     const picked = new Set();
     let labels = [];

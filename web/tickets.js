@@ -65,6 +65,19 @@
   }
   WB.reloadTickets = () => loadTickets(true);
 
+  WB.fill('palette.sources', {
+    id: 'tickets', order: 30,
+    items: () => (WB.state.tickets || []).map((ticket) => ({
+      id: `ticket:${WB.ticketKey(ticket)}`, group: 'Tickets', icon: 'tickets', label: `#${ticket.iid} ${ticket.title}`,
+      hint: ticket.project.split('/').pop(), words: ticket.project, ticket,
+      run: () => WB.openTicket(ticket.projectId, ticket.iid),
+    })),
+  });
+  WB.fill('palette.actions', {
+    id: 'reload-tickets', order: 10,
+    items: () => [{ id: 'reload-tickets', label: 'Reload tickets', hint: 'From GitLab', icon: 'refresh', run: () => WB.reloadTickets() }],
+  });
+
   // The list only shows what GitLab just returned. When it can't be loaded, everything clears and the page says
   // why and what to do: log glab in again, or connect the VPN.
   function showLoadError(error) {

@@ -1,7 +1,7 @@
 """The boundaries between core and modules, read from the code:
 
 - code outside modules/ never names a module: not its name or view ids as a string, its routes, its server files,
-  the WB.* names its scripts define, or its CSS classes (core can't know whether it's on);
+  the WB.* names its scripts define, its CSS classes or the slots it offers (core can't know whether it's on);
 - a module's scripts use only the WB.* names of core, itself and the modules in its "needs" (a module in "fills" only
   behind ?., since it may be off), and fill only slots core offers or those modules offer;
 - a module's Python imports only lib/, wb_shared and its own files, and asks app.service() only for its needs.
@@ -29,16 +29,20 @@ NOT_YET_MOVED = {
     'server/wb_agents_view.py', 'server/wb_board.py', 'server/wb_branch.py', 'server/wb_commits.py',
     'server/wb_compare.py', 'server/wb_context.py', 'server/wb_dashboard.py', 'server/wb_flow.py',
     'server/wb_general.py', 'server/wb_lessons.py', 'server/wb_loose.py', 'server/wb_mentions.py',
-    'server/wb_repos.py', 'server/wb_review_tabs.py', 'server/wb_reviews.py', 'server/wb_search.py',
+    'server/wb_repos.py', 'server/wb_review_tabs.py', 'server/wb_reviews.py',
     'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_cost.py', 'server/wb_ticket_writes.py',
     'server/wb_tickets.py', 'server/wb_worktree_actions.py', 'server/wb_worktrees.py',
     'web/agent-map.js', 'web/agents.js', 'web/boards.js', 'web/branch.js', 'web/changes.js', 'web/compare.js',
     'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js', 'web/general.js',
-    'web/lessons.js', 'web/loose.js', 'web/mentions.js', 'web/palette.js', 'web/review.js',
+    'web/lessons.js', 'web/loose.js', 'web/mentions.js', 'web/review.js',
     'web/threads.js', 'web/ticket-chat.js', 'web/ticket-writes.js', 'web/tickets.js', 'web/workspace.js',
 }
 # (file outside modules/, what of a module it names) allowed until that file moves.
-REACHES = set()
+REACHES = {
+    ('web/mentions.js', 'WB.palette'), ('web/mentions.js', '.palette'), ('web/mentions.js', '.palette-item'),
+    ('web/mentions.js', '.palette-keys'), ('web/mentions.js', '.palette-empty'), ('web/tickets.js', 'slot palette.sources'), ('web/tickets.js', 'slot palette.actions'),
+    ('web/ticket-chat.js', 'slot palette.actions'), ('web/ticket-writes.js', 'slot palette.actions'),
+}
 WB_DEFINED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)\s*=(?!=)')
 WB_USED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)(\?\.)?')
 PAGE_FILL = re.compile(r"\bWB\.fill\(\s*['\"]([\w.]+)['\"]")
@@ -75,10 +79,16 @@ class Module:
         self.classes = {c for path in manifest.get('styles', []) for c in css_classes(read(os.path.join(self.folder, path)))} - core_classes
         self.strings = {name, *(view['id'] for view in manifest.get('views', []))}
         self.paths = {route.split(' ', 1)[1].rstrip('*') for route in manifest.get('routes', [])}
+        self.slots = set(manifest.get('offers', []))
 
     def named_in(self, text, python):
         """Each thing of this module's that `text` names."""
         found = {f'"{s}"' for s in self.strings if re.search(rf'[\'"]{re.escape(s)}[\'"]', text)}
+        for slot in self.slots:
+            quoted = re.compile(rf'[\'"]{re.escape(slot)}[\'"]')
+            if quoted.search(text):
+                found.add(f'slot {slot}')
+                text = quoted.sub("''", text)
         found |= {path for path in self.paths if path in text}
         found |= {f'WB.{name}' for name in self.wb_names if re.search(rf'\bWB\.{re.escape(name)}\b', text)}
         found |= {f'.{c}' for c in self.classes if re.search(rf'(?<![\w-]){re.escape(c)}(?![\w-])', text)}

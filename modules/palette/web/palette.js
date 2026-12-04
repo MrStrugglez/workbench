@@ -1,7 +1,13 @@
 // The command palette (press Shift twice, anywhere): jump to a view, ticket or chat, or run an action, by typing part
 // of its name. What you picked lately comes first. Starting with "?" (or typing 3 letters or more) also searches what
 // was said in every Workbench chat (server/wb_search.py); picking a match opens that chat at that message.
-// Its tickets, chats, matching and rows are shared as WB.palette, for the @ menu in message boxes (mentions.js).
+//
+// It offers two slots. palette.sources: { id, order, items() → [item] }, an item being { id, group, icon, label, hint,
+// aside, words, run }: `words` is also matched, besides the label; `aside` (a time) sits at the end of the hint line
+// and is never cut short. palette.actions: { id, order, items() → [{ id, label, hint, icon, run(palette) }] }, listed
+// under Actions; `palette.whenView(view, run)` runs once that view is on screen. Views and chats are its own sources;
+// each chat place (chat.places) also gives a New chat action, named by its `newLabel` or after its label.
+// Its sources, matching and rows are shared as WB.palette, for the @ menu in message boxes.
 
 (() => {
   const RECENT_STORE = 'workbench.palette.recent';
@@ -17,9 +23,6 @@
 
   let open = null;
 
-  // Sources: each item is { id, group, icon, label, hint, aside, words, run }. `words` is also matched, besides the
-  // label; `aside` (a time) sits at the end of the hint line and is never cut short.
-
   function views() {
     return WB.rail.items().map((item) => ({
       id: `view:${item.id}`,
@@ -31,33 +34,35 @@
     }));
   }
 
-  function tickets() {
-    return (WB.state.tickets || []).map((ticket) => ({
-      id: `ticket:${WB.ticketKey(ticket)}`,
-      group: 'Tickets',
-      icon: 'tickets',
-      label: `#${ticket.iid} ${ticket.title}`,
-      hint: ticket.project.split('/').pop(),
-      words: ticket.project,
-      ticket,
-      run: () => WB.openTicket(ticket.projectId, ticket.iid),
-    }));
+  // A chat opens where it lives: in its own view, or for a place with many keys (a ticket's chats) at the key that
+  // place gives it (keyOf), described by its where(chat).
+  const manyPlaces = () => WB.slotItems('chat.places').filter((place) => place.many);
+
+  function placeOf(chat) {
+    const single = WB.CHAT_PLACES[chat.scope];
+    if (single) return { place: single, key: chat.scope };
+    for (const place of manyPlaces()) {
+      const key = WB.callFill('chat.places', place, 'keyOf', chat);
+      if (key) return { place, key };
+    }
+    return { place: null, key: chat.scope || '' };
   }
 
-  // A chat opens where it lives: a ticket's chats on that ticket, the others in their own view.
-  const chatKey = (chat) => (WB.CHAT_PLACES[chat.scope] ? chat.scope : chat.ticket || 'general');
+  const chatKey = (chat) => placeOf(chat).key;
   const chatTitle = (chat) => (chat.title || '').replace(/^Workbench: /, '') || 'Chat';
   const chatIcon = (chat) => (chatKey(chat) === 'workbench' ? 'wrench' : 'chat');
 
   function chatWhere(chat) {
-    const place = WB.CHAT_PLACES[chatKey(chat)];
-    if (place) return place.label;
-    const ticket = WB.state.tickets?.find((t) => WB.ticketKey(t) === chat.ticket);
-    return ticket ? `#${ticket.iid} ${ticket.title}` : `Ticket ${chat.ticket}`;
+    const { place, key } = placeOf(chat);
+    if (!place) return 'Chat';
+    return (place.many && WB.callFill('chat.places', place, 'where', chat)) || place.label || key;
   }
 
-  // Where a chat is, unless its title already says (a ticket chat is named after its ticket).
-  const chatHint = (chat) => (chatTitle(chat).startsWith('#') && chatKey(chat) === chat.ticket ? 'Ticket chat' : chatWhere(chat));
+  // Where a chat is, unless its title already says (a chat in a place with many keys is named after its key, "#12 …").
+  function chatHint(chat) {
+    const { place } = placeOf(chat);
+    return place?.many && chatTitle(chat).startsWith('#') ? `${place.label} chat` : chatWhere(chat);
+  }
 
   function chats() {
     return [...WB.state.chats].sort((a, b) => b.createdAt - a.createdAt).map((chat) => ({
@@ -73,26 +78,29 @@
     }));
   }
 
-  function actions() {
-    const list = [
-      { id: 'settings', label: 'Settings', icon: 'settings', run: () => WB.openSettings() },
-      { id: 'new-general-chat', label: 'New chat', hint: 'An everyday chat, about any repo or none', icon: 'chat',
-        run: () => whenView('chat', WB.newChat) },
-      { id: 'new-workbench-chat', label: 'New Workbench chat', hint: 'Ask Claude to change Workbench', icon: 'wrench',
-        run: () => whenView('workbench', WB.newChat) },
-      { id: 'reload-tickets', label: 'Reload tickets', hint: 'From GitLab', icon: 'refresh', run: () => WB.reloadTickets() },
-    ];
-    const ticket = WB.selectedTicket();
-    if (ticket) {
-      list.push({ id: 'new-ticket-chat', label: `New chat for #${ticket.iid}`, hint: ticket.title, icon: 'plus',
-                  run: () => newTicketChat(ticket) });
-    }
-    for (const project of new Set((WB.state.tickets || []).map((t) => t.project))) {
-      list.push({ id: `new-ticket:${project}`, label: `New ticket in ${project.split('/').pop()}`, hint: project, icon: 'plus',
-                  run: () => WB.newTicket(project, [], () => WB.reloadTickets()) });
-    }
-    return list.map((item) => ({ ...item, id: `action:${item.id}`, group: 'Actions' }));
+  // Each place that's one view's chats: a new chat there.
+  function newChats() {
+    return Object.values(WB.CHAT_PLACES).map((place) => ({
+      id: `new-${place.id}-chat`, label: place.newLabel || `New ${place.label} chat`, hint: typeof place.placeholder === 'string' ? place.placeholder : place.about,
+      icon: place.id === 'workbench' ? 'wrench' : 'chat', run: () => whenView(place.view, WB.newChat),
+    }));
   }
+
+  function actions() {
+    const list = [{ id: 'settings', label: 'Settings', icon: 'settings', run: () => WB.openSettings() }, ...newChats()];
+    for (const fill of WB.slotItems('palette.actions')) list.push(...(WB.callFill('palette.actions', fill, 'items') || []));
+    return list.map((item) => ({ ...item, id: `action:${item.id}`, group: 'Actions', run: () => item.run(WB.palette) }));
+  }
+
+  WB.fill('palette.sources', { id: 'views', order: 10, items: views });
+  WB.fill('palette.sources', { id: 'actions', order: 20, items: actions });
+  WB.fill('palette.sources', { id: 'chats', order: 40, items: chats });
+
+  const source = (id) => {
+    const fill = WB.slotItems('palette.sources').find((item) => item.id === id);
+    return (fill && WB.callFill('palette.sources', fill, 'items')) || [];
+  };
+  const everything = () => WB.slotItems('palette.sources').flatMap((fill) => WB.callFill('palette.sources', fill, 'items') || []);
 
   // A new chat in a view: open the view (it borrows the chat panel), then press its New chat.
   let afterView = null;
@@ -106,14 +114,6 @@
     if (WB.state.view === name) return run();
     afterView = { name, run };
     location.hash = `#${name}`;
-  }
-
-  function newTicketChat(ticket) {
-    WB.openTicket(ticket.projectId, ticket.iid);
-    whenView('tickets', () => {
-      WB.togglePanel('chat', false);
-      WB.newChat();
-    });
   }
 
   // Matching: the text typed, anywhere in the label or its hint. The start of the label counts most, then the start
@@ -143,7 +143,7 @@
   function listFor(text) {
     if (text.startsWith('?')) return [];
     const query = text.trim().toLowerCase();
-    const all = [...views(), ...actions(), ...tickets(), ...chats()];
+    const all = everything();
     const recent = recentIds();
     const lately = (item) => (recent.includes(item.id) ? recent.length - recent.indexOf(item.id) : 0);
     if (!query) {
@@ -295,7 +295,7 @@
     }).join('');
   }
 
-  WB.palette = { tickets, chats, rank, rowsHtml };
+  WB.palette = { source, rank, rowsHtml, whenView };
 
   // Draws the list. With keepSelection (results arriving), the row you were on stays chosen wherever it moved to.
   function render(keepSelection) {
@@ -395,7 +395,13 @@
     event.stopPropagation();
   }
 
-  WB.on('ready', () => WB.$('open-palette')?.addEventListener('click', show));
+  WB.fill('bar', {
+    id: 'palette', order: 50,
+    render(element) {
+      element.innerHTML = `<button class="icon-button" title="Go to anything (press Shift twice)">${WB.icon('search')}</button>`;
+      element.firstChild.addEventListener('click', show);
+    },
+  });
 
   // Shift twice: two quick taps of Shift on its own, even in a text box. Any other key or a click in between, or a
   // Shift held down (as when typing capitals), starts the count again, so typing never opens it.

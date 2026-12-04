@@ -126,7 +126,7 @@
     const box = boxes.get(textarea);
     const typed = typedMention(textarea);
     if (box.dismissed !== typed?.start) box.dismissed = null;
-    if (!typed || box.dismissed !== null || box.refs.has(`@${typed.query}`)) return closeMenu();
+    if (!typed || !WB.palette || box.dismissed !== null || box.refs.has(`@${typed.query}`)) return closeMenu();
     if (menu?.textarea !== textarea) openMenu(textarea);
     menu.start = typed.start;
     if (menu.query !== typed.query) {
@@ -184,11 +184,11 @@
       ref: { kind: 'file', label: `@${file.repo}/${file.rel}`, path: file.path },
     })) : [];
     if (typed.includes('/')) return files;
-    const tickets = WB.palette.tickets().map((item) => ({
+    const tickets = WB.palette.source('tickets').map((item) => ({
       ...item, ref: { kind: 'ticket', label: `@${repoName(item.ticket.project)}#${item.ticket.iid}`,
                       projectId: item.ticket.projectId, iid: item.ticket.iid },
     }));
-    const chats = WB.palette.chats().filter((item) => item.chat.id !== WB.activeChatId?.()).map((item) => ({
+    const chats = WB.palette.source('chats').filter((item) => item.chat.id !== WB.activeChatId?.()).map((item) => ({
       ...item, ref: { kind: 'chat', label: `@chat/${slug(item.label)}`, chatId: item.chat.id },
     }));
     const matching = (list) => (typed ? list.map((item) => ({ item, rank: WB.palette.rank(item, typed) }))
@@ -298,7 +298,7 @@
     const link = event.target.closest('[data-mention-chat]');
     if (!link) return;
     event.preventDefault();
-    const chat = WB.palette.chats().find((item) => item.chat.id === link.dataset.mentionChat);
+    const chat = WB.palette?.source('chats').find((item) => item.chat.id === link.dataset.mentionChat);
     if (chat) chat.run();
     else WB.toast('That chat is gone.', 'error');
   });

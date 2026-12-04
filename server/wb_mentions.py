@@ -11,7 +11,7 @@ import subprocess
 import threading
 import time
 
-import wb_search
+from wb_chat_log import read_messages
 
 FILE_LIMIT = 20
 FILES_CACHE_SECONDS = 60
@@ -106,7 +106,7 @@ def _chat_note(app, ref):
         return None
     path = os.path.join(app.chats.folder, f'{chat.id}.events.jsonl')
     try:
-        said = [f"{'User' if kind == 'user' else 'Claude'}: {text}" for _, kind, _, text in wb_search.read_messages(path)]
+        said = [f"{'User' if kind == 'user' else 'Claude'}: {text}" for _, kind, _, text in read_messages(path)]
     except OSError:
         said = []
     transcript = '\n\n'.join(said)

@@ -7,7 +7,7 @@
 //
 // Slots core offers: rail (the views, from modules' manifests and from features not yet moved), chat.places (where a
 // chat lives: its view, its chats, how a new one starts), settings.rows.notifications (rows in Settings →
-// Notifications, drawn by settings.js).
+// Notifications, drawn by settings.js), bar (buttons in the header bar, drawn by views.js).
 // Modules that are on come in as window.WB_MODULES (put in by the server); their views fill the rail.
 
 (() => {

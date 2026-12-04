@@ -6,8 +6,9 @@
 // A place is { id (its chats' scope), view, label, about, icon, placeholder (text, or (context) → text) } and, for
 // one that isn't simply its view's list of chats (`many`: the ticket place), its own context(chatId) → { key, chats,
 // folder, label }, owns(key), open(key), start(message) → chat id, and optional blocker(chatId), blockerAction(action),
-// empty(), canSend(), sent() and doneTitle(). Its view tells the panel when its chats came in ('place-loaded',
-// { scope }) or its key changed ('chat-place-cleared', scope).
+// empty(), canSend(), sent() and doneTitle(); keyOf(chat) → its key, or null when the chat isn't this place's, and
+// where(chat) → which of its keys, in words. Any place may give newLabel, what starting a chat there is called. Its
+// view tells the panel when its chats came in ('place-loaded', { scope }) or its key changed ('chat-place-cleared', scope).
 
 (() => {
   const STATES = {
@@ -565,7 +566,7 @@
     });
   });
 
-  // A new chat in the panel's place, started by the first message (the + button, and the palette's New chat).
+  // A new chat in the panel's place, started by the first message (the + button, and New chat actions elsewhere).
   WB.newChat = () => {
     if (!place()) return;
     connect(null);

@@ -62,7 +62,7 @@
   WB.fill('rail', { id: 'chat', label: 'Chat', icon: 'chat', group: 'work', order: 10,
                     title: "Chat: questions that aren't about one ticket, across all your repos" });
   WB.fill('chat.places', {
-    id: 'general', view: 'chat', label: 'Chat', about: 'Everyday chats, about any repo or none', icon: 'chat',
+    id: 'general', view: 'chat', label: 'Chat', about: 'Everyday chats, about any repo or none', icon: 'chat', newLabel: 'New chat',
     placeholder: 'Ask Claude anything, about any of your repos or not', empty: welcome,
   });
 

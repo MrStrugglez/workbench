@@ -64,10 +64,10 @@
   const memory = { places: new Map(), view: null, autoFit: true };
 
   WB.agentColor = (id) => {
-    const palette = ['#4493f8', '#3fb950', '#a371f7', '#db6d28', '#39c5cf', '#f778ba', '#d4a017', '#e5534b'];
+    const colours = ['#4493f8', '#3fb950', '#a371f7', '#db6d28', '#39c5cf', '#f778ba', '#d4a017', '#e5534b'];
     let hash = 0;
     for (const char of String(id)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-    return palette[hash % palette.length];
+    return colours[hash % colours.length];
   };
 
   const make = (tag, attrs = {}) => {

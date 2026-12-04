@@ -60,9 +60,32 @@
     placeholder: (found) => `Message Claude about ${found.label}`,
     blockerAction: (action) => WB.runWorkspaceAction(action),
     canSend: () => !!WB.selectedTicket(),
+    // Chats from before scopes were saved have none: those were all ticket chats.
+    keyOf: (chat) => ((!chat.scope || chat.scope === 'ticket') && chat.ticket) || null,
+    where: (chat) => {
+      const ticket = WB.state.tickets?.find((t) => WB.ticketKey(t) === chat.ticket);
+      return ticket ? `#${ticket.iid} ${ticket.title}` : `Ticket ${chat.ticket}`;
+    },
     sent: () => WB.togglePanel('chat', false),
     doneTitle: () => WB.selectedTicket()?.title || '',
   });
+
+  WB.fill('palette.actions', {
+    id: 'new-ticket-chat', order: 20,
+    items() {
+      const ticket = WB.selectedTicket();
+      return ticket ? [{ id: 'new-ticket-chat', label: `New chat for #${ticket.iid}`, hint: ticket.title, icon: 'plus',
+                         run: (menu) => newChatFor(ticket, menu) }] : [];
+    },
+  });
+
+  function newChatFor(ticket, menu) {
+    WB.openTicket(ticket.projectId, ticket.iid);
+    menu.whenView('tickets', () => {
+      WB.togglePanel('chat', false);
+      WB.newChat();
+    });
+  }
 
   const hold = () => WB.borrowChat(layout(), 'ticket');
 

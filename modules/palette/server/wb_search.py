@@ -1,22 +1,18 @@
 """Search across every Workbench chat's event log, for the command palette: what you wrote and what Claude replied
-(not tool calls or their output), case-insensitive. A log is read again only once it has grown, so searching as you type
+(lib/wb_chat_log), case-insensitive. A log is read again only once it has grown, so searching as you type
 stays quick.
 
   GET /api/search/chats?q=<text>&limit=<n>   newest matches first, each with its chat and a snippet around the match
 """
 
-import json
 import os
-import re
 import threading
+
+from wb_chat_log import read_messages
 
 SNIPPET_AROUND = 60
 MAX_LIMIT = 100
 MIN_QUERY = 2
-SEARCHED_KINDS = ('user', 'assistant')
-# Markdown that would only clutter a snippet: links (kept as their text), code ticks, bold, heading and quote marks.
-MARKDOWN_LINK = re.compile(r'!?\[([^\]]*)\]\([^)\s]*\)')
-MARKDOWN_MARKS = re.compile(r'```\w*|`|\*\*|^[ \t]*(?:#{1,6}|>)[ \t]+', re.MULTILINE)
 
 
 class ChatSearch:
@@ -50,27 +46,6 @@ class ChatSearch:
                                       'snippet': _snippet(text, start, len(needle))})
         found.sort(key=lambda result: -result['at'])
         return {'results': found[:limit], 'more': len(found) > limit}
-
-
-def read_messages(path):
-    messages, counts = [], dict.fromkeys(SEARCHED_KINDS, 0)
-    with open(path, 'rb') as file:
-        for line in file:
-            if b'"kind": "user"' not in line and b'"kind": "assistant"' not in line:
-                continue
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            kind = event.get('kind')
-            if kind in counts:
-                messages.append((event.get('at') or 0, kind, counts[kind], _plain(event.get('text') or '')))
-                counts[kind] += 1
-    return messages
-
-
-def _plain(text):
-    return MARKDOWN_MARKS.sub('', MARKDOWN_LINK.sub(r'\1', text))
 
 
 def _snippet(text, start, length):

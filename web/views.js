@@ -3,6 +3,7 @@
 // `home`: the view an empty or unknown address opens, else Workbench; `keepAlive`: always running, just hidden;
 // `restore()`: where its bare #id goes back to}). Other views are mounted only while open and emptied when you leave,
 // so a heavy view (the office) holds no memory or timers then. Bar items marked data-for-view="<id>" show only with it.
+// The bar slot: { id, order, render(element) } adds to the bar, after the ticket filter (drawn once, at ready).
 
 (() => {
   const registered = {};
@@ -96,6 +97,7 @@
     steps.top = history.state.step;
     WB.$('nav-back').addEventListener('click', () => history.back());
     WB.$('nav-forward').addEventListener('click', () => history.forward());
+    WB.renderSlot('bar', WB.$('bar-fills'));
     onHashChange();
   });
 })();
