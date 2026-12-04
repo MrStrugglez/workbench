@@ -2,7 +2,7 @@
   "name": "lessons",
   "title": "Review lessons",
   "about": "How many review rounds each ticket took and how its comments ended, across a project; Claude groups the comments that keep coming back into lines you can add to the repo's CLAUDE.md.",
-  "needs": ["tickets", "review", "repos"],
+  "needs": ["tickets", "code-review", "repos"],
   "fills": [],
   "server": ["server/wb_lessons.py"],
   "scripts": ["web/lessons.js"],

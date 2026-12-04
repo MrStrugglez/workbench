@@ -4,7 +4,6 @@ into the ticket's description when you say)."""
 
 import re
 
-import wb_compare
 import wb_git
 import wb_gitlab
 import wb_testing
@@ -90,7 +89,7 @@ def testing_draft(app, body):
     repo, commits, patch = workspace['repo'], [], ''
     if repo and (workspace.get('localBranch') or workspace.get('remoteBranch')):
         head = workspace['branch'] if workspace['localBranch'] else f"origin/{workspace['branch']}"
-        base = wb_git.merge_base(repo, wb_compare.target_ref(repo, workspace['target']), head)
+        base = wb_git.merge_base(repo, wb_git.target_ref(repo, workspace['target']), head)
         if base:
             commits = [c['subject'] for c in wb_git.commits_between(repo, base, head)]
             patch = wb_testing.trimmed_patch(wb_git.git(repo, 'diff', '--no-color', base, head, check=False))

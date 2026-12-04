@@ -206,7 +206,7 @@
       ? gapRow(item.gap, split ? 4 : 3)
       : renderRow(split ? item : [item.line], file, index, anchored, highlighters, mode))).join('');
     const columns = split ? '<col class="num-col"><col><col class="num-col"><col>' : '<col class="num-col"><col class="num-col"><col>';
-    return `<table class="diff ${split ? 'split' : 'inline'}${mode === 'since' ? ' since' : ''}"><colgroup>${columns}</colgroup>${rows}</table>`;
+    return `<table class="diff ${split ? 'split' : 'diff-inline'}${mode === 'since' ? ' since' : ''}"><colgroup>${columns}</colgroup>${rows}</table>`;
   }
 
   // Long unchanged stretches fold into one row you can open, keeping a few lines around each change and every line a
@@ -391,7 +391,7 @@
       return `<tr class="${line.type}${on ? ' on' : ''}"><td class="num">${line.old ?? ''}</td><td class="num">${line.new ?? ''}</td>
         <td class="code"><span class="sign">${SIGN[line.type]}</span>${lineText(line, highlighter)}</td></tr>`;
     }).join('');
-    return `<table class="diff inline mini"><colgroup><col class="num-col"><col class="num-col"><col></colgroup>${rows}</table>`;
+    return `<table class="diff diff-inline mini"><colgroup><col class="num-col"><col class="num-col"><col></colgroup>${rows}</table>`;
   }
 
   WB.diffView = { isSplit, renderTree, renderFiles, rerenderFile, contextRows, lineNumber, linesOf };

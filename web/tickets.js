@@ -3,7 +3,6 @@
 
 (() => {
   const TICKETS_REFRESH_MS = 120000;
-  const REVIEW_STATES_DELAY_MS = 800;
   const MR_STATES = {
     opened: { label: 'Open', className: 'open' },
     merged: { label: 'Merged', className: 'merged' },
@@ -209,36 +208,9 @@
     if (WB.state.workspace) WB.reloadWorkspace();
   }
 
-  // Your own review of the MR: done (every file reviewed, with what's left before colleagues can look), or done and pushed
-  // and out of draft, so it's waiting on them.
-  // `only` works out just that ticket's (after a change to its review), rather than every ticket with an MR.
-  let reviewStatesAt = 0;
-  async function loadReviewStates(only) {
-    if (typeof only !== 'string') reviewStatesAt = Date.now();
-    try {
-      const found = await WB.api(`/api/review-states${typeof only === 'string' ? `?ticket=${encodeURIComponent(only)}` : ''}`);
-      const states = typeof only === 'string' ? { ...WB.state.reviewStates } : found;
-      if (typeof only === 'string') {
-        delete states[only];
-        Object.assign(states, found);
-      }
-      const changed = JSON.stringify(states) !== JSON.stringify(WB.state.reviewStates);
-      WB.state.reviewStates = states;
-      if (changed) {
-        render();
-        WB.emit('review-states-loaded', states);
-      }
-    } catch {
-    }
-  }
-
-  // A burst of review clicks works the ticket's state out once.
-  let reviewStatesSoon = null;
-  function loadReviewStatesSoon(key) {
-    clearTimeout(reviewStatesSoon);
-    reviewStatesSoon = setTimeout(() => loadReviewStates(key), REVIEW_STATES_DELAY_MS);
-  }
-
+  // Your own review of the MR, from WB.state.reviewStates (filled by whatever works them out; empty without it): done
+  // (every file reviewed, with what's left before colleagues can look), or done and pushed and out of draft, so it's
+  // waiting on them.
   WB.reviewBadge = reviewBadge;
   function reviewBadge(review) {
     if (!review) return '';
@@ -249,12 +221,9 @@
   }
 
   // On the Dashboard's ticket lines: the same badges as the list, and the pipeline of the open MR when it isn't green.
-  // Working out review states is slow (a diff per ticket), so opening the Dashboard reuses ones less than a minute old.
   const PIPELINE_TAGS = { failed: ['bad', '✕ Pipeline'], running: ['busy', '● Pipeline'], pending: ['busy', '● Pipeline'] };
-  const REVIEW_STATES_FRESH_MS = 60000;
   WB.fill('dashboard.ticketRow', {
     id: 'tickets', order: 10,
-    load: () => (Date.now() - reviewStatesAt > REVIEW_STATES_FRESH_MS ? loadReviewStates() : null),
     html(key, { stage }) {
       const ticket = WB.state.tickets?.find((t) => WB.ticketKey(t) === key);
       const open = ticket?.mergeRequests.find((m) => m.state === 'opened');
@@ -315,10 +284,8 @@
   WB.on('ticket-selected', render);
   WB.on('chats-loaded', onChats);
   WB.on('tickets-loaded', loadProjects);
-  WB.on('tickets-loaded', loadReviewStates);
-  WB.on('review-changed', (key) => key && loadReviewStatesSoon(key));
+  WB.on('review-states-loaded', render);
   WB.on('workspace-loaded', (ws) => {
-    loadReviewStatesSoon(ws.key);
     const clone = projects.find((p) => p.repo === ws.repo);
     const inWorktree = !!clone?.worktrees.some((w) => w.branch === ws.branch);
     if (ws.repo && (!clone || clone.current !== ws.currentBranch || inWorktree !== (ws.place === 'worktree'))) loadProjects();

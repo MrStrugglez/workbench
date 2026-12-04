@@ -46,7 +46,7 @@ class FakeApp:
         self.repos = SimpleNamespace(by_project=lambda: {'group/app': clone} if clone else {}, spare_folder=lambda: data)
 
     def service(self, name):
-        return self.repos if name == 'repos' else None
+        return {'repos': self.repos, 'code-review': self.review}.get(name)
 
     def _load(self, name):
         return self.saved.get(name, {})

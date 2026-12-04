@@ -6,7 +6,6 @@ import os
 import re
 from urllib.parse import urlparse
 
-import wb_compare
 import wb_git
 import wb_gitlab
 import wb_images
@@ -81,11 +80,11 @@ class Tickets:
         result.update(chats=[chat.summary() for chat in self.app.chats.for_ticket(key)])
         if not repo:
             return result
-        since = f'origin/{branch}' if result['remoteBranch'] else wb_compare.target_ref(repo, result['target'])
+        since = f'origin/{branch}' if result['remoteBranch'] else wb_git.target_ref(repo, result['target'])
         result.update(
             uncommitted=wb_git.uncommitted_files(folder)[:200],
             unpushedCommits=wb_git.commits_between(repo, since, branch) if result['localBranch'] else [],
-            aheadOfTarget=wb_git.count_between(repo, wb_compare.target_ref(repo, result['target']), branch) if result['localBranch'] else 0,
+            aheadOfTarget=wb_git.count_between(repo, wb_git.target_ref(repo, result['target']), branch) if result['localBranch'] else 0,
             skills=wb_skills.skills_for(folder),
         )
         return result

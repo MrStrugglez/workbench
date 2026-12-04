@@ -4,7 +4,6 @@ the commit message or the MR's description, and only when you ask."""
 import os
 import re
 
-import wb_compare
 import wb_git
 import wb_gitlab
 from wb_shared import Conflict, one_shot
@@ -30,7 +29,7 @@ def mr_draft(app, body):
     ticket = app.tickets.ticket(project_id, iid)
     workspace = with_local_branch(app, project_id, iid)
     repo, branch = workspace['repo'], workspace['branch']
-    target_ref = wb_compare.target_ref(repo, body.get('target') or workspace['target'])
+    target_ref = wb_git.target_ref(repo, body.get('target') or workspace['target'])
     base = wb_git.merge_base(repo, target_ref, branch)
 
     commits = wb_git.commits_between(repo, base, branch)

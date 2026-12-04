@@ -12,6 +12,8 @@ from wb_shared import Conflict, NotFound, one_shot, ticket_ids
 
 
 class Review:
+    """Also this module's service: others read reviews through `store` (Reviews)."""
+
     def __init__(self, app):
         self.app = app
         self.store = Reviews(os.path.join(app.data, 'reviews'))
@@ -217,13 +219,28 @@ class Review:
         return {'body': one_shot(prompt, workspace['folder'] or workspace['repo'], 'sonnet', 'the reply')}
 
 
+_made = []
+
+
+def the_review(app):
+    """The one Review of this server (this file is loaded once per start)."""
+    if not _made:
+        _made.append(Review(app))
+    return _made[0]
+
+
+def service(app):
+    return the_review(app)
+
+
 def fills(app):
-    return {'chat.told': lambda: {'ticket': HOW_TO_ANSWER}, 'chat.replied': app.review.on_reply,
-            'dashboard.attention': app.review.questions}
+    review = the_review(app)
+    return {'chat.told': lambda: {'ticket': HOW_TO_ANSWER}, 'chat.replied': review.on_reply,
+            'dashboard.attention': review.questions}
 
 
 def routes(app):
-    review = app.review
+    review = the_review(app)
     return {
         'GET /api/changes': lambda query: review.changes(*ticket_ids(query), query),
         'GET /api/review': lambda query: review.store.load('%d-%d' % ticket_ids(query)),

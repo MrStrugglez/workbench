@@ -5,6 +5,8 @@
 // reaches GitLab from a single key). Under the toolbar, the review.top slot ({ id, order, render(element, ticket, ws) }).
 
 (() => {
+  WB.fill('ticket.tabs', { id: 'review', label: 'Review', order: 20, paneClass: 'ws-review' });
+
   const FILTERS = [
     { id: 'needs', label: 'Needs you', test: (t) => t.needsYou },
     { id: 'local', label: 'Private', test: (t) => t.channel === 'local' },

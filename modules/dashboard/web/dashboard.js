@@ -3,7 +3,7 @@
 // where your tickets stand. Mounted only while open; it asks for agents every few seconds and for the rest every
 // fifteen, and stops when you leave.
 //
-// It offers dashboard.ticketRow: { id, order, load() → promise, html(ticketKey, { stage }) → string }, what a fill adds
+// It offers dashboard.ticketRow: { id, order, load?() → promise, html?(ticketKey, { stage }) → string }, what a fill adds
 // to each ticket's line (its badges, its cost); load runs on each refresh and the lines redraw as each one settles.
 // What needs you besides the chats' prompts comes from the server's dashboard.attention slot, drawn as it comes.
 

@@ -1,5 +1,8 @@
 // The selected ticket: its header (where its branch is, the stages its work has reached from your disk to GitLab, the
-// next step's button and a menu with the rest), the dialogs behind those, and its Ticket, Changes and Review tabs.
+// next step's button and a menu with the rest), the dialogs behind those, and its tabs: Ticket, then the ticket.tabs slot
+// ({ id, label, order, paneClass?, opensFirst?(ws) }). Each gets a pane #ws-<id> and hears 'tab-shown'; it shows a count
+// with WB.emit('tab-count', { tab, count, urgent }) and asks for its tab with 'want-tab'. A ticket opens on the first
+// tab whose opensFirst(ws) says so, else Ticket.
 // Other parts of the header come from the ticket.header slot ({ id, order, render(element, ticket, ws) }).
 
 (() => {
@@ -16,7 +19,7 @@
   const FOCUS_RELOAD_MS = 30000;
   const SETUP_POLL_MS = 4000;
   let lastLoadedAt = 0;
-  let tab = 'changes';
+  let tab = null;
   let wantedTab = null;
   let loading = 0;
 
@@ -42,8 +45,7 @@
       if (call !== loading || WB.selectedTicket() !== ticket) return;
       const isFirst = !WB.state.workspace;
       WB.state.workspace = workspace;
-      if (isFirst && !workspace.localBranch && !workspace.remoteBranch) tab = 'ticket';
-      if (isFirst && (workspace.localBranch || workspace.remoteBranch)) tab = 'changes';
+      if (isFirst || !tab) tab = openingTab(workspace);
       if (wantedTab?.key === workspace.key) {
         tab = wantedTab.tab;
         wantedTab = null;
@@ -76,12 +78,10 @@
       </div>
       <div class="ws-tabs" role="tablist">
         <button data-tab="ticket" role="tab">Ticket</button>
-        <button data-tab="changes" role="tab">Changes<span class="tab-count" data-count="changes"></span></button>
-        <button data-tab="review" role="tab">Review<span class="tab-count" data-count="review"></span></button>
+        ${tabs().map((t) => `<button data-tab="${WB.esc(t.id)}" role="tab">${WB.esc(t.label)}<span class="tab-count" data-count="${WB.esc(t.id)}"></span></button>`).join('')}
       </div>
       <div id="ws-ticket" class="ws-pane ws-ticket"></div>
-      <div id="ws-changes" class="ws-pane"></div>
-      <div id="ws-review" class="ws-pane ws-review"></div>
+      ${tabs().map((t) => `<div id="ws-${WB.esc(t.id)}" class="ws-pane ${WB.esc(t.paneClass || '')}"></div>`).join('')}
     `;
     WB.$('workspace').querySelector('.ws-tabs').addEventListener('click', (event) => {
       const button = event.target.closest('[data-tab]');
@@ -89,22 +89,26 @@
     });
   }
 
+  const tabs = () => WB.slotItems('ticket.tabs');
+  const openingTab = (ws) => tabs().find((t) => t.opensFirst?.(ws))?.id || 'ticket';
+
   function showTab(wanted) {
     if (wanted) tab = wanted;
+    if (tab !== 'ticket' && !tabs().some((t) => t.id === tab)) tab = 'ticket';
     for (const button of WB.$('workspace').querySelectorAll('.ws-tabs button')) button.classList.toggle('on', button.dataset.tab === tab);
-    for (const name of ['changes', 'ticket', 'review']) WB.$(`ws-${name}`).hidden = tab !== name;
+    for (const pane of WB.$('workspace').querySelectorAll('.ws-pane')) pane.hidden = pane.id !== `ws-${tab}`;
     if (tab === 'ticket') renderTicketTab();
     WB.emit('tab-shown', tab);
   }
   WB.showWorkspaceTab = showTab;
 
   // A tab's count: how many files changed, how many threads wait on you (`urgent` makes it stand out).
-  WB.setTabCount = (name, count, urgent) => {
+  WB.on('tab-count', ({ tab: name, count, urgent }) => {
     const badge = WB.$('workspace').querySelector(`[data-count="${name}"]`);
     if (!badge) return;
     badge.textContent = count ? String(count) : '';
     badge.classList.toggle('urgent', !!urgent && !!count);
-  };
+  });
 
   function renderHead(ticket, ws) {
     const where = [];
@@ -143,10 +147,7 @@
     WB.renderSlot('ticket.header', head.querySelector('[data-header-fills]'), ticket, ws);
     head.querySelector('[data-step-more]')?.addEventListener('click', (event) => WB.menu(event.currentTarget, step.more));
     head.querySelectorAll('[data-stage]').forEach((button) => {
-      button.addEventListener('click', () => {
-        showTab('changes');
-        WB.emit('want-compare', button.dataset.stage);
-      });
+      button.addEventListener('click', () => WB.emit('want-compare', button.dataset.stage));
     });
   }
 
@@ -469,7 +470,7 @@
         WB.toast(`${where}${result.chatId ? '. Claude is on it.' : '.'}`);
         WB.reloadProjects?.();
         if (result.chatId) WB.emit('chat-started', result.chatId);
-        tab = 'changes';
+        tab = null;
         await reload();
         if (!result.chatId) WB.$('chat-input').focus();
       } catch (error) {
@@ -551,7 +552,7 @@
         run: async () => {
           await WB.api('/api/switch', WB.ticketBody(ticket));
           WB.toast(`Switched to <code>${WB.esc(ws.branch)}</code>.`);
-          tab = 'changes';
+          tab = null;
           await reload();
         },
       }],
@@ -571,7 +572,7 @@
         actions: [],
       });
     }
-    tab = 'changes';
+    tab = null;
     await reload();
     WB.reloadProjects?.();
   }

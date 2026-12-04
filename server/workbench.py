@@ -31,7 +31,6 @@ import wb_clones  # noqa: E402
 import wb_commits  # noqa: E402
 import wb_control  # noqa: E402
 import wb_modules  # noqa: E402
-import wb_review_tabs  # noqa: E402
 import wb_scopes  # noqa: E402
 import wb_ticket_folders  # noqa: E402
 import wb_ticket_writes  # noqa: E402
@@ -46,7 +45,7 @@ VERSION = 3
 # Features not yet moved into modules/. Each has routes(app), returning {'GET /api/x': handler(query), 'POST /api/y':
 # handler(body)}, and may have fills(app), returning {'slot name': function} (wb_slots), as a module's files do. A path
 # ending in * is a prefix; its handler finds the rest of the path in query['*'].
-FEATURES = (wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs, wb_control)
+FEATURES = (wb_tickets, wb_commits, wb_ticket_writes, wb_control)
 WEB_FOLDER = os.path.join(os.path.dirname(SERVER_FOLDER), 'web')
 STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
                 '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -61,7 +60,6 @@ def build_app(data):
     app.repos = wb_clones.Clones(app)
     app.worktrees = wb_ticket_folders.TicketFolders(app)
     app.tickets = wb_tickets.Tickets(app)
-    app.review = wb_review_tabs.Review(app)
     for feature in FEATURES:
         for slot, function in (feature.fills(app) if hasattr(feature, 'fills') else {}).items():
             app.slots.fill(slot, function, feature.__name__)

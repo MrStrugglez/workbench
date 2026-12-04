@@ -4,6 +4,8 @@
 // and keeps it fresh: the diff refreshes itself while Claude works.
 
 (() => {
+  WB.fill('ticket.tabs', { id: 'changes', label: 'Changes', order: 10, opensFirst: (ws) => ws.localBranch || ws.remoteBranch });
+
   const FAST_POLL_MS = 2500;
   const SLOW_POLL_MS = 10000;
   const AFTER_TOOL_MS = 250;
@@ -39,6 +41,7 @@
   };
 
   const pane = () => WB.$('ws-changes');
+  const showTab = (tab) => WB.emit('want-tab', { key: WB.state.workspace?.key, tab });
   const ticketBody = (extra) => WB.ticketBody(WB.selectedTicket(), extra);
   const changesQuery = (ticket) => `/api/changes?${WB.ticketQuery(ticket)}&${WB.compare.query()}`;
 
@@ -242,7 +245,7 @@
     renderBars();
     toolbarSize.disconnect();
     toolbarSize.observe(WB.$('changes-toolbar'));
-    WB.setTabCount('changes', shownFiles().length);
+    WB.emit('tab-count', { tab: 'changes', count: shownFiles().length });
   }
 
   // The toolbar wraps onto two lines when the pane is narrow; the sticky file list and file headers sit below it.
@@ -268,7 +271,7 @@
         ${data.note ? '' : `<span class="small stat">${files.length} file${files.length === 1 ? '' : 's'} <span class="add-text">+${additions}</span> <span class="del-text">−${deletions}</span></span>`}
         ${view.isStale ? '<button class="button small warn" data-refresh>Files changed: refresh</button>' : ''}
       </div>
-      <div class="toolbar-group end">
+      <div class="toolbar-group tg-end">
         ${all.length ? `<button type="button" class="progress-button${reviewed === all.length ? ' done' : ''}" data-todo title="${changed ? `${changed} changed since you reviewed them. ` : ''}Show only what's still to review">
           <span class="progress" style="--done: ${Math.round((reviewed / all.length) * 100)}%"></span>${reviewed}/${all.length} reviewed${changed ? ` · <span class="warn-text">${changed} changed</span>` : ''}</button>` : ''}
         ${ws?.checkedOut && all.length ? `<button class="button small" data-self-review title="Claude looks over the changes in this view, without editing anything; what it finds comes back as Private suggestions for you to keep or dismiss">${WB.icon('sparkle')} Ask Claude to review</button>` : ''}
@@ -288,7 +291,7 @@
       if (bar.contains(document.activeElement) && document.activeElement.matches('[data-summary]')) return;
       bar.innerHTML = WB.threads.bar();
     });
-    WB.setTabCount('review', WB.threads.needsYou().length, true);
+    WB.emit('tab-count', { tab: 'review', count: WB.threads.needsYou().length, urgent: true });
   }
 
   // Selection and new comments
@@ -374,7 +377,7 @@
   // Shows a thread on the diff: switches to Everything when this view doesn't have its file, opens the file, and
   // brings the thread (or its line) into view.
   async function jumpTo(thread) {
-    WB.showWorkspaceTab('changes');
+    showTab('changes');
     const has = () => shownFiles().find(({ file }) => file.path === thread.path || file.oldPath === thread.path);
     if (!view.data) await load();
     if (thread.path && !has() && WB.compare.state.view !== 'all') {
@@ -444,7 +447,7 @@
       if (closest('[data-refresh]')) return load({ keepScroll: true, force: true });
       if (closest('[data-todo]')) return WB.compare.set('todo');
       if (closest('[data-self-review]')) return askSelfReview(closest('[data-self-review]'));
-      if (closest('[data-goto-review]')) return WB.showWorkspaceTab('review');
+      if (closest('[data-goto-review]')) return showTab('review');
       if (closest('[data-collapse-all]')) {
         view.collapsed = new Set(view.data.files.map((f) => f.path));
         return render();
@@ -549,7 +552,10 @@
     if (view.data) renderToolbar();
     load({ force: true });
   });
-  WB.on('want-compare', (name) => WB.compare.set(name));
+  WB.on('want-compare', (name) => {
+    showTab('changes');
+    WB.compare.set(name);
+  });
   WB.on('threads-changed', ({ path } = {}) => {
     if (!view.data || !WB.$('changes-files')) return;
     const index = path ? view.data.files.findIndex((f) => f.path === path) : -1;

@@ -47,11 +47,11 @@
   // Rendering
 
   const channelTag = (channel) => (channel === 'gitlab'
-    ? `<span class="channel gitlab" title="On the MR on GitLab: your colleagues see it">${WB.icon('globe')}GitLab</span>`
-    : `<span class="channel local" title="Only between you and Claude: never sent to GitLab">${WB.icon('lock')}Private</span>`);
+    ? `<span class="channel channel-gitlab" title="On the MR on GitLab: your colleagues see it">${WB.icon('globe')}GitLab</span>`
+    : `<span class="channel channel-local" title="Only between you and Claude: never sent to GitLab">${WB.icon('lock')}Private</span>`);
 
   const lineLabel = (t) => (t.endLine && t.endLine !== t.line ? `${t.line}–${t.endLine}` : `${t.line}`);
-  const whereButton = (t) => (t.path ? `<button type="button" class="link-button where" data-jump title="Show it in the diff">${WB.esc(t.path.split('/').pop())}:${lineLabel(t)}</button>` : '');
+  const whereButton = (t) => (t.path ? `<button type="button" class="link-button thread-where" data-jump title="Show it in the diff">${WB.esc(t.path.split('/').pop())}:${lineLabel(t)}</button>` : '');
   const when = (at) => (at ? `<span class="muted small" title="${WB.esc(new Date(at).toLocaleString())}">${WB.esc(WB.timeAgo(at))}</span>` : '');
 
   // `where`: say which file and line (off the diff); `context`: the code it's on, shown above it.
@@ -85,7 +85,7 @@
     if (isGitlab) {
       const round = sentIn(t.short);
       if (view().gitlabPicked.has(t.id)) chips.push('<span class="chip small info">Handed to Claude</span>');
-      else if (round) chips.push(`<span class="seen" title="Claude has seen it (review round ${round.number})">${WB.icon('check')}Claude</span>`);
+      else if (round) chips.push(`<span class="thread-seen" title="Claude has seen it (review round ${round.number})">${WB.icon('check')}Claude</span>`);
     }
     return `<div class="thread-head">
         ${channelTag(thread.channel)}
@@ -128,7 +128,7 @@
          <div class="form-actions"><button class="button small" data-cancel-thread>Cancel</button><button class="button small primary" data-save>${t.status === 'suggested' ? 'Keep as my comment' : 'Save'}</button></div>`
       : `<div class="thread-body markdown">${WB.markdown(t.body)}</div>${WB.images.html(t.images)}`}
       ${t.replies.map((reply, index) => renderReply(reply, index)).join('')}
-      ${view().replying === thread.key ? `<div class="composer-box local">
+      ${view().replying === thread.key ? `<div class="composer-box composer-local">
           <textarea class="comment-input" data-reply-input data-images rows="3" placeholder="Reply to Claude (it goes with your next review). Paste or drop screenshots."></textarea>
           <div class="form-actions">
             <button class="button small" data-images-pick title="Add a screenshot (or paste or drop one in)">${WB.icon('image')} Image</button>
@@ -166,7 +166,7 @@
             ${a.verdict ? `<span class="chip small ${RESOLVING.includes(a.verdict) ? 'ok' : 'warn'}">${WB.esc(a.verdict)}</span>` : ''}${when(a.at)}
             <button class="link-button use-answer" data-use-answer="${answers.indexOf(a)}" title="Start your GitLab reply from this; you edit it and post it yourself">Use in my reply</button></div>
           <div class="markdown">${WB.markdown(a.body)}</div></div>`).join('')}
-      ${view().replying === thread.key ? `<div class="composer-box gitlab">
+      ${view().replying === thread.key ? `<div class="composer-box composer-gitlab">
           <textarea class="comment-input" data-gitlab-input rows="3" placeholder="Reply to ${WB.esc(first.mine ? 'the thread' : first.author)} on GitLab"></textarea>
           <div class="form-actions">
             <button class="button small" data-draft-reply title="Claude writes a reply for you to edit (one small request). Anything you've typed guides it. Nothing is posted until you press Post.">${WB.icon('sparkle')} Draft with Claude</button>
@@ -192,7 +192,7 @@
         <input data-summary class="review-summary" placeholder="${checkedOut ? 'Overall comment (optional)' : blocked}" value="${WB.esc(view().summary || '')}">
         <button class="button primary" data-submit="mine" title="${WB.esc(blocked || 'Send your comments and replies to Claude, as one review round')}" ${checkedOut && (mine || (view().summary || '').trim()) ? '' : 'disabled'}>Send review to Claude${mine ? ` (${mine})` : ''}</button>
       </div>
-      ${hasGitlab && handed ? `<div class="bar-track handed">
+      ${hasGitlab && handed ? `<div class="bar-track bar-handed">
         <span class="small bar-count">${WB.icon('globe')} <strong>${handed}</strong> GitLab thread${handed === 1 ? '' : 's'} → Claude</span>
         <button class="button" data-submit="gitlab" title="${WB.esc(blocked || 'Send the GitLab threads you handed to Claude, apart from your own review. Claude fixes or explains, to you only; it never answers on GitLab.')}" ${checkedOut ? '' : 'disabled'}>Send threads to Claude (${handed})</button>
       </div>` : ''}`;

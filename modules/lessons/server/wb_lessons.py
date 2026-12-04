@@ -1,5 +1,5 @@
-"""Review lessons: what the local reviews (reviews/<ticket>.json, see wb_reviews) add up to. Per ticket, how many review
-rounds it took and how its comments ended (fixed, answered or pushed back without a fix, still open); across a project's
+"""Review lessons: what the local reviews (reviews/<ticket>.json, see code-review's wb_reviews) add up to. Per ticket,
+how many review rounds it took and how its comments ended (fixed, answered or pushed back without a fix, still open); across a project's
 tickets, the same totals. "Find patterns" asks Claude once to group the recurring comments into a few lessons written
 as CLAUDE.md lines (kept in lessons.json), and one can be added to the clone's CLAUDE.md, under "## Review lessons",
 when you confirm it."""
@@ -12,11 +12,11 @@ import time
 import wb_gitlab
 from wb_shared import Conflict, one_shot, ticket_ids
 
-RESOLVING = ('fixed', 'done')  # Claude's verdicts that settle a comment, as the review's wb_reviews has them
 SECTION = '## Review lessons'
 CORPUS_LIMIT = 40000
 LINE_LIMIT = 300
 MAX_LESSONS = 6
+RESOLVING = ('fixed', 'done')  # Claude's verdicts that settle a comment, as code-review's wb_reviews has them
 
 
 # Outcomes
@@ -54,8 +54,9 @@ def stats(review):
 
 def project_reviews(app, project_id):
     """iid -> review, for every ticket in the project with a review file."""
-    names = (name[:-5] for name in sorted(os.listdir(app.review.store.folder)) if name.endswith('.json'))
-    return {int(key.split('-')[1]): app.review.store.load(key) for key in names
+    store = app.service('code-review').store
+    names = (name[:-5] for name in sorted(os.listdir(store.folder)) if name.endswith('.json'))
+    return {int(key.split('-')[1]): store.load(key) for key in names
             if re.fullmatch(rf'{project_id}-\d+', key)}
 
 
@@ -170,7 +171,7 @@ def routes(app):
         present = set(read_claude_md(repo).splitlines()) if repo else set()
         found = app._load('lessons.json').get(str(project_id)) or {}
         titles = {t['iid']: t['title'] for t in wb_gitlab.tickets() if t['projectId'] == project_id}
-        return {'ticket': stats(app.review.store.load(f'{project_id}-{iid}')), 'project': project_stats(app, project_id, titles),
+        return {'ticket': stats(app.service('code-review').store.load(f'{project_id}-{iid}')), 'project': project_stats(app, project_id, titles),
                 'lessons': [{**lesson, 'added': lesson['line'] in present} for lesson in found.get('lessons') or []],
                 'foundAt': found.get('at'), 'claudeMd': os.path.join(repo, 'CLAUDE.md') if repo else None}
 

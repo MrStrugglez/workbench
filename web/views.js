@@ -86,7 +86,7 @@
   }
 
   // Picking a ticket from another view (the dashboard, the agent map) opens Tickets on it, on a given tab if asked
-  // ('ticket', 'changes' or 'review').
+  // (its id: 'ticket' or one of the ticket.tabs fills).
   WB.openTicket = (projectId, iid, tab) => {
     if (tab) WB.emit('want-tab', { key: `${projectId}-${iid}`, tab });
     location.hash = `#t/${projectId}/${iid}`;
