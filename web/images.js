@@ -100,7 +100,7 @@
   // The text box an event is about: the one it happened in, else the one in the form, comment or chat around it.
   function target(element) {
     if (element?.matches?.('textarea[data-images]')) return element;
-    const area = element?.closest?.('form, .comment-form, .thread, .chat, .popup');
+    const area = element?.closest?.('form, .comment-form, .thread, .chat');
     return area?.querySelector('textarea[data-images]:not(:disabled)') || null;
   }
 

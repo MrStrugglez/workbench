@@ -4,8 +4,9 @@ into a temporary ~/.claude/projects-like folder that the modules are pointed at.
 import json
 import os
 import tempfile
+import time
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from unittest import mock
 
 from tests.helpers import write_jsonl
@@ -15,10 +16,13 @@ import wb_usage
 
 SESSION = '0a1b2c3d-1111-2222-3333-444455556666'
 SUBAGENT = 'abc123def'
+# The fixtures below are stamped when this file is imported; each test's clock is wound back to then (see setUp), so a
+# test run long after discovery (behind the boot and page tests) still sees them as recent.
+STAMPED_AT = time.time()
 
 
 def stamp(seconds_ago):
-    moment = datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)
+    moment = datetime.fromtimestamp(time.time() - seconds_ago, timezone.utc)
     return moment.strftime('%Y-%m-%dT%H:%M:%S.') + f'{moment.microsecond // 1000:03d}Z'
 
 
@@ -75,6 +79,10 @@ class LogsTestCase(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.session_log = os.path.join(self.projects, '-work-repo', f'{SESSION}.jsonl')
+        real_time, behind = time.time, time.time() - STAMPED_AT
+        clock = mock.patch('time.time', lambda: real_time() - behind)
+        clock.start()
+        self.addCleanup(clock.stop)
 
     def write_session(self, entries=FINISHED, with_subagent=True):
         write_jsonl(self.session_log, entries)

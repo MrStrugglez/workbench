@@ -1,5 +1,5 @@
 // Settings, in four sections down the left:
-//   Notifications  pop-ups when an agent needs you (popups.js) and Mac notifications
+//   Notifications  Mac notifications, after the rows modules add (slot settings.rows.notifications)
 //   Chats          the mode new chats start in, the general chat folder, and (folded away) what each kind of chat
 //                  is told (scope.js rewrites it)
 //   Repos          the GitLab server and your sign-in, the folders with your clones, and each clone with its
@@ -65,14 +65,18 @@
     const select = (attr, options, chosen) => `<select ${attr}>${options.map(([value, label]) =>
       `<option value="${WB.esc(value)}"${value === chosen ? ' selected' : ''}>${WB.esc(label)}</option>`).join('')}</select>`;
 
+    // A section's rows from modules: slot settings.rows.<section>, each fill with html({ row, toggle }) and, for its
+    // controls, change(target).
+    const filledRows = (section) => WB.slotItems(`settings.rows.${section}`)
+      .map((item) => WB.callFill(`settings.rows.${section}`, item, 'html', { row, toggle }) || '').join('');
+
     // Sections
 
     const pages = {
       notifications: () => `
         <h4>Notifications</h4>
         <div class="set-group">
-          ${toggle('popups', WB.popups.enabled(), 'Pop up when an agent needs you',
-            "A card in the corner with Allow and Deny, wherever you are. Not for the chat you're looking at.")}
+          ${filledRows('notifications')}
           ${toggle('notify', localStorage.getItem('workbench.notify') !== 'off', 'Mac notifications',
             "When Claude finishes or needs you while Workbench isn't in front.")}
         </div>`,
@@ -386,7 +390,7 @@
     dialog.element.addEventListener('change', (event) => {
       const { target } = event;
       if (target.dataset.module) return switchModule(target);
-      if (target.dataset.toggle === 'popups') WB.popups.setEnabled(target.checked);
+      for (const item of WB.slotItems(`settings.rows.${view.section}`)) WB.callFill(`settings.rows.${view.section}`, item, 'change', target);
       if (target.dataset.toggle === 'notify') localStorage.setItem('workbench.notify', target.checked ? 'on' : 'off');
       if (target.matches('[data-mode]')) WB.setNewChatMode(target.value);
       if (target.matches('[data-host]')) {

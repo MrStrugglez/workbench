@@ -1,8 +1,8 @@
 // Pop-ups when an agent needs you: wherever you are in Workbench, each permission prompt or question a chat is waiting
 // on shows as a card in the corner, with Allow and Deny for a permission, the question itself to answer there, and
 // Open to go to the chat. A card goes when it's answered (here or anywhere else) or you close it. Not for the chat
-// you're already looking at. They can be turned off in Settings (or with "Turn off" on a card); WB.popups.enabled()
-// and WB.popups.setEnabled(on) are that switch. (The app's badge, counting everything waiting, is core's: chats.js.)
+// you're already looking at. They can be turned off in Settings → Notifications (its row is this file's) or with
+// "Turn off" on a card. (The app's badge, counting everything waiting, is core's: chats.js.)
 
 (() => {
   const STORE = 'workbench.popups';
@@ -83,8 +83,8 @@
   }
 
   function leave(element) {
-    if (element.classList.contains('leaving')) return;
-    element.classList.add('leaving');
+    if (element.classList.contains('popup-leaving')) return;
+    element.classList.add('popup-leaving');
     setTimeout(() => element.remove(), 220);
   }
 
@@ -146,6 +146,14 @@
     }
   }
 
-  WB.popups = { enabled, setEnabled };
+  WB.fill('settings.rows.notifications', {
+    id: 'popups',
+    order: 10,
+    html: ({ toggle }) => toggle('popups', enabled(), 'Pop up when an agent needs you',
+      "A card in the corner with Allow and Deny, wherever you are. Not for the chat you're looking at."),
+    change(target) {
+      if (target.dataset.toggle === 'popups') setEnabled(target.checked);
+    },
+  });
   WB.on('chats-loaded', refresh);
 })();

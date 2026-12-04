@@ -1,0 +1,14 @@
+{
+  "name": "popups",
+  "title": "Pop-ups",
+  "about": "A card in the corner when a chat needs you, with Allow and Deny or the question itself, wherever you are.",
+  "needs": [],
+  "fills": [],
+  "server": [],
+  "scripts": ["web/popups.js"],
+  "styles": ["web/popups.css"],
+  "routes": [],
+  "offers": [],
+  "data": [],
+  "config": []
+}

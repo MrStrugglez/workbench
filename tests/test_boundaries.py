@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULES = os.path.join(ROOT, 'modules')
 LIB = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'server', 'lib', '*.py'))}
 # Slots core offers (docs/restructure-plan.md, 3.5).
-CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
+CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
               'chat.told', 'chat.incoming', 'chat.replied', 'files.roots', 'settings.values', 'setup.checks'}
 # Feature files still in server/ and web/, waiting for their module's phase.
 NOT_YET_MOVED = {
@@ -34,7 +34,7 @@ NOT_YET_MOVED = {
     'server/wb_tickets.py', 'server/wb_worktree_actions.py', 'server/wb_worktrees.py',
     'web/agent-map.js', 'web/agents.js', 'web/boards.js', 'web/branch.js', 'web/changes.js', 'web/compare.js',
     'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js', 'web/general.js',
-    'web/lessons.js', 'web/loose.js', 'web/mentions.js', 'web/palette.js', 'web/popups.js', 'web/review.js',
+    'web/lessons.js', 'web/loose.js', 'web/mentions.js', 'web/palette.js', 'web/review.js',
     'web/threads.js', 'web/ticket-chat.js', 'web/ticket-writes.js', 'web/tickets.js', 'web/workspace.js',
 }
 # (file outside modules/, what of a module it names) allowed until that file moves.
