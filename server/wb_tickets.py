@@ -301,6 +301,25 @@ def ticket_context(ticket, workspace):
             f"The ticket's description:\n{description}" + (f'\n\n{related}' if related else ''))
 
 
+TICKET_TOLD = """Work on the branch that's checked out and stay on it. Don't commit or push unless asked: the user commits,
+pushes and opens the merge request from Workbench."""
+
+
+def fills(app):
+    def check_send(chat):
+        if not chat.meta.get('ticket'):
+            return
+        project_id, iid = (int(part) for part in chat.meta['ticket'].split('-'))
+        app.tickets.require_here(chat.meta['cwd'], app.tickets.require_repo(project_id, iid))
+
+    return {'chat.scopes': lambda: {'ticket': {
+        'label': 'Ticket', 'purpose': "Works on one ticket, on the ticket's branch in its own worktree (or in your clone).",
+        'access': 'edits', 'accessNote': "Changes files in the ticket's worktree (or your clone), asking as the permission mode says.",
+        'runsIn': "The ticket's worktree, or your clone", 'told': TICKET_TOLD,
+        'facts': "the ticket's number, title, link, branch and description, and its related tickets and merge requests",
+        'check_send': check_send, 'gitlab': 'kept'}}}
+
+
 def routes(app):
     tickets = app.tickets
     return {

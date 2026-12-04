@@ -59,8 +59,8 @@ def files_changed_since(started_at):
     app_binary = os.path.join(ROOT, 'Workbench.app', 'Contents', 'MacOS', 'Workbench')
     app_built = os.path.getmtime(app_binary) if os.path.exists(app_binary) else 0
     return {
-        'server': newest('server/**/*.py') > started_at,
-        'web': newest('web/**/*') * 1000,
+        'server': max(newest('server/**/*.py'), newest('modules/*/server/**/*.py'), newest('modules/*/module.json')) > started_at,
+        'web': max(newest('web/**/*'), newest('modules/*/web/**/*')) * 1000,
         'app': newest('mac/*') > app_built,
     }
 
@@ -111,8 +111,9 @@ def test_summary(returncode, output):
 
 
 def check_page(folder=WEB):
-    """Syntax-checks the page's own scripts (the folder's top level: web/office/engine is generated elsewhere)."""
-    paths = sorted(glob.glob(os.path.join(folder, '*.js')))
+    """Syntax-checks the page's own scripts (the folder's top level: web/office/engine is generated elsewhere) and
+    every module's."""
+    paths = sorted(glob.glob(os.path.join(folder, '*.js'))) + sorted(glob.glob(os.path.join(ROOT, 'modules', '*', 'web', '**', '*.js'), recursive=True))
     if not shutil.which('osascript'):
         return page_failure("osascript isn't on this Mac, so the page can't be checked.")
     try:

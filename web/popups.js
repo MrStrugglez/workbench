@@ -2,7 +2,7 @@
 // on shows as a card in the corner, with Allow and Deny for a permission, the question itself to answer there, and
 // Open to go to the chat. A card goes when it's answered (here or anywhere else) or you close it. Not for the chat
 // you're already looking at. They can be turned off in Settings (or with "Turn off" on a card); WB.popups.enabled()
-// and WB.popups.setEnabled(on) are that switch. The app's badge counts everything waiting, pop-ups on or off.
+// and WB.popups.setEnabled(on) are that switch. (The app's badge, counting everything waiting, is core's: chats.js.)
 
 (() => {
   const STORE = 'workbench.popups';
@@ -33,8 +33,7 @@
 
   // The chat you're already looking at doesn't need a pop-up: its prompt is right there.
   function inView(item) {
-    return !document.hidden && WB.activeChatId?.() === item.chat && ['tickets', 'chat', 'workbench'].includes(WB.state.view)
-      && !(WB.state.view === 'tickets' && document.body.classList.contains('hide-chat'));
+    return WB.activeChatId?.() === item.chat && WB.chatVisible();
   }
 
   function where(item) {
@@ -90,7 +89,6 @@
   }
 
   async function refresh(chats) {
-    WB.setBadge(chats.reduce((sum, chat) => sum + (chat.waiting || 0), 0));
     if (!enabled() || loading) return;
     if (!chats.some((chat) => chat.waiting > 0)) return render([]);
     loading = true;

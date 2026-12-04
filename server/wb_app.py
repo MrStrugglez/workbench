@@ -1,5 +1,7 @@
-"""The core App: the data folder, config.json, the chats and their pasted images, and the Workbench chat. The features
-(wb_repos, wb_tickets, …) hang off it as attributes, set by workbench.py, and reach each other through it."""
+"""The core App: the data folder, config.json, the chats and their pasted images, the Workbench chat, and the server
+slots (wb_slots) through which modules and features add to the chats: kinds of chat, what a message carries, what
+Claude's replies are read for, and the folders a chat's file links may read. Features not yet moved into modules
+(wb_repos, wb_tickets, …) still hang off it as attributes, set by workbench.py."""
 
 import json
 import os
@@ -10,8 +12,8 @@ import time
 import wb_agents
 import wb_control
 import wb_images
-import wb_mentions
 import wb_scopes
+import wb_slots
 import wb_trace
 import wb_usage
 from wb_chats import ChatManager
@@ -23,6 +25,7 @@ DEFAULT_ROOTS = ('~/Development/Repositories', '~/Development', '~/Projects', '~
 class App:
     def __init__(self, data):
         self.data = data
+        self.slots = wb_slots.Slots()
         self.images = wb_images.Images(os.path.join(data, 'images'))
         self.chats = ChatManager(os.path.join(data, 'chats'), find_claude, self.on_assistant_text,
                                  lambda: self.config().get('scopeTexts', {}))
@@ -34,7 +37,15 @@ class App:
         self.started_at = time.time()
 
     def on_assistant_text(self, chat, text):
-        self.review.on_reply(chat, text)
+        self.slots.call('chat.replied', chat, text)
+
+    def collect_scopes(self):
+        """The kinds of chat and what their chats are told, from the chat.scopes and chat.told slots."""
+        told = {}
+        for answer in self.slots.call('chat.told'):
+            for name, text in (answer or {}).items():
+                told.setdefault(name, []).append(text)
+        wb_scopes.register(self.slots.merged('chat.scopes'), told)
 
     # config.json and the small JSON files beside it
 
@@ -74,18 +85,21 @@ class App:
         return chat
 
     def deliver(self, chat, body, source='you'):
-        """Sends a message's text and pasted images (by id), if it has either, with what its @ mentions stand for."""
+        """Sends a message's text and pasted images (by id), if it has either, with what the chat.incoming slot says it
+        carries (each fill answers (refs to keep with it, a note told to Claude before the text))."""
         text = (body.get('text') or '').strip()
         images = wb_images.Images.clean(body.get('images'))
         if text or images:
-            mentions = wb_mentions.checked(self, body.get('refs')) if text else []
-            chat.send(text, source, images, self.images.blocks(images), [ref for ref, _ in mentions], wb_mentions.note(mentions))
+            carried = self.slots.call('chat.incoming', body)
+            refs = [ref for found, _ in carried for ref in found]
+            note = '\n\n'.join(text for _, text in carried if text)
+            chat.send(text, source, images, self.images.blocks(images), refs, note)
 
     def send(self, body):
         chat = self.chat(body.get('chatId'))
-        if chat.meta.get('ticket'):
-            project_id, iid = (int(part) for part in chat.meta['ticket'].split('-'))
-            self.tickets.require_here(chat.meta['cwd'], self.tickets.require_repo(project_id, iid))
+        check_send = wb_scopes.spec(wb_scopes.name_of(chat.meta)).get('check_send')
+        if check_send:
+            check_send(chat)
         self.deliver(chat, body)
         return {'ok': True}
 
@@ -121,11 +135,12 @@ class App:
         return sorted(found, key=lambda item: item.get('at') or 0)
 
     def chat_file(self, session_id, path):
-        """A file a chat links to or used, as (bytes, content type), or None: one inside a repo Workbench knows (or
-        Workbench itself, but not its data folder), or one in the chat's log. Nothing else on the Mac can be read this way."""
+        """A file a chat links to or used, as (bytes, content type), or None: one inside a folder the files.roots slot
+        gives (the repos Workbench knows), or Workbench itself (but not its data folder), or one in the chat's log.
+        Nothing else on the Mac can be read this way."""
         if os.path.isabs(path) and os.path.isfile(path):
             real = os.path.realpath(path)
-            roots = [os.path.realpath(root) for root in [*self.repos.folders_by_project(), wb_control.ROOT]]
+            roots = [os.path.realpath(root) for root in [*self.slots.flat('files.roots'), wb_control.ROOT]]
             private = os.path.realpath(self.data) + os.sep
             if any(real.startswith(root + os.sep) for root in roots) and not real.startswith(private):
                 return wb_trace.read_file(real)
@@ -155,8 +170,7 @@ class App:
         for chat in self.chats.chats.values():
             name = wb_scopes.name_of(chat.meta)
             counts[name] = counts.get(name, 0) + 1
-        folders = {'workbench': wb_control.ROOT, 'general': self.general.folder()}
-        return wb_scopes.catalogue(self.scope_edits(), folders, counts)
+        return wb_scopes.catalogue(self.scope_edits(), counts)
 
     def save_scope_text(self, body):
         """Rewrites one part of what chats are told (text None goes back to the default). Chats already running keep

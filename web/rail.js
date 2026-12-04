@@ -1,52 +1,73 @@
-// The sidebar: the views with what's live in each. Dashboard counts the chats waiting for you, Chat shows a Gloop
-// while a general chat works (or needs you), Tickets counts your open tickets, Agents shows how many chats are
-// working, Loose ends counts your unfinished work and the MRs waiting for your review. It folds down to icons with
-// the button at the bottom (remembered), and on narrow windows by itself.
+// The sidebar: a link for each view in the rail slot ({ id, label, icon, group, order, title }), grouped (top, Work,
+// Watch, and the bottom), with what's live in each: the view's owner sets it with WB.rail.count (a number),
+// WB.rail.gloop (a Gloop in a mood) or WB.rail.mark (a class on the link). It folds down to icons with the button at
+// the bottom (remembered), and on narrow windows by itself.
 
 (() => {
   const STORE = 'workbench.rail.collapsed';
+  const GROUPS = [['top', ''], ['work', 'Work'], ['watch', 'Watch'], ['bottom', '']];
+  // What was set before the rail was drawn, applied once it is: 'view kind' → apply(link)
+  const waiting = new Map();
 
-  const badge = (name) => document.querySelector(`.rail-badge[data-badge="${name}"]`);
+  const link = (name) => document.querySelector(`.rail a[data-view="${CSS.escape(name)}"]`);
 
-  function setCount(name, count, className, title) {
-    const element = badge(name);
-    element.textContent = count ? String(count) : '';
-    element.className = `rail-badge${count ? ` ${className}` : ''}`;
-    element.title = count ? title : '';
+  function apply(name, kind, change) {
+    const element = link(name);
+    if (element) change(element);
+    else waiting.set(`${name} ${kind}`, [name, change]);
+  }
+
+  function count(name, value, className, title) {
+    apply(name, 'badge', (element) => {
+      const badge = element.querySelector('.rail-badge');
+      badge.textContent = value ? String(value) : '';
+      badge.className = `rail-badge${value ? ` ${className}` : ''}`;
+      badge.title = value ? title : '';
+    });
   }
 
   // A Gloop in the badge, kept between updates so he keeps moving smoothly and only changes mood.
-  function setGloop(name, mood, count, title) {
-    const element = badge(name);
-    if (!mood) {
-      element.innerHTML = '';
-      element.className = 'rail-badge';
-      return;
+  function gloop(name, mood, value, title) {
+    apply(name, 'badge', (element) => {
+      const badge = element.querySelector('.rail-badge');
+      if (!mood) {
+        badge.innerHTML = '';
+        badge.className = 'rail-badge';
+        return;
+      }
+      if (!badge.querySelector('.gloop')) badge.innerHTML = `${WB.gloop.html(mood, { size: 18 })}<span class="rail-count"></span>`;
+      WB.gloop.setMood(badge.querySelector('.gloop'), mood);
+      badge.querySelector('.rail-count').textContent = value > 1 ? String(value) : '';
+      badge.className = `rail-badge has-gloop${mood === 'waiting' ? ' needs-you' : ''}`;
+      badge.title = title;
+    });
+  }
+
+  function mark(name, className, on) {
+    apply(name, `mark ${className}`, (element) => element.classList.toggle(className, on));
+  }
+
+  WB.rail = { count, gloop, mark, items: () => WB.slotItems('rail') };
+
+  function linkHtml(item) {
+    return `<a href="#${WB.esc(item.id)}" data-view="${WB.esc(item.id)}" title="${WB.esc(item.title || item.label)}">${WB.icon(item.icon)}`
+      + `<span class="rail-label">${WB.esc(item.label)}</span><span class="rail-badge"></span></a>`;
+  }
+
+  function render() {
+    const items = WB.rail.items();
+    const html = GROUPS.map(([group, heading]) => {
+      const inGroup = items.filter((item) => (item.group || 'work') === group);
+      if (!inGroup.length) return group === 'bottom' ? '<div class="rail-gap"></div>' : '';
+      const links = inGroup.map(linkHtml).join('');
+      if (group === 'bottom') return `<div class="rail-gap"></div>${links}`;
+      return `${heading ? `<div class="rail-section">${heading}</div>` : ''}${links}`;
+    }).join('');
+    WB.$('open-settings').insertAdjacentHTML('beforebegin', html);
+    for (const [name, change] of waiting.values()) {
+      if (link(name)) change(link(name));
     }
-    if (!element.querySelector('.gloop')) element.innerHTML = `${WB.gloop.html(mood, { size: 18 })}<span class="rail-count"></span>`;
-    WB.gloop.setMood(element.querySelector('.gloop'), mood);
-    element.querySelector('.rail-count').textContent = count > 1 ? String(count) : '';
-    element.className = `rail-badge has-gloop${mood === 'waiting' ? ' needs-you' : ''}`;
-    element.title = title;
-  }
-
-  function renderChats(chats) {
-    const waiting = chats.filter((c) => c.waiting > 0);
-    const working = chats.filter((c) => c.state === 'working' || c.state === 'starting');
-    setCount('dashboard', waiting.length, 'needs-you', `${waiting.length} chat${waiting.length === 1 ? ' needs' : 's need'} you`);
-
-    const general = chats.filter((c) => c.scope === 'general');
-    const generalWaiting = general.filter((c) => c.waiting > 0).length;
-    const generalWorking = general.filter((c) => c.state === 'working' || c.state === 'starting').length;
-    setGloop('chat', generalWaiting ? 'waiting' : generalWorking ? 'thinking' : null, generalWaiting || generalWorking,
-      generalWaiting ? 'A chat needs you' : `${generalWorking} chat${generalWorking === 1 ? ' is' : 's are'} working`);
-
-    setGloop('agents', working.length ? 'tool' : null, working.length, `${working.length} Workbench chat${working.length === 1 ? ' is' : 's are'} working`);
-  }
-
-  function renderTickets() {
-    const count = WB.state.tickets?.length || 0;
-    setCount('tickets', count, 'quiet', `${count} open ticket${count === 1 ? '' : 's'} assigned to you`);
+    waiting.clear();
   }
 
   function setCollapsed(collapsed) {
@@ -57,10 +78,8 @@
   }
 
   WB.on('ready', () => {
+    render();
     setCollapsed(localStorage.getItem(STORE) === '1');
     WB.$('rail-toggle').addEventListener('click', () => setCollapsed(!document.body.classList.contains('rail-collapsed')));
   });
-  WB.on('loose-loaded', (loose) => setCount('loose', loose.count, 'quiet', `${loose.count} loose end${loose.count === 1 ? '' : 's'}: unfinished work and reviews waiting for you`));
-  WB.on('chats-loaded', renderChats);
-  WB.on('tickets-loaded', renderTickets);
 })();

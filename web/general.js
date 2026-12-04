@@ -27,7 +27,7 @@
     return hour < 5 ? 'Still up?' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   }
 
-  WB.CHAT_PLACES.general.empty = () => `<div class="chat-empty welcome">
+  const welcome = () => `<div class="chat-empty welcome">
       <div class="welcome-gloop">${WB.gloop.html('ready', { size: 104 })}</div>
       <h1 class="welcome-title">${greeting()}</h1>
       <p class="welcome-sub">Ask about any of your repos, or anything at all. Claude can read every clone and asks before changing one.</p>
@@ -59,6 +59,23 @@
     WB.gloop.play(document.querySelector('.welcome-gloop .gloop'), 'nod');
   }
 
+  WB.fill('rail', { id: 'chat', label: 'Chat', icon: 'chat', group: 'work', order: 10,
+                    title: "Chat: questions that aren't about one ticket, across all your repos" });
+  WB.fill('chat.places', {
+    id: 'general', view: 'chat', label: 'Chat', about: 'Everyday chats, about any repo or none', icon: 'chat',
+    placeholder: 'Ask Claude anything, about any of your repos or not', empty: welcome,
+  });
+
+  // The rail's Chat link shows a Gloop while a general chat works, or needs you.
+  function showWorking(chats) {
+    const general = chats.filter((c) => c.scope === 'general');
+    const waiting = general.filter((c) => c.waiting > 0).length;
+    const working = general.filter((c) => c.state === 'working' || c.state === 'starting').length;
+    WB.rail.gloop('chat', waiting ? 'waiting' : working ? 'thinking' : null, waiting || working,
+      waiting ? 'A chat needs you' : `${working} chat${working === 1 ? ' is' : 's are'} working`);
+  }
+
+  WB.on('chats-loaded', showWorking);
   WB.on('place-chat-started', (scope) => {
     if (scope === 'general') loadInfo();
   });

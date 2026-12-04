@@ -1,10 +1,10 @@
 """The page boots clean in WebKit, as the app shows it: each view (and the offline glab's ticket) loads with no script
-error, no request answered 500 or more (or not at all), and WB.emit('ready') ran. Uses tools/page-check.swift, built
+error, no request answered 500 or more (or not at all), and WB.emit('ready') ran, with the chat panel held by the
+view's own chat place (or by Tickets, which holds it whenever no other view does). Uses tools/page-check.swift, built
 into tools/build/ when it's missing or older than its source."""
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import unittest
@@ -18,6 +18,9 @@ WATCH_SECONDS = '5'
 # Pages checked at once: more than this overflows the server's connection backlog, which one real page never does.
 AT_ONCE = 3
 TICKET_HASH = 't/101/7'
+# Where the chat panel is, and whose chats it shows.
+CHAT_PROBE = ("({ scope: WB.chatScope, pane: document.getElementById('chat').closest('[data-pane]')?.dataset.pane || 'home' })")
+CHAT_HELD_BY = {'chat': {'scope': 'general', 'pane': 'chat'}, 'workbench': {'scope': 'workbench', 'pane': 'workbench'}}
 
 
 def build_page_check():
@@ -27,15 +30,13 @@ def build_page_check():
     subprocess.run(['xcrun', 'swiftc', '-O', '-o', PROGRAM, SOURCE], check=True, capture_output=True, timeout=300)
 
 
-def view_hashes():
-    """Every view the sidebar links to, and one ticket's page."""
-    with open(os.path.join(ROOT, 'web', 'index.html'), encoding='utf-8') as file:
-        views = re.findall(r'<a href="#(\w+)" data-view=', file.read())
-    return views + [TICKET_HASH]
+def view_hashes(report):
+    """Every view the sidebar shows (as the page itself reports them), and one ticket's page."""
+    return report['views'] + [TICKET_HASH]
 
 
-def check_page(url):
-    result = subprocess.run([PROGRAM, url, WATCH_SECONDS], capture_output=True, text=True, timeout=60)
+def check_page(url, probe='null'):
+    result = subprocess.run([PROGRAM, url, WATCH_SECONDS, probe], capture_output=True, text=True, timeout=60)
     return json.loads(result.stdout)
 
 
@@ -58,12 +59,16 @@ class PageTest(unittest.TestCase):
         self.assertEqual(failed, [], report)
 
     def test_every_view_boots_clean(self):
-        views = view_hashes()
+        first = check_page(self.server.url)
+        self.assert_clean(first)
+        self.assertIn('workbench', first['views'])
+        views = view_hashes(first)
         with ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
-            reports = list(pool.map(lambda view: check_page(f'{self.server.url}#{view}'), views))
+            reports = list(pool.map(lambda view: check_page(f'{self.server.url}#{view}', CHAT_PROBE), views))
         for view, report in zip(views, reports):
             with self.subTest(view=view):
                 self.assert_clean(report)
+                self.assertEqual(report['probe'], CHAT_HELD_BY.get(view, {'scope': 'ticket', 'pane': 'tickets'}))
 
 
 if __name__ == '__main__':

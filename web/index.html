@@ -8,6 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="workbench.css">
+  <!-- modules: styles -->
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -46,6 +47,8 @@
       <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3h7l5 5v11.5A1.5 1.5 0 0 1 17 21H6.5A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3z"/><path d="M13.5 3v5h5"/></symbol>
       <symbol id="i-worktree" viewBox="0 0 24 24"><rect x="3" y="9" width="13" height="10" rx="1.5"/><path d="M7.5 9V6.5A1.5 1.5 0 0 1 9 5h10.5A1.5 1.5 0 0 1 21 6.5v7a1.5 1.5 0 0 1-1.5 1.5H16"/></symbol>
       <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3.5-11 6"/></symbol>
+      <symbol id="i-modules" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/></symbol>
+      <!-- modules: icons -->
     </defs>
   </svg>
 
@@ -56,40 +59,23 @@
     </div>
     <span class="app-name">Workbench</span>
     <span class="view-title" id="view-title"></span>
-    <button id="toggle-list" class="icon-button for-tickets" title="Show or hide the ticket list"><svg class="icon"><use href="#i-menu"/></svg></button>
-    <input id="ticket-filter" class="for-tickets" type="search" placeholder="Filter tickets" autocomplete="off">
-    <span id="tickets-status" class="muted small for-tickets"></span>
+    <button id="toggle-list" class="icon-button" data-for-view="tickets" title="Show or hide the ticket list"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <input id="ticket-filter" data-for-view="tickets" type="search" placeholder="Filter tickets" autocomplete="off">
+    <span id="tickets-status" class="muted small" data-for-view="tickets"></span>
     <button id="open-palette" class="icon-button" title="Go to anything (press Shift twice)"><svg class="icon"><use href="#i-search"/></svg></button>
     <div class="spacer"></div>
-    <button id="tickets-refresh" class="icon-button for-tickets" title="Reload your tickets from GitLab"><svg class="icon"><use href="#i-refresh"/></svg></button>
-    <button id="toggle-chat" class="icon-button for-tickets" title="Show or hide the chat"><svg class="icon"><use href="#i-chat"/></svg></button>
+    <button id="tickets-refresh" class="icon-button" data-for-view="tickets" title="Reload your tickets from GitLab"><svg class="icon"><use href="#i-refresh"/></svg></button>
+    <button id="toggle-chat" class="icon-button" data-for-view="tickets" title="Show or hide the chat"><svg class="icon"><use href="#i-chat"/></svg></button>
   </header>
 
   <div class="app-body">
+  <!-- The views' links are drawn by rail.js from the rail slot, before these. -->
   <nav class="rail" id="rail" aria-label="Views">
-    <a href="#dashboard" data-view="dashboard" title="Dashboard: what needs you, usage and ticket stages"><svg class="icon"><use href="#i-dashboard"/></svg><span class="rail-label">Dashboard</span><span class="rail-badge" data-badge="dashboard"></span></a>
-    <a href="#loose" data-view="loose" title="Loose ends: unfinished work, MRs waiting for your review, and old branches and worktrees to clean up"><svg class="icon"><use href="#i-pulse"/></svg><span class="rail-label">Loose ends</span><span class="rail-badge" data-badge="loose"></span></a>
-    <div class="rail-section">Work</div>
-    <a href="#chat" data-view="chat" title="Chat: questions that aren't about one ticket, across all your repos"><svg class="icon"><use href="#i-chat"/></svg><span class="rail-label">Chat</span><span class="rail-badge" data-badge="chat"></span></a>
-    <a href="#tickets" data-view="tickets" title="Tickets: work, review and ship"><svg class="icon"><use href="#i-tickets"/></svg><span class="rail-label">Tickets</span><span class="rail-badge" data-badge="tickets"></span></a>
-    <a href="#board" data-view="board" title="Board: every ticket in a project, how it's moving, and tickets to pick up"><svg class="icon"><use href="#i-board"/></svg><span class="rail-label">Board</span></a>
-    <div class="rail-section">Watch</div>
-    <a href="#agents" data-view="agents" title="Agents: a map of every agent, and each one's trace"><svg class="icon"><use href="#i-agents"/></svg><span class="rail-label">Agents</span><span class="rail-badge" data-badge="agents"></span></a>
-    <a href="#office" data-view="office" title="Office: your agents at work"><svg class="icon"><use href="#i-office"/></svg><span class="rail-label">Office</span></a>
-    <div class="rail-gap"></div>
-    <a href="#workbench" data-view="workbench" title="Workbench: change this app"><svg class="icon"><use href="#i-wrench"/></svg><span class="rail-label">Workbench</span></a>
     <button type="button" class="rail-toggle" id="open-settings" title="Settings"><svg class="icon"><use href="#i-settings"/></svg><span class="rail-label">Settings</span></button>
     <button type="button" class="rail-toggle" id="rail-toggle" title="Collapse the sidebar"><svg class="icon"><use href="#i-back"/></svg><span class="rail-label">Collapse</span></button>
   </nav>
 
-  <section class="view-pane" id="view-dashboard" data-pane="dashboard"></section>
-  <section class="view-pane" id="view-agents" data-pane="agents"></section>
-  <section class="view-pane" id="view-board" data-pane="board"></section>
-  <section class="view-pane" id="view-office" data-pane="office"></section>
-  <section class="view-pane" id="view-chat" data-pane="chat"></section>
-  <section class="view-pane" id="view-workbench" data-pane="workbench"></section>
-  <section class="view-pane" id="view-loose" data-pane="loose"></section>
-
+  <!-- Other views' panes are made by views.js when first shown. -->
   <div class="layout view-pane" data-pane="tickets">
     <nav id="ticket-list" class="ticket-list"><p class="empty">Loading tickets…</p></nav>
     <div class="splitter list-splitter" data-resize="list" title="Drag to resize · double-click to hide (the menu button shows it again)"></div>
@@ -99,46 +85,55 @@
     </main>
 
     <div class="splitter chat-splitter" data-resize="chat" title="Drag to resize · double-click to hide (the chat button shows it again)"></div>
-    <aside id="chat" class="chat">
-      <div class="chat-head">
-        <select id="chat-picker" title="Chats for this ticket"></select>
-        <span id="chat-state" class="chat-state"></span>
-        <button id="chat-scope" type="button" class="chip scope-chip" hidden></button>
-        <div class="spacer"></div>
-        <select id="chat-mode" title="Permission mode">
-          <option value="default">Your default mode</option>
-          <option value="auto">Auto</option>
-          <option value="acceptEdits">Accept edits</option>
-          <option value="plan">Plan</option>
-        </select>
-        <button id="chat-new" class="icon-button" title="New chat for this ticket"><svg class="icon"><use href="#i-plus"/></svg></button>
-      </div>
-      <div id="chat-log" class="chat-log"></div>
-      <div id="chat-blocker" class="chat-blocker" hidden></div>
-      <form id="chat-form" class="chat-form">
-        <div id="chat-shots" class="shot-strip" hidden></div>
-        <div class="composer">
-          <button type="button" class="composer-button attach" data-images-pick="chat-input" title="Add an image (or paste or drop one in)"><svg class="icon"><use href="#i-image"/></svg></button>
-          <textarea id="chat-input" rows="1" class="grow" placeholder="Message Claude" data-mentions data-images data-images-strip="chat-shots"></textarea>
-          <button type="button" id="chat-stop" class="composer-button stop" title="Stop Claude" hidden><svg class="icon"><use href="#i-stop"/></svg></button>
-          <button type="submit" class="composer-button send" title="Send (Enter)"><svg class="icon"><use href="#i-arrow-up"/></svg></button>
-        </div>
-        <div id="chat-hint" class="chat-hint muted small"></div>
-      </form>
-    </aside>
   </div>
+  </div>
+
+  <!-- The chat panel's home while no view holds it (WB.borrowChat). -->
+  <div id="chat-home" hidden>
+  <aside id="chat" class="chat">
+    <div class="chat-head">
+      <select id="chat-picker" title="Chats for this ticket"></select>
+      <span id="chat-state" class="chat-state"></span>
+      <button id="chat-scope" type="button" class="chip scope-chip" hidden></button>
+      <div class="spacer"></div>
+      <select id="chat-mode" title="Permission mode">
+        <option value="default">Your default mode</option>
+        <option value="auto">Auto</option>
+        <option value="acceptEdits">Accept edits</option>
+        <option value="plan">Plan</option>
+      </select>
+      <button id="chat-new" class="icon-button" title="New chat for this ticket"><svg class="icon"><use href="#i-plus"/></svg></button>
+    </div>
+    <div id="chat-log" class="chat-log"></div>
+    <div id="chat-blocker" class="chat-blocker" hidden></div>
+    <form id="chat-form" class="chat-form">
+      <div id="chat-shots" class="shot-strip" hidden></div>
+      <div class="composer">
+        <button type="button" class="composer-button attach" data-images-pick="chat-input" title="Add an image (or paste or drop one in)"><svg class="icon"><use href="#i-image"/></svg></button>
+        <textarea id="chat-input" rows="1" class="grow" placeholder="Message Claude" data-mentions data-images data-images-strip="chat-shots"></textarea>
+        <button type="button" id="chat-stop" class="composer-button stop" title="Stop Claude" hidden><svg class="icon"><use href="#i-stop"/></svg></button>
+        <button type="submit" class="composer-button send" title="Send (Enter)"><svg class="icon"><use href="#i-arrow-up"/></svg></button>
+      </div>
+      <div id="chat-hint" class="chat-hint muted small"></div>
+    </form>
+  </aside>
   </div>
 
   <div id="toasts" class="toasts"></div>
 
+  <!-- modules: list -->
   <script src="app.js"></script>
+  <script src="slots.js"></script>
   <script src="gloop.js"></script>
+  <script src="rail.js"></script>
   <script src="views.js"></script>
+  <script src="chats.js"></script>
   <script src="dropdown.js"></script>
   <script src="highlight.js"></script>
   <script src="tickets.js"></script>
   <script src="menu.js"></script>
   <script src="workspace.js"></script>
+  <script src="ticket-chat.js"></script>
   <script src="boards.js"></script>
   <script src="ticket-writes.js"></script>
   <script src="compare.js"></script>
@@ -158,7 +153,6 @@
   <script src="agents.js"></script>
   <script src="office.js"></script>
   <script src="images.js"></script>
-  <script src="rail.js"></script>
   <script src="popups.js"></script>
   <script src="general.js"></script>
   <script src="workbench.js"></script>
@@ -168,5 +162,6 @@
   <script src="flow.js"></script>
   <script src="palette.js"></script>
   <script src="mentions.js"></script>
+  <!-- modules: scripts -->
 </body>
 </html>

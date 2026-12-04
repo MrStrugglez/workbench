@@ -5,6 +5,15 @@
 // (#agents/<session> or #agents/<session>/<subagent>), so a link and Back open it. Mounted only while open.
 
 (() => {
+  WB.fill('rail', { id: 'agents', label: 'Agents', icon: 'agents', group: 'watch', order: 10, hash: ['agents/'],
+                    title: "Agents: a map of every agent, and each one's trace" });
+
+  // The rail's Agents link shows a Gloop while any Workbench chat works.
+  WB.on('chats-loaded', (chats) => {
+    const working = chats.filter((c) => c.state === 'working' || c.state === 'starting').length;
+    WB.rail.gloop('agents', working ? 'tool' : null, working, `${working} Workbench chat${working === 1 ? ' is' : 's are'} working`);
+  });
+
   const EVERY_MS = 3000;
   const WINDOW_MS = 24 * 3600 * 1000;
   const STORE = 'workbench.agents.filters';

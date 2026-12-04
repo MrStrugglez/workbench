@@ -9,8 +9,9 @@ Claude session, so chats keep going whatever else is open. It only answers this 
 Host header against DNS rebinding, and takes changes (POST) only with the X-Workbench header, which another
 website's page can't send.
 
-This file starts the server, guards requests, serves the page's files and holds the route table: core's routes below
-plus each feature file's routes(app). The core App is in wb_app.py; shared libraries are in lib/.
+This file starts the server, guards requests, serves the page's files (index.html with the modules that are on put
+in) and holds the route table: core's routes below, each feature file's routes(app), and each module's (wb_modules).
+The core App is in wb_app.py; shared libraries are in lib/.
 """
 
 import json
@@ -37,6 +38,7 @@ import wb_general  # noqa: E402
 import wb_lessons  # noqa: E402
 import wb_loose  # noqa: E402
 import wb_mentions  # noqa: E402
+import wb_modules  # noqa: E402
 import wb_office  # noqa: E402
 import wb_repos  # noqa: E402
 import wb_review_tabs  # noqa: E402
@@ -52,8 +54,9 @@ from wb_gitlab import GitLabError  # noqa: E402
 from wb_shared import Conflict, NotFound, Raw  # noqa: E402
 
 VERSION = 3
-# Files that bring their own routes: each has routes(app), returning {'GET /api/x': handler(query), 'POST /api/y':
-# handler(body)}. A path ending in * is a prefix; its handler finds the rest of the path in query['*'].
+# Features not yet moved into modules/. Each has routes(app), returning {'GET /api/x': handler(query), 'POST /api/y':
+# handler(body)}, and may have fills(app), returning {'slot name': function} (wb_slots), as a module's files do. A path
+# ending in * is a prefix; its handler finds the rest of the path in query['*'].
 FEATURES = (wb_repos, wb_general, wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
             wb_board, wb_dashboard, wb_agents_view, wb_office, wb_branch, wb_lessons, wb_loose, wb_flow,
             wb_ticket_cost, wb_search, wb_mentions, wb_control)
@@ -62,17 +65,28 @@ STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
                 '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
                 '.webmanifest': 'application/manifest+json'}
 OFFICE_FILE = re.compile(r'^/office/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+$')
+MODULE_FILE = re.compile(r'^/m/([a-z][a-z0-9-]*)/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+)$')
 
 
 def build_app(data):
-    """The core App with the features hung on it that others reach through it."""
+    """The core App with the features hung on it that others reach through it, their slot fills, and the modules
+    found (loaded with the route table)."""
     app = wb_app.App(data)
     app.repos = wb_repos.Repos(app)
     app.general = wb_general.General(app)
     app.worktrees = wb_worktree_actions.Worktrees(app)
     app.tickets = wb_tickets.Tickets(app)
     app.review = wb_review_tabs.Review(app)
+    for feature in FEATURES:
+        for slot, function in (feature.fills(app) if hasattr(feature, 'fills') else {}).items():
+            app.slots.fill(slot, function, feature.__name__)
+    app.modules = wb_modules.Modules(app, off=modules_off(app.config()), data=data)
     return app
+
+
+def modules_off(config):
+    off = config.get('modulesOff')
+    return [name for name in off if isinstance(name, str)] if isinstance(off, list) else []
 
 
 class Stream:
@@ -99,6 +113,23 @@ def core_routes(app, holder):
             raise NotFound("That file isn't in a repo Workbench knows or in this chat's log.")
         return Raw(*found)
 
+    def switch_module(body):
+        config = app.config()
+        try:
+            config['modulesOff'] = app.modules.switch(body.get('name'), bool(body.get('on')), modules_off(config))
+        except LookupError as error:
+            raise NotFound(str(error))
+        app.write_config(config)
+        return app.modules.describe(config['modulesOff'])
+
+    def trash_module_data(body):
+        try:
+            return app.modules.trash(body.get('module'), body.get('path'))
+        except LookupError as error:
+            raise NotFound(str(error))
+        except OSError as error:
+            raise Conflict(f"Couldn't move it to the Trash: {error}")
+
     def shut_down(body, restart):
         if app.chats.any_running() and not body.get('force'):
             raise Conflict('Claude is working in a chat. Restarting stops it; it can carry on afterwards.' if restart
@@ -119,6 +150,7 @@ def core_routes(app, holder):
         'GET /api/scopes': lambda query: app.scopes(),
         'GET /api/workbench': lambda query: app.workbench_info(),
         'GET /api/workbench/log': lambda query: {'log': wb_control.log_tail(app.data, min(1000, int(query.get('lines') or 200)))},
+        'GET /api/modules': lambda query: app.modules.describe(modules_off(app.config())),
         'POST /api/images': app.save_image,
         'POST /api/chat/send': app.send,
         'POST /api/chat/answer': app.answer,
@@ -128,19 +160,24 @@ def core_routes(app, holder):
         'POST /api/scopes/redraft': app.redraft_scope_text,
         'POST /api/workbench/chat': app.workbench_chat,
         'POST /api/workbench/rebuild': lambda body: wb_control.rebuild_app(),
+        'POST /api/modules/switch': switch_module,
+        'POST /api/modules/trash': trash_module_data,
         'POST /api/workbench/restart': lambda body: shut_down(body, True),
         'POST /api/quit': lambda body: shut_down(body, False),
     }
 
 
 def route_table(app, holder):
-    """Core's routes and every feature's. A route claimed twice is a bug, so it stops start-up."""
+    """Core's routes, every feature's, then every module's as they're loaded. A route claimed twice by core or a
+    feature is a bug, so it stops start-up; a module claiming a taken route fails on its own (wb_modules)."""
     table = core_routes(app, holder)
     for feature in FEATURES:
         for route, handler in feature.routes(app).items():
             if route in table:
                 raise SystemExit(f'{route} is claimed twice (again by {feature.__name__}).')
             table[route] = handler
+    app.modules.load(table)
+    app.collect_scopes()
     return table
 
 
@@ -219,6 +256,9 @@ def make_handler(app, port, holder):
                 return self.static('index.html' if path == '/' else path[1:])
             if OFFICE_FILE.match(path) and os.path.splitext(path)[1] in STATIC_TYPES:
                 return self.static(path[1:])
+            module_file = MODULE_FILE.match(path)
+            if module_file and os.path.splitext(path)[1] in STATIC_TYPES:
+                return self.module_file(*module_file.groups())
             return self.answer('GET', path, query)
 
         def answer(self, method, path, values):
@@ -234,7 +274,17 @@ def make_handler(app, port, holder):
             if os.path.commonpath([path, folder]) != folder or not os.path.isfile(path):
                 raise NotFound('Not found')
             with open(path, 'rb') as file:
-                self.send(200, file.read(), STATIC_TYPES[os.path.splitext(name)[1]])
+                body = file.read()
+            if name == 'index.html':
+                body = app.modules.page(body.decode('utf-8')).encode('utf-8')
+            self.send(200, body, STATIC_TYPES[os.path.splitext(name)[1]])
+
+        def module_file(self, name, rest):
+            path = app.modules.file(name, rest)
+            if not path:
+                raise NotFound('Not found')
+            with open(path, 'rb') as file:
+                self.send(200, file.read(), STATIC_TYPES[os.path.splitext(path)[1]])
 
         def stream_events(self, chat, after):
             self.send_response(200)
@@ -294,6 +344,7 @@ def serve(port, data):
     try:
         server.serve_forever()
     finally:
+        app.modules.stop()
         app.chats.close_all()
         server.server_close()
     # A restart from the control centre runs the server's code again in this same process (same pid), so the

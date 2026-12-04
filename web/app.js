@@ -39,15 +39,6 @@
 
   WB.$ = (id) => document.getElementById(id);
 
-  // Chats that don't belong to a ticket, by their scope: the view they open in and how they're named. Each view
-  // keeps its chats in WB.state[scope] ({ root, chats }).
-  WB.CHAT_PLACES = {
-    workbench: { view: 'workbench', label: 'Workbench', about: 'Workbench itself', icon: 'workbench',
-                 placeholder: 'Ask Claude to change Workbench' },
-    general: { view: 'chat', label: 'Chat', about: 'Everyday chats, about any repo or none', icon: 'chat',
-               placeholder: 'Ask Claude anything, about any of your repos or not' },
-  };
-
   WB.esc = (text) => String(text ?? '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

@@ -56,6 +56,14 @@ class General:
         return {'chatId': chat.id}
 
 
+def fills(app):
+    return {'chat.scopes': lambda: {'general': {
+        'label': 'Chat', 'purpose': 'Questions and lookups across all your repos, or about anything else.',
+        'access': 'asks first', 'accessNote': 'Reads every clone; told to ask you before changing any repo. Each glab call asks you.',
+        'runsIn': 'The general chat folder', 'told': GUIDANCE, 'facts': 'the list of local clones and their folders',
+        'folder': app.general.folder, 'gitlab': 'asks'}}}
+
+
 def routes(app):
     general = app.general
     return {

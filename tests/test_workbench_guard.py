@@ -11,6 +11,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
+import wb_modules
 import workbench
 
 
@@ -27,6 +28,7 @@ class GuardTest(unittest.TestCase):
         app = mock.MagicMock()
         app.data = cls.data.name
         app.chats.any_running.return_value = False
+        app.modules = wb_modules.Modules(app, folder=cls.data.name)
         cls.port = free_port()
         cls.server = ThreadingHTTPServer(('127.0.0.1', cls.port), workbench.make_handler(app, cls.port, {}))
         cls.server.daemon_threads = True

@@ -5,6 +5,20 @@ import unittest
 import wb_scopes
 from wb_scopes import EVERY, EVERY_TOLD
 
+# Two kinds of chat as the chat.scopes and chat.told slots bring them, besides core's Workbench chat.
+SCOPES = {'ticket': {'label': 'Ticket', 'purpose': 'One ticket.', 'access': 'edits', 'accessNote': '', 'runsIn': '',
+                     'told': 'Stay on the branch.', 'facts': 'the ticket'},
+          'general': {'label': 'Chat', 'purpose': 'Anything.', 'access': 'asks first', 'accessNote': '', 'runsIn': '',
+                      'told': 'Ask first.', 'facts': 'the clones', 'folder': lambda: '/r'}}
+
+
+def setUpModule():
+    wb_scopes.register(SCOPES, {'ticket': ['Answer reviews.']})
+
+
+def tearDownModule():
+    wb_scopes.register({}, {})
+
 
 class PartsTest(unittest.TestCase):
     def test_a_ticket_chat_with_facts(self):
@@ -36,6 +50,19 @@ class PartsTest(unittest.TestCase):
         self.assertEqual((found['scope'], found['folder'], found['mode'], found['label']), ('general', '/w', 'default', 'Chat'))
 
 
+class RegistryTest(unittest.TestCase):
+    def test_told_adds_to_a_scope(self):
+        self.assertEqual(wb_scopes.SCOPES['ticket']['told'], 'Stay on the branch.\n\nAnswer reviews.')
+
+    def test_core_keeps_the_workbench_scope(self):
+        self.assertEqual(sorted(wb_scopes.SCOPES), ['general', 'ticket', 'workbench'])
+
+    def test_a_chat_of_a_scope_that_is_gone_still_shows(self):
+        found = wb_scopes.describe({'scope': 'gone', 'cwd': '/w', 'facts': ''}, {})
+        self.assertEqual((found['label'], found['access']), ('Gone', 'off'))
+        self.assertNotIn('folder', wb_scopes.shown('general'))
+
+
 class EditedTest(unittest.TestCase):
     def test_changes_are_trimmed_and_defaults_dropped(self):
         edits = wb_scopes.edited({'ticket': 'old'}, {EVERY: '  New words \n', 'ticket': wb_scopes.SCOPES['ticket']['told'] + '\n'})
@@ -49,7 +76,7 @@ class EditedTest(unittest.TestCase):
             wb_scopes.edited({}, {'facts': 'x'})
 
     def test_catalogue(self):
-        found = wb_scopes.catalogue({'general': 'Mine'}, {'general': '/r'}, {'ticket': 4})
+        found = wb_scopes.catalogue({'general': 'Mine'}, {'ticket': 4})
         scopes = {s['scope']: s for s in found['scopes']}
         self.assertEqual((scopes['general']['told'], scopes['general']['edited'], scopes['general']['folder']), ('Mine', True, '/r'))
         self.assertEqual((scopes['ticket']['chats'], scopes['workbench']['chats']), (4, 0))

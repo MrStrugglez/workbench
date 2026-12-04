@@ -4,6 +4,15 @@
 // seconds and for the rest every fifteen, and stops when you leave.
 
 (() => {
+  WB.fill('rail', { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', group: 'top', order: 10,
+                    title: 'Dashboard: what needs you, usage and ticket stages' });
+
+  // The rail's Dashboard link counts the chats waiting for you.
+  WB.on('chats-loaded', (chats) => {
+    const waiting = chats.filter((c) => c.waiting > 0).length;
+    WB.rail.count('dashboard', waiting, 'needs-you', `${waiting} chat${waiting === 1 ? ' needs' : 's need'} you`);
+  });
+
   const AGENTS_EVERY_MS = 3000;
   const DASHBOARD_EVERY_MS = 15000;
   const AGENTS_WINDOW_MS = 3 * 3600 * 1000;

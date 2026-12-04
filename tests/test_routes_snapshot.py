@@ -6,6 +6,7 @@ import os
 import unittest
 from unittest import mock
 
+import wb_modules
 import workbench
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,8 +19,11 @@ def snapshot():
 
 
 def current_routes():
-    """The route table workbench.py serves, plus the page itself (a static file, served before the table)."""
-    return set(workbench.route_table(mock.MagicMock(), {})) | {'GET /'}
+    """The route table workbench.py serves with every module on, plus the page itself (a static file, served before
+    the table)."""
+    app = mock.MagicMock()
+    app.modules = wb_modules.Modules(app)
+    return set(workbench.route_table(app, {})) | {'GET /'}
 
 
 class RoutesSnapshotTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 // The Loose ends view: your unfinished work (uncommitted changes, commits not pushed, draft MRs), open MRs waiting
 // for your review, and, folded away, worktrees of finished tickets and each clone's leftover branches to clean up. The first two parts count towards the
-// sidebar badge (rail.js listens for 'loose-loaded'), asked again every few minutes while the view is closed.
+// sidebar badge, asked again every few minutes while the view is closed.
 
 (() => {
   const BADGE_EVERY_MS = 5 * 60 * 1000;
@@ -10,10 +10,14 @@
 
   const shortProject = (project) => (project || '').split('/').pop();
 
+  WB.fill('rail', { id: 'loose', label: 'Loose ends', icon: 'pulse', group: 'top', order: 20,
+                    title: 'Loose ends: unfinished work, MRs waiting for your review, and old branches and worktrees to clean up' });
+
   async function load(refresh) {
     try {
       state.data = await WB.api(`/api/loose${refresh ? '?refresh=1' : ''}`);
-      WB.emit('loose-loaded', state.data);
+      const { count } = state.data;
+      WB.rail.count('loose', count, 'quiet', `${count} loose end${count === 1 ? '' : 's'}: unfinished work and reviews waiting for you`);
       render();
     } catch (error) {
       if (state.element) WB.$('loose-body').innerHTML = `<section class="dash-card"><p class="error-text">${WB.esc(error.message)}</p></section>`;

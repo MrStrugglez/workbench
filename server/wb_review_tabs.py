@@ -7,7 +7,7 @@ import os
 import wb_compare
 import wb_git
 import wb_gitlab
-from wb_reviews import Reviews
+from wb_reviews import HOW_TO_ANSWER, Reviews
 from wb_shared import Conflict, NotFound, one_shot, ticket_ids
 
 
@@ -203,6 +203,10 @@ class Review:
             + 'Reply with the text of my reply only: no preamble, no quotes.'
         )
         return {'body': one_shot(prompt, workspace['folder'] or workspace['repo'], 'sonnet', 'the reply')}
+
+
+def fills(app):
+    return {'chat.told': lambda: {'ticket': HOW_TO_ANSWER}, 'chat.replied': app.review.on_reply}
 
 
 def routes(app):

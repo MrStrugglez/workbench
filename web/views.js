@@ -1,25 +1,40 @@
-// The views in the sidebar: Dashboard, Loose ends, Chat, Tickets, Board, Agents, Office and Workbench, chosen by the address's #hash.
-// Tickets is always running (its chats keep streaming while you look elsewhere), just hidden. The other views are
-// mounted only while open and emptied when you leave, so a heavy view (the office) holds no memory or timers then.
+// The views in the sidebar, chosen by the address's #hash. Each comes from the rail slot ({ id, label, …, plus
+// optional `hash`: other address prefixes it answers, like "t/"; `heading`: the bar's title when not its label;
+// `home`: the view an empty or unknown address opens, else Workbench; `keepAlive`: always running, just hidden;
+// `restore()`: where its bare #id goes back to}). Other views are mounted only while open and emptied when you leave,
+// so a heavy view (the office) holds no memory or timers then. Bar items marked data-for-view="<id>" show only with it.
 
 (() => {
-  const TITLES = { dashboard: 'Dashboard', agents: 'Agents', tickets: '', board: 'Board', chat: 'Chat', office: 'Office', workbench: 'Workbench', loose: 'Loose ends' };
   const registered = {};
   let current = null;
 
   // A view registers { mount(element), unmount(element) }; mount builds it, unmount stops its timers and streams.
   WB.registerView = (name, view) => {
     registered[name] = view;
-    if (current === name) registered[name].mount(pane(name));
+    if (current === name && !entry(name)?.keepAlive) registered[name].mount(pane(name));
   };
 
-  const pane = (name) => document.querySelector(`[data-pane="${name}"]`);
+  const entry = (name) => WB.rail.items().find((item) => item.id === name);
+
+  // A view's pane: in the frame already (a kept-alive view's own layout), or made the first time it's shown.
+  function pane(name) {
+    let element = document.querySelector(`[data-pane="${CSS.escape(name)}"]`);
+    if (!element) {
+      element = document.createElement('section');
+      element.className = 'view-pane';
+      element.dataset.pane = name;
+      element.hidden = true;
+      document.querySelector('.app-body').append(element);
+    }
+    return element;
+  }
+
+  const homeView = () => WB.rail.items().find((item) => item.home)?.id || 'workbench';
 
   function viewFromHash() {
     const hash = location.hash.slice(1);
-    if (hash.startsWith('t/') || hash === 'tickets') return 'tickets';
-    if (hash.startsWith('agents/')) return 'agents';
-    return TITLES[hash] !== undefined ? hash : 'tickets';
+    const found = WB.rail.items().find((item) => item.id === hash || (item.hash || []).some((prefix) => hash.startsWith(prefix)));
+    return found ? found.id : homeView();
   }
 
   function show(name) {
@@ -28,15 +43,18 @@
     current = name;
     WB.state.view = name;
     document.body.dataset.view = name;
-    WB.$('view-title').textContent = TITLES[name];
+    const item = entry(name);
+    WB.$('view-title').textContent = item?.heading ?? item?.label ?? '';
     document.querySelectorAll('.rail a').forEach((link) => link.classList.toggle('on', link.dataset.view === name));
+    pane(name);
     document.querySelectorAll('.view-pane').forEach((element) => { element.hidden = element.dataset.pane !== name; });
+    document.querySelectorAll('[data-for-view]').forEach((element) => { element.hidden = element.dataset.forView !== name; });
 
-    if (previous && previous !== 'tickets' && registered[previous]) {
+    if (previous && !entry(previous)?.keepAlive && registered[previous]) {
       registered[previous].unmount?.(pane(previous));
       pane(previous).innerHTML = '';
     }
-    if (name !== 'tickets') registered[name]?.mount(pane(name));
+    if (!item?.keepAlive) registered[name]?.mount(pane(name));
     WB.emit('view-shown', name);
   }
 
@@ -56,13 +74,12 @@
     WB.$('nav-forward').disabled = steps.at >= steps.top;
   }
 
-  // #tickets goes back to the ticket you were on.
+  // A view's bare #id can go back to where you were in it (#tickets to the ticket you were on).
   function onHashChange() {
-    if (location.hash === '#tickets' && WB.state.lastTicketHash) {
-      history.replaceState(history.state, '', WB.state.lastTicketHash);
-    }
+    const item = entry(location.hash.slice(1));
+    const back = item?.restore && WB.callFill('rail', item, 'restore');
+    if (back) history.replaceState(history.state, '', back);
     countStep();
-    if (location.hash.startsWith('#t/')) WB.state.lastTicketHash = location.hash;
     show(viewFromHash());
   }
 

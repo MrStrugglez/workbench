@@ -1,10 +1,13 @@
 // Loads a Workbench page in an off-screen WebKit view, as the app shows it, and prints what went wrong as JSON:
 //
-//   page-check <url> [seconds to watch, default 4]
-//   → {"loaded": true, "ready": true, "errors": [...], "requests": [{"status": 503, "url": "/api/x"}, ...]}
+//   page-check <url> [seconds to watch, default 4] [probe: a JavaScript expression]
+//   → {"loaded": true, "ready": true, "errors": [...], "requests": [{"status": 503, "url": "/api/x"}, ...],
+//      "views": ["dashboard", ...]}
 //
 // errors: uncaught errors, unhandled promise rejections, console.error (which WB.emit's guard logs to) and files that
 // failed to load. requests: fetches answered 400 or more, or not at all (status 0). ready: WB.emit('ready') ran.
+// views: the sidebar's views (WB.rail.items()), so the test knows which to check. probe: the expression's value at
+// the end, if one was given (as "probe", JSON).
 // Built and run by tests/test_page.py.
 
 import AppKit
@@ -57,6 +60,8 @@ final class Checker: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   var ready = false
   var errors: [String] = []
   var requests: [[String: Any]] = []
+  var views: [String] = []
+  var probe: Any = NSNull()
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard let body = message.body as? [String: Any], let kind = body["kind"] as? String else { return }
@@ -78,7 +83,7 @@ final class Checker: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
 
   func report() -> String {
-    let result: [String: Any] = ["loaded": loaded, "ready": ready, "errors": errors, "requests": requests]
+    let result: [String: Any] = ["loaded": loaded, "ready": ready, "errors": errors, "requests": requests, "views": views, "probe": probe]
     let data = try! JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
     return String(data: data, encoding: .utf8)!
   }
@@ -90,6 +95,7 @@ guard arguments.count >= 2, let url = URL(string: arguments[1]) else {
   exit(2)
 }
 let seconds = arguments.count >= 3 ? Double(arguments[2]) ?? 4 : 4
+let probe = arguments.count >= 4 ? arguments[3] : "null"
 
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
@@ -111,7 +117,15 @@ window.orderBack(nil)
 webView.load(URLRequest(url: url))
 
 DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
-  print(checker.report())
-  exit(0)
+  let script = "JSON.stringify({ views: (window.WB?.rail?.items?.() || []).map((item) => item.id), probe: (() => { try { return \(probe); } catch (error) { return `probe failed: ${error}`; } })() })"
+  webView.evaluateJavaScript(script) { value, _ in
+    if let text = value as? String, let data = text.data(using: .utf8),
+       let found = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) as? [String: Any] {
+      checker.views = found["views"] as? [String] ?? []
+      checker.probe = found["probe"] ?? NSNull()
+    }
+    print(checker.report())
+    exit(0)
+  }
 }
 app.run()

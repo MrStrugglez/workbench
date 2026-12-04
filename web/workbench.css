@@ -1155,7 +1155,6 @@ svg.icon {
 .app-body { display: flex; flex: 1; min-height: 0; }
 .app-body > .layout { flex: 1; min-width: 0; }
 .view-pane:not(.layout) { flex: 1; min-width: 0; overflow: auto; scrollbar-gutter: stable; }
-body:not([data-view="tickets"]) .for-tickets { display: none !important; }
 .view-title { font-weight: 600; color: var(--muted); }
 .view-title:empty { display: none; }
 
@@ -2352,3 +2351,7 @@ a.mention { font-weight: 500; text-decoration: none; color: var(--accent); }
 a.mention:hover { text-decoration: underline; }
 .mention-menu { position: fixed; z-index: 60; max-height: 340px; }
 .mention-menu .palette-list { padding-top: 4px; }
+
+/* Settings → Modules */
+.set-tag.bad { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.set-text > span.error-text { color: var(--bad); }

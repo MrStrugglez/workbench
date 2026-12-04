@@ -4,6 +4,9 @@
 // Once the board has drawn, each card's age in its column arrives (WB.flow).
 
 (() => {
+  WB.fill('rail', { id: 'board', label: 'Board', icon: 'board', group: 'work', order: 30,
+                    title: "Board: every ticket in a project, how it's moving, and tickets to pick up" });
+
   const PROJECT_KEY = 'workbench.boardProject';
   const REFRESH_MS = 60000;
   const state = { element: null, projects: [], project: null, data: null, who: 'all', filter: '', busy: new Set(), timer: 0, call: 0, ages: null };

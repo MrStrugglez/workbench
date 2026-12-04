@@ -137,6 +137,16 @@ def note(found):
     return 'The user mentions these in their message:\n\n' + '\n\n'.join(text for _, text in found)
 
 
+def incoming(app, body):
+    """What a message's @ mentions stand for: (refs kept with the message, a note told to Claude before its text)."""
+    found = checked(app, body.get('refs')) if (body.get('text') or '').strip() else []
+    return [ref for ref, _ in found], note(found)
+
+
+def fills(app):
+    return {'chat.incoming': lambda body: incoming(app, body)}
+
+
 def routes(app):
     files = Files()
 

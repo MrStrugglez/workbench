@@ -180,6 +180,10 @@ def pick_folder(prompt):
     return result.stdout.strip().rstrip('/') or None
 
 
+def fills(app):
+    return {'files.roots': lambda: list(app.repos.folders_by_project())}
+
+
 def routes(app):
     repos = app.repos
     return {

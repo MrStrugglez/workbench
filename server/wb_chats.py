@@ -20,16 +20,14 @@ PERMISSION_MODES = ('default', 'manual', 'acceptEdits', 'auto', 'plan')
 TOOL_RESULT_LIMIT = 4000
 TOOL_INPUT_LIMIT = 20000
 STRIPPED_ENV_PREFIXES = ('CLAUDE_CODE_', 'CLAUDE_PLUGIN_', 'CLAUDECODE', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PID')
-# Answering colleagues on GitLab is the user's alone: ticket chats can't post, resolve, approve or edit there. glab is
-# blocked whole (Workbench gives them the ticket itself), and they run with an empty glab config and no GitLab token in
-# their environment, so a command that slips past the rules (bash -c, curl) has no sign-in to use.
-# General chats may use glab (filing a ticket from an investigation, say), but every call asks you, whatever the
-# permission mode, and can't be allowed for good.
+# Answering colleagues on GitLab is the user's alone. A scope's `gitlab` (wb_scopes) says how its chats may use it:
+# 'kept' (ticket chats) can't post, resolve, approve or edit there: glab is blocked whole (Workbench gives them the
+# ticket itself), and they run with an empty glab config and no GitLab token in their environment, so a command that
+# slips past the rules (bash -c, curl) has no sign-in to use. 'asks' (general chats) may use glab (filing a ticket from
+# an investigation, say), but every call asks you, whatever the permission mode, and can't be allowed for good.
 GITLAB_TOOLS = ('Bash(glab:*)', 'Bash(/opt/homebrew/bin/glab:*)', 'Bash(/usr/local/bin/glab:*)', 'mcp__gitlab')
 GITLAB_TOKEN_ENV = ('GITLAB_TOKEN', 'GITLAB_ACCESS_TOKEN', 'GITLAB_PRIVATE_TOKEN', 'OAUTH_TOKEN', 'GLAB_')
 NO_GLAB_CONFIG = os.path.join(tempfile.gettempdir(), 'workbench-no-glab')
-KEPT_FROM_GITLAB = ('ticket',)
-ASKS_FOR_GITLAB = ('general',)
 ALWAYS_ASK_GITLAB = json.dumps({'permissions': {'ask': list(GITLAB_TOOLS)}})
 
 
@@ -204,10 +202,11 @@ class Chat:
                 '--permission-prompt-tool', 'stdio', '--permission-prompts', 'host',
                 '--append-system-prompt', self.instructions(),
                 '--name', self.meta['title']]
-        kept_from_gitlab = wb_scopes.name_of(self.meta) in KEPT_FROM_GITLAB
+        gitlab = wb_scopes.spec(wb_scopes.name_of(self.meta)).get('gitlab')
+        kept_from_gitlab = gitlab == 'kept'
         if kept_from_gitlab:
             args += ['--disallowedTools', *GITLAB_TOOLS]
-        if wb_scopes.name_of(self.meta) in ASKS_FOR_GITLAB:
+        if gitlab == 'asks':
             args += ['--settings', ALWAYS_ASK_GITLAB]
         args += ['--resume', self.id] if self.meta.get('started') else ['--session-id', self.id]
         if self.meta.get('mode', 'default') != 'default':
@@ -396,7 +395,7 @@ class ChatManager:
                scope='ticket'):
         """A new chat, or (with chat_id, started and history) an existing Claude Code session taken over. `facts` (the
         ticket, the clones) go into the chat's system prompt after its scope's part, so Claude knows them without being told.
-        `scope` names its kind in wb_scopes: 'ticket', 'workbench' or 'general'."""
+        `scope` names its kind in wb_scopes (core's 'workbench', or one the chat.scopes slot brought)."""
         if not wb_scopes.is_known(scope):
             raise ValueError(f'No such chat scope: {scope}')
         meta = {'id': chat_id or str(uuid.uuid4()), 'ticket': ticket_key, 'cwd': cwd, 'title': title,

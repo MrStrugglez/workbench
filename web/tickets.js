@@ -2,7 +2,6 @@
 // Claude chat on it is working or waiting for you.
 
 (() => {
-  const CHATS_POLL_MS = 4000;
   const TICKETS_REFRESH_MS = 120000;
   const REVIEW_STATES_DELAY_MS = 800;
   const HEX_COLOUR = /^#[0-9a-fA-F]{3,8}$/;
@@ -13,6 +12,16 @@
   };
 
   let filter = '';
+
+  // The home view; its layout (the list, the ticket, the chat) lives in the frame and keeps running while hidden.
+  // #tickets goes back to the ticket you were on.
+  WB.fill('rail', { id: 'tickets', label: 'Tickets', icon: 'tickets', group: 'work', order: 20, title: 'Tickets: work, review and ship',
+                    heading: '', hash: ['t/'], home: true, keepAlive: true, restore: () => WB.state.lastTicketHash });
+
+  function rememberTicket() {
+    if (location.hash.startsWith('#t/')) WB.state.lastTicketHash = location.hash;
+  }
+  window.addEventListener('hashchange', rememberTicket);
 
   WB.mrBadge = (mr) => {
     if (!mr) return '<span class="badge none">No MR</span>';
@@ -50,6 +59,8 @@
       WB.select(WB.state.tickets[0]);
     }
     render();
+    const count = WB.state.tickets.length;
+    WB.rail.count('tickets', count, 'quiet', `${count} open ticket${count === 1 ? '' : 's'} assigned to you`);
     WB.emit('tickets-loaded');
   }
   WB.reloadTickets = () => loadTickets(true);
@@ -76,15 +87,13 @@
     });
   }
 
-  async function loadChats() {
-    try {
-      const chats = await WB.api('/api/chats');
-      const changed = JSON.stringify(chats.map((c) => [c.id, c.state, c.waiting])) !== JSON.stringify(WB.state.chats.map((c) => [c.id, c.state, c.waiting]));
-      WB.state.chats = chats;
-      WB.emit('chats-loaded', chats);
-      if (changed) render();
-    } catch {
-    }
+  // Each ticket's chat badge: drawn again when a chat starts, stops, or starts or stops waiting for you.
+  let chatsSeen = '';
+  function onChats(chats) {
+    const seen = JSON.stringify(chats.map((c) => [c.id, c.state, c.waiting]));
+    if (seen === chatsSeen) return;
+    chatsSeen = seen;
+    render();
   }
 
   function render() {
@@ -262,16 +271,15 @@
     WB.$('ticket-list').addEventListener('change', (event) => {
       if (event.target.classList.contains('branch-select')) switchBranch(event.target);
     });
+    rememberTicket();
     WB.route();
     loadTickets(true);
-    loadChats();
-    setInterval(loadChats, CHATS_POLL_MS);
     setInterval(() => {
       if (!document.hidden) loadTickets(true);
     }, TICKETS_REFRESH_MS);
   });
   WB.on('ticket-selected', render);
-  WB.on('chats-changed', loadChats);
+  WB.on('chats-loaded', onChats);
   WB.on('tickets-loaded', loadProjects);
   WB.on('tickets-loaded', loadReviewStates);
   WB.on('review-changed', (key) => key && loadReviewStatesSoon(key));

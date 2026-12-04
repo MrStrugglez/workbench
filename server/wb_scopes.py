@@ -1,13 +1,12 @@
 """Chat scopes: the kinds of chat Workbench runs. Each says what its chats are for and what they may change; a chat
-keeps its scope's name, so the page can show any chat's scope. A new kind of chat starts as a new entry here.
+keeps its scope's name, so the page can show any chat's scope. Core has the Workbench chat; other kinds come from
+the chat.scopes slot, set here at start-up with register().
 
 What a chat is told on top of Claude Code's own prompt comes in parts: what every chat is told, what its scope's chats
 are told, and the facts filled in for that one chat (its ticket, the clones). The first two can be rewritten from
 Settings or a chat's scope card; rewrites are kept in config.json as `scopeTexts` and used whenever a chat starts."""
 
 import wb_control
-import wb_general
-import wb_reviews
 
 EVERY = 'every'
 EVERY_TOLD = """You are running inside Workbench, a local app where the user works through their GitLab tickets with Claude.
@@ -15,24 +14,42 @@ The user reads your replies on its page and answers your permission prompts and 
 terminal. Keep replies short. When you need a decision, use AskUserQuestion. Write file references in backticks, as
 `path/to/file:line`: the page makes them links."""
 
-TICKET_TOLD = """Work on the branch that's checked out and stay on it. Don't commit or push unless asked: the user commits,
-pushes and opens the merge request from Workbench.
-
-""" + wb_reviews.HOW_TO_ANSWER
-
-SCOPES = {
-    'ticket': {'label': 'Ticket', 'purpose': "Works on one ticket, on the ticket's branch in its own worktree (or in your clone).",
-               'access': 'edits', 'accessNote': "Changes files in the ticket's worktree (or your clone), asking as the permission mode says.",
-               'runsIn': "The ticket's worktree, or your clone", 'told': TICKET_TOLD,
-               'facts': "the ticket's number, title, link, branch and description, and its related tickets and merge requests"},
+# What Settings and a chat's scope card show of a scope. A scope may also have `folder()` (where its new chats start),
+# `check_send(chat)` (raises when its chat can't take a message now) and `gitlab`: 'kept' (no glab at all) or 'asks'
+# (each glab call asks you).
+SHOWN = ('label', 'purpose', 'access', 'accessNote', 'runsIn', 'told', 'facts')
+CORE = {
     'workbench': {'label': 'Workbench', 'purpose': 'Changes Workbench itself.',
                   'access': 'edits', 'accessNote': "Changes Workbench's files, asking as the permission mode says.",
-                  'runsIn': 'The Workbench folder', 'told': wb_control.CONTEXT, 'facts': ''},
-    'general': {'label': 'Chat', 'purpose': 'Questions and lookups across all your repos, or about anything else.',
-                'access': 'asks first', 'accessNote': 'Reads every clone; told to ask you before changing any repo. Each glab call asks you.',
-                'runsIn': 'The general chat folder', 'told': wb_general.GUIDANCE,
-                'facts': 'the list of local clones and their folders'},
+                  'runsIn': 'The Workbench folder', 'told': wb_control.CONTEXT, 'facts': '',
+                  'folder': lambda: wb_control.ROOT},
 }
+# The kinds of chat: core's, then those the chat.scopes slot brings (register), each with what chat.told adds to it.
+SCOPES = dict(CORE)
+# Chats from before scopes were saved have none: those were all ticket chats.
+UNSCOPED = 'ticket'
+
+
+def register(scopes, told):
+    """Sets the kinds of chat to core's plus `scopes` ({name: spec}), with `told` ({name: [more words]}) added to
+    what each one's chats are told."""
+    SCOPES.clear()
+    SCOPES.update(CORE)
+    SCOPES.update(scopes)
+    for name, more in told.items():
+        if name in SCOPES:
+            SCOPES[name] = {**SCOPES[name], 'told': '\n\n'.join([SCOPES[name]['told'], *more])}
+
+
+def spec(name):
+    """A scope's spec; a chat of a kind that's gone (its module is off) gets a stand-in, so it can still be shown."""
+    return SCOPES.get(name) or {'label': name.capitalize(), 'purpose': 'From a module that is off.', 'access': 'off',
+                                'accessNote': "Its module is off, so this chat can't carry on.", 'runsIn': '',
+                                'told': '', 'facts': ''}
+
+
+def shown(name):
+    return {key: spec(name).get(key, '') for key in SHOWN}
 
 
 def is_known(name):
@@ -44,12 +61,11 @@ def is_editable(part):
 
 
 def name_of(meta):
-    """Chats from before scopes were saved have none: those were all ticket chats."""
-    return meta.get('scope') or 'ticket'
+    return meta.get('scope') or UNSCOPED
 
 
 def default_text(part):
-    return EVERY_TOLD if part == EVERY else SCOPES[part]['told']
+    return EVERY_TOLD if part == EVERY else spec(part)['told']
 
 
 def text(part, edits):
@@ -57,7 +73,7 @@ def text(part, edits):
 
 
 def label(part):
-    return 'Every chat' if part == EVERY else f"{SCOPES[part]['label']} chats"
+    return 'Every chat' if part == EVERY else f"{spec(part)['label']} chats"
 
 
 def parts(meta, edits):
@@ -65,7 +81,7 @@ def parts(meta, edits):
     its facts together (`context`), as they were when it started."""
     name = name_of(meta)
     found = [{'part': EVERY, 'label': label(EVERY), 'text': text(EVERY, edits), 'edited': EVERY in edits}]
-    if 'facts' not in meta and name == 'ticket':
+    if 'facts' not in meta and name == UNSCOPED:
         meta = {**meta, 'facts': meta.get('context') or ''}  # a ticket chat's context was only ever its facts
     if 'facts' in meta:
         found.append({'part': name, 'label': label(name), 'text': text(name, edits), 'edited': name in edits})
@@ -82,16 +98,17 @@ def instructions(meta, edits):
 def describe(meta, edits):
     """One chat's scope as it really is: its kind, the folder it runs in and everything it's told, part by part."""
     name = name_of(meta)
-    return {'scope': name, **SCOPES[name], 'folder': meta['cwd'], 'ticket': meta.get('ticket'),
+    return {'scope': name, **shown(name), 'folder': meta['cwd'], 'ticket': meta.get('ticket'),
             'mode': meta.get('mode', 'default'), 'parts': parts(meta, edits)}
 
 
-def catalogue(edits, folders, counts):
+def catalogue(edits, counts):
     """Every scope for Settings, with what its chats are told now, where they run and how many there are."""
     every = {'part': EVERY, 'label': label(EVERY), 'purpose': "Told to every chat, before its scope's part.",
              'told': text(EVERY, edits), 'edited': EVERY in edits}
-    scopes = [{'scope': name, **scope, 'told': text(name, edits), 'edited': name in edits, 'folder': folders.get(name),
-               'chats': counts.get(name, 0)} for name, scope in SCOPES.items()]
+    scopes = [{'scope': name, **shown(name), 'told': text(name, edits), 'edited': name in edits,
+               'folder': scope['folder']() if 'folder' in scope else None, 'chats': counts.get(name, 0)}
+              for name, scope in SCOPES.items()]
     return {'every': every, 'scopes': scopes}
 
 
@@ -114,7 +131,7 @@ def redraft_prompt(part, current, note, edits):
         about = "This part is told to every chat, whatever it's for. Each chat's own scope adds its part after it."
         shared = ''
     else:
-        scope = SCOPES[part]
+        scope = spec(part)
         about = f"This part is told to every chat of one kind, {scope['label']}: {scope['purpose']}"
         if scope['facts']:
             about += f" Facts ({scope['facts']}) are added after it for each chat, so leave them out."

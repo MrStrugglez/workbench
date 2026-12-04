@@ -1,9 +1,11 @@
-// Settings, in three sections down the left:
+// Settings, in four sections down the left:
 //   Notifications  pop-ups when an agent needs you (popups.js) and Mac notifications
 //   Chats          the mode new chats start in, the general chat folder, and (folded away) what each kind of chat
 //                  is told (scope.js rewrites it)
 //   Repos          the GitLab server and your sign-in, the folders with your clones, and each clone with its
 //                  worktrees and the one setup every ticket's new worktree in it gets
+//   Modules        each module with what it does and keeps, to turn on or off (used from the next restart), any that
+//                  failed to load and why, and data left behind by modules that are off or gone, to move to the Trash
 // Nothing about this Mac is written into Workbench: folders and the GitLab server are worked out on each Mac.
 // Also registers the service worker that lets Chrome install Workbench as its own app.
 
@@ -12,12 +14,15 @@
     { id: 'notifications', label: 'Notifications', icon: 'bell' },
     { id: 'chats', label: 'Chats', icon: 'chat' },
     { id: 'repos', label: 'Repos', icon: 'branch' },
+    { id: 'modules', label: 'Modules', icon: 'modules' },
   ];
   const MODES = [['default', 'Your default mode'], ['auto', 'Auto'], ['acceptEdits', 'Accept edits'], ['plan', 'Plan']];
 
   // The macOS folder picker (opened by the server, since a page can't see real paths). Resolves to the chosen
   // folder, or null when cancelled.
   WB.pickFolder = async (prompt) => (await WB.api('/api/pick-folder', { prompt })).path;
+
+  const sizeText = (bytes) => (bytes < 1024 ? `${bytes} bytes` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`);
 
   const shortPath = (path, home) => (home && path && path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path);
 
@@ -33,7 +38,8 @@
       return;
     }
     // `open`: the folded parts left open, so they stay open when the page is drawn again.
-    const view = { section, config, setup: null, checking: false, otherHost: false, scopes: null, worktrees: null, loading: {}, open: new Set() };
+    const view = { section, config, setup: null, checking: false, otherHost: false, scopes: null, worktrees: null, modules: null,
+                   loading: {}, open: new Set() };
     const dialog = WB.dialog({ title: 'Settings', wide: true, bare: true, body: `<div class="settings">
       <nav class="settings-nav">${SECTIONS.map((s) => `<button type="button" data-section="${s.id}">${WB.icon(s.icon)}<span>${s.label}</span>
         <span class="settings-nav-alert" data-alert="${s.id}" hidden></span></button>`).join('')}
@@ -119,7 +125,39 @@
         </div>
         ${repoList()}`;
       },
+
+      modules: () => {
+        if (!view.modules) return `<h4>Modules</h4>${loading}`;
+        const { modules, restartNeeded, leftBehind } = view.modules;
+        return `
+        <h4>Modules</h4>
+        <p class="set-note">Each part of Workbench beyond its core can be turned off, and what it keeps stays. A change is
+          used from the next restart.</p>
+        ${restartNeeded ? `<div class="set-group">${row('Restart to apply', 'Modules were turned on or off since the server started.',
+          '<button class="button small primary" data-restart>Restart server</button>')}</div>` : ''}
+        <div class="set-group">
+          ${modules.map(moduleRow).join('') || `<div class="set-row muted small">None yet: Workbench's features are still built in,
+            and move into modules one at a time.</div>`}
+        </div>
+        ${leftBehind.length ? `<h5 class="set-head">Left behind</h5>
+          <p class="set-note">Data of modules that are off or gone. Nothing is deleted with a module; it stays until you move it to the Trash.</p>
+          <div class="set-group">${leftBehind.map((item) => row(`<code>${WB.esc(item.path)}</code>`,
+            `From ${WB.esc(item.title)}${item.installed ? ' (off)' : ' (removed)'} · ${sizeText(item.size)}`,
+            `<button class="button small" data-trash="${WB.esc(item.module)}" data-trash-path="${WB.esc(item.path)}">Move to Trash</button>`)).join('')}</div>` : ''}`;
+      },
     };
+
+    // Modules → one module: its switch, what it does, why it isn't running, and what it keeps.
+    function moduleRow(m) {
+      const trouble = m.state === 'failed' ? `<span class="set-tag bad">Didn't load</span>`
+        : m.state === 'blocked' ? '<span class="set-tag">Waiting on another</span>' : '';
+      const keeps = m.keeps.length ? `<span>Keeps ${m.keeps.map((k) => `<code>${WB.esc(k.path)}</code> (${sizeText(k.size)})`).join(', ')}</span>` : '';
+      const why = m.why ? `<span class="${m.state === 'failed' ? 'error-text' : ''}">${WB.esc(m.why)}</span>` : '';
+      return `<label class="set-row">
+        <span class="set-text"><strong>${WB.esc(m.title)} ${trouble}</strong><span>${WB.esc(m.about)}</span>${why}${keeps}</span>
+        <span class="set-control"><input type="checkbox" data-module="${WB.esc(m.name)}" ${m.savedOn ? 'checked' : ''}><span class="switch" aria-hidden="true"></span></span>
+      </label>`;
+    }
 
     // Chats → Advanced: each part of what chats are told, to rewrite.
     function toldList() {
@@ -187,6 +225,7 @@
       page.scrollTop = scroll;
       const failing = gitlabChecks(view.setup).filter((check) => !check.ok).length;
       dialog.element.querySelector('[data-alert="repos"]').hidden = !failing;
+      dialog.element.querySelector('[data-alert="modules"]').hidden = !view.modules?.modules.some((m) => m.state === 'failed');
     }
 
     async function check() {
@@ -236,6 +275,65 @@
     }
     const loadScopes = () => load('scopes', WB.loadScopes, { every: { part: 'every', label: 'Every chat', purpose: '', told: '' }, scopes: [] });
     const loadWorktrees = () => load('worktrees', () => WB.api('/api/worktrees'), { root: '', always: [], projects: [] });
+    const loadModules = () => load('modules', () => WB.api('/api/modules'), { modules: [], restartNeeded: false, leftBehind: [] });
+
+    // What else turns on or off with a module: what it needs (on), or what needs it (off), among those saved as on.
+    function goingWith(name, on) {
+      const { modules } = view.modules;
+      const found = new Set();
+      const stack = [name];
+      while (stack.length) {
+        const current = stack.pop();
+        const next = on ? modules.find((m) => m.name === current)?.needs || []
+          : modules.filter((m) => m.needs.includes(current)).map((m) => m.name);
+        for (const other of next) {
+          const module = modules.find((m) => m.name === other);
+          if (module && module.savedOn !== on && !found.has(other)) {
+            found.add(other);
+            stack.push(other);
+          }
+        }
+      }
+      return [...found].map((other) => modules.find((m) => m.name === other).title);
+    }
+
+    async function switchModule(input) {
+      const name = input.dataset.module;
+      const on = input.checked;
+      const others = goingWith(name, on);
+      const apply = async () => {
+        view.modules = await WB.api('/api/modules/switch', { name, on });
+        render();
+      };
+      if (!others.length) return apply().catch((error) => { dialog.showError(error); render(); });
+      const title = view.modules.modules.find((m) => m.name === name).title;
+      WB.dialog({
+        title: on ? `Turn on ${title}?` : `Turn off ${title}?`,
+        body: `<p>${on ? `${WB.esc(title)} needs ${WB.esc(others.join(', '))}, so ${others.length === 1 ? 'it turns' : 'they turn'} on too.`
+          : `${WB.esc(others.join(', '))} ${others.length === 1 ? 'needs' : 'need'} ${WB.esc(title)}, so ${others.length === 1 ? 'it turns' : 'they turn'} off too.`}</p>
+          <p class="muted small">Nothing they keep is deleted. Used from the next restart.</p>`,
+        actions: [{ label: on ? 'Turn them on' : 'Turn them off', primary: true, run: apply }],
+      });
+      return render();
+    }
+
+    function trashData(button) {
+      const { trash: module, trashPath: path } = button.dataset;
+      WB.dialog({
+        title: 'Move it to the Trash?',
+        body: `<p>Moves <code>${WB.esc(path)}</code> from Workbench's data folder to the Trash. You can put it back from there.</p>`,
+        actions: [{
+          label: 'Move to Trash',
+          busyLabel: 'Moving…',
+          primary: true,
+          run: async () => {
+            await WB.api('/api/modules/trash', { module, path });
+            view.modules = null;
+            await loadModules();
+          },
+        }],
+      });
+    }
 
     async function saveWorktreeSetup(form) {
       const setup = { copy: form.elements.copy.value.split('\n'), setup: form.elements.setup.value };
@@ -287,6 +385,7 @@
 
     dialog.element.addEventListener('change', (event) => {
       const { target } = event;
+      if (target.dataset.module) return switchModule(target);
       if (target.dataset.toggle === 'popups') WB.popups.setEnabled(target.checked);
       if (target.dataset.toggle === 'notify') localStorage.setItem('workbench.notify', target.checked ? 'on' : 'off');
       if (target.matches('[data-mode]')) WB.setNewChatMode(target.value);
@@ -325,6 +424,8 @@
       if (target.dataset.openFolder) return WB.api('/api/folder/open', { path: target.dataset.openFolder, app: 'vscode' }).catch((error) => dialog.showError(error));
       if (target.dataset.removeWorktree) return removeWorktree(target.dataset.removeWorktree);
       if (target.hasAttribute('data-quit')) return quit(false);
+      if (target.hasAttribute('data-restart')) return WB.restartServer();
+      if (target.dataset.trash) return trashData(target);
       if (target.hasAttribute('data-recheck')) return check();
       if (target.hasAttribute('data-general-auto')) return save({ generalFolder: '' });
       if (target.hasAttribute('data-pick-general')) {
@@ -344,6 +445,7 @@
 
     render();
     check();
+    loadModules();
   }
   WB.openSettings = openSettings;
 

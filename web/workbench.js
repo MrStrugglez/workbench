@@ -13,6 +13,15 @@
 
   WB.reloadWorkbench = loadInfo;
 
+  WB.fill('rail', { id: 'workbench', label: 'Workbench', icon: 'wrench', group: 'bottom', title: 'Workbench: change this app' });
+  WB.fill('chat.places', {
+    id: 'workbench', view: 'workbench', label: 'Workbench', about: 'Workbench itself', icon: 'workbench',
+    placeholder: 'Ask Claude to change Workbench',
+    empty: () => `<div class="chat-empty"><p><strong>Change Workbench</strong></p>
+      <p class="muted small">Ask for a change below. Claude works in Workbench's own folder; when it's done, use Reload or Restart
+      on the left to see it.</p></div>`,
+  });
+
   async function loadInfo() {
     try {
       const info = await WB.api('/api/workbench');
@@ -28,7 +37,7 @@
 
   function updateBadge(info) {
     const changes = pending(info);
-    document.querySelector('.rail a[data-view="workbench"]')?.classList.toggle('has-changes', changes.page || changes.server || changes.app);
+    WB.rail.mark('workbench', 'has-changes', changes.page || changes.server || changes.app);
   }
 
   function renderChanges(info) {
@@ -57,7 +66,9 @@
     }
   }
 
-  // Applying changes
+  // Applying changes. Restarting is also how Settings → Modules applies a module turned on or off.
+
+  WB.restartServer = () => restart(false);
 
   async function restart(force) {
     try {

@@ -1,7 +1,13 @@
 // The chat panel: a Claude chat, live. Messages, tool calls with their results, permission prompts, Claude's
-// questions (AskUserQuestion) and plans to approve, all answered here. It serves the selected ticket in the Tickets
-// view, and the chats of a place without tickets (Workbench, the general Chat view): the panel moves there while that
-// view is open.
+// questions (AskUserQuestion) and plans to approve, all answered here. It serves one place at a time (a chat.places
+// fill: the Workbench view, the general Chat view, the selected ticket): the view that shows it borrows the panel from
+// its home in the frame (WB.borrowChat) and gives it back when it closes.
+//
+// A place is { id (its chats' scope), view, label, about, icon, placeholder (text, or (context) → text) } and, for
+// one that isn't simply its view's list of chats (`many`: the ticket place), its own context(chatId) → { key, chats,
+// folder, label }, owns(key), open(key), start(message) → chat id, and optional blocker(chatId), blockerAction(action),
+// empty(), canSend(), sent() and doneTitle(). Its view tells the panel when its chats came in ('place-loaded',
+// { scope }) or its key changed ('chat-place-cleared', scope).
 
 (() => {
   const STATES = {
@@ -20,32 +26,53 @@
     tools: new Map(),
     cards: new Map(),
     sent: [],
-    chosenByTicket: new Map(),
+    chosenByKey: new Map(),
     newChatMode: localStorage.getItem('workbench.chatMode') || 'default',
   };
 
   const log = () => WB.$('chat-log');
-  const NEW_CHAT = 'new';  // chosenByTicket's value when you pressed New chat and haven't sent yet
+  const NEW_CHAT = 'new';  // chosenByKey's value when you pressed New chat and haven't sent yet
   WB.activeChatId = () => chat.id;
 
-  // Where the panel is: the selected ticket's chats, or a place's own (null in the Tickets view).
+  // Places: a place that's one view's chats gets these, so it only has to say what it is.
+  function withDefaults(item) {
+    return {
+      context: () => {
+        const info = WB.state[item.id] || {};
+        return { key: item.id, chats: info.chats || [], folder: info.root, label: item.label };
+      },
+      owns: (key) => key === item.id,
+      open: () => {
+        if (location.hash === `#${item.view}`) return true;
+        location.hash = `#${item.view}`;
+        return false;
+      },
+      start: async (message) => (await WB.api(`/api/${item.id}/chat`, message)).chatId,
+      ...item,
+    };
+  }
 
-  const place = () => WB.CHAT_PLACES[WB.chatScope] || null;
+  const places = () => WB.slotItems('chat.places').map(withDefaults);
+  WB.chatPlace = (scope) => places().find((p) => p.id === scope) || null;
+  // The places that are one view's chats, by scope (the ticket place has a key per ticket, so it isn't here).
+  Object.defineProperty(WB, 'CHAT_PLACES', {
+    get: () => Object.fromEntries(places().filter((p) => !p.many).map((p) => [p.id, p])),
+  });
+
+  // Where the panel is: the place of the view holding it, or none while it's at home.
+  WB.chatScope = null;
+  const place = () => WB.chatPlace(WB.chatScope);
+  const ask = (name, ...args) => (place() ? WB.callFill('chat.places', place(), name, ...args) : undefined);
 
   function context() {
-    if (place()) {
-      const info = WB.state[WB.chatScope] || {};
-      return { key: WB.chatScope, chats: info.chats || [], repo: info.root, label: place().label };
-    }
-    const ws = WB.state.workspace;
-    const chats = ws?.chats || [];
-    const folder = chats.find((c) => c.id === chat.id)?.cwd || ws?.folder || ws?.repo;
-    return { key: WB.state.selectedKey, chats, repo: folder,
-             label: `#${WB.selectedTicket()?.iid ?? ''}` };
+    const found = ask('context', chat.id) || { key: null, chats: [], folder: null, label: '' };
+    return { ...found, repo: found.folder };
   }
 
   // Where the chat runs, for its scope chip (scope.js).
-  WB.chatWhere = () => ({ scope: place() ? WB.chatScope : 'ticket', folder: context().repo, chatId: chat.id });
+  WB.chatWhere = () => ({ scope: WB.chatScope, folder: context().repo, chatId: chat.id });
+  // Whether the panel is on screen (not at home, in a hidden view, or folded away).
+  WB.chatVisible = () => !!place() && !document.hidden && WB.$('chat').getClientRects().length > 0;
 
   // Choosing and connecting
 
@@ -67,31 +94,17 @@
     WB.renderScopeChip();
   }
 
-  // A ticket's chat stays in the folder it started in (the ticket's worktree or your clone), so it only takes messages
-  // while the ticket's branch is checked out there.
+  // A place can keep its chat from taking messages for now, saying why and offering a way out.
   function renderBlocker() {
-    const ws = WB.state.workspace;
-    const hasBranch = ws && (ws.localBranch || ws.remoteBranch);
-    const folder = ws?.chats.find((c) => c.id === chat.id)?.cwd;
-    const blocker = place() || !ws ? null
-      : !hasBranch ? { text: 'Start work first, so Claude has a branch to work on.', action: 'start', label: 'Start work' }
-        : !ws.folder ? { text: `${ws.branch} isn't checked out anywhere.`, action: 'worktree-open', label: 'Open worktree' }
-          : folder && folder !== ws.folder ? movedAway(ws, folder) : null;
+    const blocker = ask('blocker', chat.id) || null;
     const input = WB.$('chat-input');
+    const placeholder = place()?.placeholder;
     input.disabled = !!blocker;
-    input.placeholder = blocker ? blocker.text : place() ? place().placeholder : `Message Claude about ${context().label}`;
+    input.placeholder = blocker ? blocker.text : typeof placeholder === 'function' ? ask('placeholder', context()) : placeholder || 'Message Claude';
     WB.$('chat-blocker').innerHTML = blocker
       ? `<span>${WB.esc(blocker.text)}</span><button type="button" class="button small primary" data-blocker="${blocker.action}">${blocker.label}</button>`
       : '';
     WB.$('chat-blocker').hidden = !blocker;
-  }
-
-  function movedAway(ws, folder) {
-    if (ws.place === 'clone' && folder === ws.worktree?.path) {
-      return { text: 'The branch is in your clone, so this chat waits until you hand it back.', action: 'worktree-open', label: 'Hand back to Claude' };
-    }
-    return { text: `This chat worked in ${folder.split('/').pop()}, and the branch is in ${ws.place === 'clone' ? 'your clone' : 'its worktree'} now.`,
-             action: 'new-chat', label: 'New chat there' };
   }
 
   function when(millis) {
@@ -118,7 +131,7 @@
     renderPicker();
     if (!id) return;
 
-    chat.chosenByTicket.set(context().key, id);
+    chat.chosenByKey.set(context().key, id);
     chat.source = new EventSource(`/api/chat/events?chat=${encodeURIComponent(id)}&after=0`);
     chat.source.onmessage = (message) => {
       const event = JSON.parse(message.data);
@@ -157,18 +170,7 @@
   }
 
   function emptyState() {
-    if (WB.chatScope === 'workbench') {
-      return `<div class="chat-empty"><p><strong>Change Workbench</strong></p>
-        <p class="muted small">Ask for a change below. Claude works in Workbench's own folder; when it's done, use Reload or Restart
-        on the left to see it.</p></div>`;
-    }
-    if (place()?.empty) return place().empty();
-    const ticket = WB.selectedTicket();
-    return `<div class="chat-empty">
-      <p><strong>No chat yet${ticket ? ` for #${ticket.iid}` : ''}.</strong></p>
-      <p class="muted small">Start work from the ticket, or write below: your first message starts a chat in the ticket's clone.
-      Reviews you send to Claude from the Changes or Review tab arrive here.</p>
-    </div>`;
+    return ask('empty') || '<div class="chat-empty"><p><strong>No chat yet.</strong></p></div>';
   }
 
   // Events
@@ -204,7 +206,7 @@
         append(`<div class="turn-end">${event.isError ? 'Stopped' : 'Done'}${event.durationMs ? ` · ${Math.round(event.durationMs / 1000)}s` : ''}</div>`);
         if (isLive) {
           WB.emit('chat-turn-ended');
-          WB.notify('Claude is done', place() ? place().label : WB.selectedTicket()?.title || '');
+          WB.notify('Claude is done', ask('doneTitle') || place()?.label || '');
         }
         break;
       default: break;
@@ -476,36 +478,29 @@
 
   // A message sent while the first one is still starting a new chat waits for it and goes to that chat.
   let starting = null;
-  async function startChat(ticket, text, images, refs) {
-    if (place()) {
-      const scope = WB.chatScope;
-      const { chatId } = await WB.api(`/api/${scope}/chat`, { text, images, refs, mode: chat.newChatMode });
-      connect(chatId);
-      WB.emit('place-chat-started', scope);
-    } else {
-      const { chatId } = await WB.api('/api/chat/new', WB.ticketBody(ticket, { text, images, refs, mode: chat.newChatMode }));
-      connect(chatId);
-      WB.reloadWorkspace();
-    }
+  async function startChat(text, images, refs) {
+    const scope = WB.chatScope;
+    const chatId = await place().start({ text, images, refs, mode: chat.newChatMode });
+    connect(chatId);
+    WB.emit('place-chat-started', scope);
   }
 
   // `images` are ids of pasted images (images.js) to send with the text; `refs` its @ mentions (mentions.js).
   WB.sendToChat = async (text, images = [], refs = []) => {
-    const ticket = WB.selectedTicket();
-    if ((!text.trim() && !images.length) || (!place() && !ticket)) return;
+    if ((!text.trim() && !images.length) || !place() || ask('canSend') === false) return;
     try {
       if (!chat.id && starting) await starting.catch(() => {});
       if (chat.id) {
         await WB.api('/api/chat/send', { chatId: chat.id, text, images, refs });
       } else {
-        starting = startChat(ticket, text, images, refs);
+        starting = startChat(text, images, refs);
         try {
           await starting;
         } finally {
           starting = null;
         }
       }
-      if (!place()) WB.togglePanel('chat', false);
+      ask('sent');
     } catch (error) {
       WB.toast(WB.esc(error.message), 'error');
       throw error;
@@ -543,11 +538,7 @@
       }
     });
     WB.$('chat-stop').addEventListener('click', () => WB.api('/api/chat/stop', { chatId: chat.id }).catch(() => undefined));
-    WB.$('chat-new').addEventListener('click', () => {
-      connect(null);
-      chat.chosenByTicket.set(context().key, NEW_CHAT);
-      WB.$('chat-input').focus();
-    });
+    WB.$('chat-new').addEventListener('click', WB.newChat);
     WB.$('chat-picker').addEventListener('change', (event) => {
       const value = event.target.value;
       connect(value || null);
@@ -563,8 +554,8 @@
     log().addEventListener('click', onLogClick);
     WB.$('chat-blocker').addEventListener('click', (event) => {
       const action = event.target.dataset.blocker;
-      if (action === 'new-chat') WB.$('chat-new').click();
-      else if (action) WB.runWorkspaceAction(action);
+      if (action === 'new-chat') WB.newChat();
+      else if (action) ask('blockerAction', action);
     });
     log().addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && event.target.classList.contains('deny-note')) {
@@ -574,8 +565,21 @@
     });
   });
 
-  // Another view (the agent map) opens one chat: its ticket (or place) first, then that chat once its list is in.
-  // target: { key: '<projectId>-<iid>' or a place's scope, chatId }
+  // A new chat in the panel's place, started by the first message (the + button, and the palette's New chat).
+  WB.newChat = () => {
+    if (!place()) return;
+    connect(null);
+    chat.chosenByKey.set(context().key, NEW_CHAT);
+    WB.$('chat-input').focus();
+  };
+
+  // Shows a chat of the panel's place that was just started elsewhere (Start work).
+  WB.connectChat = (id) => {
+    if (id !== chat.id) connect(id);
+  };
+
+  // Another view (the agent map) opens one chat: its place (and ticket) first, then that chat once its list is in.
+  // target: { key: a place's scope or a key it owns ('<projectId>-<iid>'), chatId }
   WB.newChatMode = () => chat.newChatMode;
   WB.setNewChatMode = (mode) => {
     chat.newChatMode = mode;
@@ -586,16 +590,8 @@
   WB.openChat = (target) => {
     chat.pending = target;
     WB.togglePanel('chat', false);
-    const at = WB.CHAT_PLACES[target.key];
-    if (at) {
-      if (location.hash !== `#${at.view}`) location.hash = `#${at.view}`;
-      else applyPending();
-      return;
-    }
-    const [projectId, iid] = target.key.split('-');
-    const hash = `#t/${projectId}/${iid}`;
-    if (location.hash !== hash) location.hash = hash;
-    if (WB.state.workspace?.key === target.key) applyPending();
+    const at = places().find((p) => WB.callFill('chat.places', p, 'owns', target.key));
+    if (at && WB.callFill('chat.places', at, 'open', target.key)) applyPending();
   };
 
   function applyPending() {
@@ -612,67 +608,55 @@
     return false;
   }
 
-  WB.on('ticket-selected', () => {
-    if (place()) return;
+  function disconnect() {
     chat.source?.close();
+    chat.source = null;
     chat.id = null;
     log().innerHTML = '';
     setState(null);
+  }
+
+  // The place's key changed (another ticket): its chats come with its next 'place-loaded'.
+  WB.on('chat-place-cleared', (scope) => {
+    if (scope === WB.chatScope) disconnect();
   });
 
-  // The panel moved between the Tickets view and a place: show that place's chosen (or latest) chat.
+  // The panel moved to another place: show that place's chosen (or latest) chat.
   WB.on('chat-scope-changed', () => {
+    if (!place()) return disconnect();
     if (applyPending()) return;
     const { key, chats } = context();
-    const wanted = chat.chosenByTicket.get(key);
+    const wanted = chat.chosenByKey.get(key);
     const next = wanted === NEW_CHAT ? null : chats.find((c) => c.id === wanted) || chats[0];
     connect(next ? next.id : null);
   });
 
-  // The panel lives in the Tickets view; a place's view borrows it while open.
-  let home = null;
+  // The panel's home is in the frame; a view borrows it while open, and gives it back when it closes. Something
+  // else may take it then ('chat-returned'); if nothing does, it rests at home with no place.
   WB.borrowChat = (slot, scope) => {
-    const panel = WB.$('chat');
-    home = { parent: panel.parentNode, next: panel.nextSibling };
-    slot.append(panel);
+    slot.append(WB.$('chat'));
     WB.chatScope = scope;
     WB.emit('chat-scope-changed');
   };
 
   WB.returnChat = () => {
-    const panel = WB.$('chat');
-    if (home) home.parent.insertBefore(panel, home.next);
-    home = null;
-    WB.chatScope = 'ticket';
-    WB.emit('chat-scope-changed');
+    WB.$('chat-home').append(WB.$('chat'));
+    WB.chatScope = null;
+    WB.emit('chat-returned');
+    if (!WB.chatScope) WB.emit('chat-scope-changed');
   };
 
-  // A place's chat list came in (its view polls it): { scope, info }.
-  WB.on('place-loaded', ({ scope, info }) => {
+  // The place's chat list came in: keep the chat you chose, or show its latest.
+  WB.on('place-loaded', ({ scope }) => {
     if (WB.chatScope !== scope) return;
     if (applyPending()) return;
-    if (chat.id && info.chats.some((c) => c.id === chat.id)) return renderPicker();
-    if (!chat.id && info.chats.length && chat.chosenByTicket.get(scope) !== NEW_CHAT) return connect(info.chats[0].id);
-    renderPicker();
-  });
-
-  WB.on('workspace-loaded', (ws) => {
-    if (place()) return;
-    if (applyPending()) return;
-    const chats = ws.chats || [];
-    const wanted = chat.chosenByTicket.get(ws.key);
+    const { key, chats } = context();
+    const wanted = chat.chosenByKey.get(key);
     if (!chat.id && wanted === NEW_CHAT) return renderPicker();
     if (chat.id && (chats.some((c) => c.id === chat.id) || wanted === chat.id)) return renderPicker();
     const next = chats.find((c) => c.id === wanted) || chats[0];
-    if (next) connect(next.id);
-    else if (!chat.id) connect(null);
-    else renderPicker();
-  });
-
-  WB.on('chat-started', (id) => {
-    if (place()) return;
-    WB.togglePanel('chat', false);
-    if (id !== chat.id) connect(id);
-    WB.reloadWorkspace();
+    if (next) return connect(next.id);
+    if (!chat.id && !log().children.length) return connect(null);
+    return renderPicker();
   });
 })();

@@ -21,13 +21,13 @@
   // label; `aside` (a time) sits at the end of the hint line and is never cut short.
 
   function views() {
-    return [...document.querySelectorAll('.rail a[data-view]')].map((link) => ({
-      id: `view:${link.dataset.view}`,
+    return WB.rail.items().map((item) => ({
+      id: `view:${item.id}`,
       group: 'Views',
-      icon: link.querySelector('use')?.getAttribute('href')?.replace('#i-', '') || 'forward',
-      label: link.querySelector('.rail-label')?.textContent.trim() || link.dataset.view,
-      hint: (link.title.split(':')[1] || '').trim(),
-      run: () => { location.hash = link.getAttribute('href'); },
+      icon: item.icon || 'forward',
+      label: item.label,
+      hint: ((item.title || '').split(':')[1] || '').trim(),
+      run: () => { location.hash = `#${item.id}`; },
     }));
   }
 
@@ -77,9 +77,9 @@
     const list = [
       { id: 'settings', label: 'Settings', icon: 'settings', run: () => WB.openSettings() },
       { id: 'new-general-chat', label: 'New chat', hint: 'An everyday chat, about any repo or none', icon: 'chat',
-        run: () => whenView('chat', () => WB.$('chat-new').click()) },
+        run: () => whenView('chat', WB.newChat) },
       { id: 'new-workbench-chat', label: 'New Workbench chat', hint: 'Ask Claude to change Workbench', icon: 'wrench',
-        run: () => whenView('workbench', () => WB.$('chat-new').click()) },
+        run: () => whenView('workbench', WB.newChat) },
       { id: 'reload-tickets', label: 'Reload tickets', hint: 'From GitLab', icon: 'refresh', run: () => WB.reloadTickets() },
     ];
     const ticket = WB.selectedTicket();
@@ -112,7 +112,7 @@
     WB.openTicket(ticket.projectId, ticket.iid);
     whenView('tickets', () => {
       WB.togglePanel('chat', false);
-      WB.$('chat-new').click();
+      WB.newChat();
     });
   }
 

@@ -49,6 +49,16 @@ class BootTest(unittest.TestCase):
                 self.assertNotEqual(status, 500, f'{path}: {answer}\n{self.server.output()}')
                 self.assertFalse(status == 404 and answer.get('error') == ROUTER_NOT_FOUND, f'{path} is missing')
 
+    def test_modules_are_listed(self):
+        status, body = self.server.get('/api/modules')
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(json.loads(body)), ['leftBehind', 'modules', 'restartNeeded'])
+
+    def test_the_page_has_its_module_parts_filled_in(self):
+        page = self.server.get('/')[1].decode('utf-8')
+        self.assertIn('window.WB_MODULES = [', page)
+        self.assertNotIn('<!-- modules:', page)
+
     def test_tickets_come_from_the_offline_glab(self):
         status, body = self.server.get('/api/tickets')
         self.assertEqual(status, 200)
