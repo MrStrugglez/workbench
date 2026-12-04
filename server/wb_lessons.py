@@ -101,7 +101,7 @@ Reply with only a JSON array, no code fence: [{{"line": "- ...", "why": "one sho
 
 The comments:
 {comments}"""
-    answer = one_shot(prompt, repo or app.general.folder(), 'sonnet', 'the lessons')
+    answer = one_shot(prompt, repo or app.repos.spare_folder(), 'sonnet', 'the lessons')
     try:
         items = json.loads(answer[answer.find('['):answer.rfind(']') + 1])
     except ValueError:

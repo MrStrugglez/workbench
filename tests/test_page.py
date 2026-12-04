@@ -22,7 +22,7 @@ AT_ONCE = 3
 TICKET_HASH = 't/101/7'
 # Where the chat panel is, and whose chats it shows.
 CHAT_PROBE = ("({ scope: WB.chatScope, pane: document.getElementById('chat').closest('[data-pane]')?.dataset.pane || 'home' })")
-CHAT_HELD_BY = {'chat': {'scope': 'general', 'pane': 'chat'}, 'workbench': {'scope': 'workbench', 'pane': 'workbench'}}
+CHAT_HELD_BY = {'general': {'scope': 'general', 'pane': 'general'}, 'workbench': {'scope': 'workbench', 'pane': 'workbench'}}
 
 
 def build_page_check():

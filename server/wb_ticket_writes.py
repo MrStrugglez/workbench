@@ -39,7 +39,7 @@ def ticket_draft(app, body):
         'LABELS: <up to 3 of the labels above, comma separated, or nothing>\n'
         '---\n<the description in Markdown>'
     )
-    reply = one_shot(prompt, app.repos.by_project().get(project) or app.general.folder(), 'sonnet', 'the ticket')
+    reply = one_shot(prompt, app.repos.by_project().get(project) or app.repos.spare_folder(), 'sonnet', 'the ticket')
     head, _, description = reply.partition('\n---')
     fields = {key: value.strip() for key, value in TICKET_LINE.findall(head)}
     suggested = [name.strip() for name in fields.get('LABELS', '').split(',')]
@@ -86,7 +86,7 @@ def testing_draft(app, body):
     description = clean_description(wb_testing.without_steps(ticket['description']))[:TICKET_CONTEXT_LIMIT]
     prompt = wb_testing.prompt({**ticket, 'description': description}, (workspace['mr'] or {}).get('description'),
                                commits, patch)
-    reply = one_shot(prompt, workspace['folder'] or repo or app.general.folder(), 'sonnet', 'the testing steps')
+    reply = one_shot(prompt, workspace['folder'] or repo or app.repos.spare_folder(), 'sonnet', 'the testing steps')
     steps = wb_testing.section(reply)
     if not steps:
         raise Conflict(f'Claude answered with something other than testing steps: {reply[:300]}')

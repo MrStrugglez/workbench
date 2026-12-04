@@ -5,6 +5,7 @@ from datetime import date, datetime, time as dtime
 
 import wb_control
 import wb_git
+import wb_scopes
 import wb_usage
 from wb_tickets import ticket_for
 
@@ -59,9 +60,9 @@ def work_label(app, tickets):
     def label(session):
         chat = app.chats.get(session.get('id') or '')
         if chat:
-            place = {'workbench': 'Workbench', 'general': 'Chat'}.get(chat.meta.get('scope'))
-            if place:
-                return place
+            scope = chat.meta.get('scope')
+            if wb_scopes.is_known(scope) and not chat.meta.get('ticket'):
+                return wb_scopes.spec(scope)['label']
             if chat.meta.get('ticket'):
                 return ticket_label(chat.meta['ticket']) or chat.meta['title']
         cwd = (session.get('cwd') or '').rstrip('/')

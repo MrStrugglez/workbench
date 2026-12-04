@@ -11,8 +11,9 @@ import subprocess
 import sys
 
 import wb_modules
+import wb_shared
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = wb_shared.ROOT
 WEB = os.path.join(ROOT, 'web')
 LOG_TAIL_BYTES = 200000
 BUILD_TIMEOUT_SECONDS = 300

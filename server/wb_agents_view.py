@@ -5,6 +5,7 @@ import os
 import time
 
 import wb_agents
+import wb_scopes
 from wb_shared import NotFound, Raw
 from wb_tickets import ticket_for
 
@@ -19,13 +20,14 @@ def agents(app, window_ms):
              if a['id'] not in hidden and not (a['cwd'] or '').startswith(TEMP_FOLDERS)]
     project_of = app.repos.folders_by_project()
     tickets = app.tickets.loaded()
-    general = app.general.folder().rstrip('/')
+    claimed = wb_scopes.claimed_folders()
     for agent in found:
         agent['project'] = project_of.get(os.path.realpath(agent['cwd'] or '')) or project_of.get(agent['cwd'])
         chat = app.chats.get(agent['id'])
         if not chat:
-            if (agent['cwd'] or '').rstrip('/') == general:
-                agent['scope'] = 'general'  # started in the general chat folder (VS Code, the terminal): a Chat
+            scope = claimed.get((agent['cwd'] or '').rstrip('/'))
+            if scope:
+                agent['scope'] = scope  # started in a kind of chat's own folder (VS Code, the terminal): one of those
                 continue
             agent['ticket'] = ticket_for(tickets, agent['project'], agent['branch'])
             continue

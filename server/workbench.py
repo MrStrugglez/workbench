@@ -35,7 +35,6 @@ import wb_commits  # noqa: E402
 import wb_control  # noqa: E402
 import wb_dashboard  # noqa: E402
 import wb_flow  # noqa: E402
-import wb_general  # noqa: E402
 import wb_lessons  # noqa: E402
 import wb_loose  # noqa: E402
 import wb_modules  # noqa: E402
@@ -55,7 +54,7 @@ VERSION = 3
 # Features not yet moved into modules/. Each has routes(app), returning {'GET /api/x': handler(query), 'POST /api/y':
 # handler(body)}, and may have fills(app), returning {'slot name': function} (wb_slots), as a module's files do. A path
 # ending in * is a prefix; its handler finds the rest of the path in query['*'].
-FEATURES = (wb_general, wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
+FEATURES = (wb_worktree_actions, wb_tickets, wb_commits, wb_ticket_writes, wb_review_tabs,
             wb_board, wb_dashboard, wb_agents_view, wb_branch, wb_lessons, wb_loose, wb_flow,
             wb_ticket_cost, wb_control)
 WEB_FOLDER = os.path.join(os.path.dirname(SERVER_FOLDER), 'web')
@@ -70,7 +69,6 @@ def build_app(data):
     found (loaded with the route table)."""
     app = wb_app.App(data)
     app.repos = wb_clones.Clones(app)
-    app.general = wb_general.General(app)
     app.worktrees = wb_worktree_actions.Worktrees(app)
     app.tickets = wb_tickets.Tickets(app)
     app.review = wb_review_tabs.Review(app)

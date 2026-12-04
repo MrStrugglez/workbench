@@ -1,7 +1,7 @@
 // Settings, in sections down the left. Core's own:
 //   Notifications  Mac notifications, after the rows modules add (slot settings.rows.notifications)
-//   Chats          the mode new chats start in, the general chat folder, and (folded away) what each kind of chat
-//                  is told (scope.js rewrites it)
+//   Chats          the mode new chats start in, the rows modules add (slot settings.rows.chats), and (folded away)
+//                  what each kind of chat is told (scope.js rewrites it)
 //   Modules        each module with what it does and keeps, to turn on or off (used from the next restart), any that
 //                  failed to load and why, and data left behind by modules that are off or gone, to move to the Trash
 // and between them the sections modules add (slot settings.sections: { id, label, icon, order, open(kit) }).
@@ -106,22 +106,14 @@
             "When Claude finishes or needs you while Workbench isn't in front.")}
         </div>`,
 
-      chats: () => {
-        const c = view.config;
-        const chosen = Boolean(c.generalFolder);
-        return `
+      chats: () => `
         <h4>Chats</h4>
         <div class="set-group">
           ${row('New chats start in', "Change one chat's mode from its header.",
             select('data-mode', MODES, WB.newChatMode()), 'label')}
-          ${row(`General chat folder <span class="set-tag">${chosen ? 'Chosen' : 'Automatic'}</span>`,
-            `Where chats in the Chat view start. Pick the folder with your clones so Claude sees every repo.
-             <code title="${WB.esc(c.generalFolderNow)}">${short(c.generalFolderNow)}</code>`,
-            `<button class="button small" data-pick-general>Change…</button>
-             ${chosen ? '<button class="button small" data-general-auto>Use automatic</button>' : ''}${reveal(c.generalFolderNow)}`)}
+          ${filledRows('chats')}
         </div>
-        ${folded('told', 'Advanced: what chats are told', toldList())}`;
-      },
+        ${folded('told', 'Advanced: what chats are told', toldList())}`,
 
       modules: () => {
         if (!view.modules) return `<h4>Modules</h4>${loading}`;
@@ -314,7 +306,6 @@
     dialog.element.addEventListener('click', async (event) => {
       const target = event.target.closest('button');
       if (!target) return;
-      const c = view.config;
       if (target.dataset.section) {
         view.section = target.dataset.section;
         dialog.showError(null);
@@ -330,11 +321,6 @@
       if (target.hasAttribute('data-quit')) return quit(false);
       if (target.hasAttribute('data-restart')) return WB.restartServer();
       if (target.dataset.trash) return trashData(target);
-      if (target.hasAttribute('data-general-auto')) return save({ generalFolder: '' });
-      if (target.hasAttribute('data-pick-general')) {
-        const folder = await pick('Choose where general chats start (the folder that holds your clones)');
-        return folder ? save({ generalFolder: shortPath(folder, c.home) }) : undefined;
-      }
       offer('click', target);
       return undefined;
     });

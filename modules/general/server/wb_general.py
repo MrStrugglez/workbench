@@ -1,10 +1,10 @@
 """General chats: everyday questions that don't belong to a ticket. They run in the folder holding your clones (not
-in any one repo), so Claude can read every repo, and the agent map never ties them to a ticket or branch."""
+in any one repo), so Claude can read every repo, and the agent map never ties them to a ticket or branch. The folder
+comes from the repos module (its service); you can choose another in Settings → Chats."""
 
 import os
 
-import wb_control
-from wb_shared import Conflict
+from wb_shared import ROOT, Conflict
 
 
 def folder(roots, repos, chosen=''):
@@ -41,10 +41,11 @@ def facts(repos_by_project, workbench_root):
 class General:
     def __init__(self, app):
         self.app = app
+        self.repos = app.service('repos')
 
     def folder(self):
         config = self.app.config()
-        return folder(self.app.repos.roots(config), self.app.repos.by_project().values(), config.get('generalFolder', ''))
+        return folder(self.repos.roots(config), self.repos.by_project().values(), config.get('generalFolder', ''))
 
     def info(self):
         return {'root': self.folder(), 'chats': [chat.summary() for chat in self.app.chats.for_scope('general')]}
@@ -52,9 +53,16 @@ class General:
     def new_chat(self, body):
         text = (body.get('text') or '').strip()
         chat = self.app.chats.create(None, self.folder(), text[:60] or 'Chat', body.get('mode', 'default'),
-                                     facts=facts(self.app.repos.by_project(), wb_control.ROOT), scope='general')
+                                     facts=facts(self.repos.by_project(), ROOT), scope='general')
         self.app.deliver(chat, body)
         return {'chatId': chat.id}
+
+    def scope(self):
+        # claimsFolder: agents started outside Workbench in this folder (VS Code, the terminal) count as its chats.
+        return {'label': 'Chat', 'purpose': 'Questions and lookups across all your repos, or about anything else.',
+                'access': 'asks first', 'accessNote': 'Reads every clone; told to ask you before changing any repo. Each glab call asks you.',
+                'runsIn': 'The general chat folder', 'told': GUIDANCE, 'facts': 'the list of local clones and their folders',
+                'folder': self.folder, 'gitlab': 'asks', 'claimsFolder': True}
 
 
 def save_folder(changes, config):
@@ -65,19 +73,26 @@ def save_folder(changes, config):
         config['generalFolder'] = chosen
 
 
+_made = []
+
+
+def the_general(app):
+    """The one General of this server (this file is loaded once per start)."""
+    if not _made:
+        _made.append(General(app))
+    return _made[0]
+
+
 def fills(app):
-    scope = {'label': 'Chat', 'purpose': 'Questions and lookups across all your repos, or about anything else.',
-             'access': 'asks first', 'accessNote': 'Reads every clone; told to ask you before changing any repo. Each glab call asks you.',
-             'runsIn': 'The general chat folder', 'told': GUIDANCE, 'facts': 'the list of local clones and their folders',
-             'folder': app.general.folder, 'gitlab': 'asks'}
-    return {'chat.scopes': lambda: {'general': scope},
-            'settings.values': lambda: {'generalFolderNow': app.general.folder()},
+    general = the_general(app)
+    return {'chat.scopes': lambda: {'general': general.scope()},
+            'settings.values': lambda: {'generalFolderNow': general.folder()},
             'settings.save': save_folder,
-            'folders.shown': lambda: [app.general.folder()]}
+            'folders.shown': lambda: [general.folder()]}
 
 
 def routes(app):
-    general = app.general
+    general = the_general(app)
     return {
         'GET /api/general': lambda query: general.info(),
         'POST /api/general/chat': general.new_chat,

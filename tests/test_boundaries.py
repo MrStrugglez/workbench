@@ -23,19 +23,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULES = os.path.join(ROOT, 'modules')
 LIB = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'server', 'lib', '*.py'))}
 # Slots core offers (docs/restructure-plan.md, 3.5).
-CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
+CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications', 'settings.rows.chats', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
               'chat.told', 'chat.incoming', 'chat.replied', 'files.roots', 'settings.values', 'settings.save', 'folders.shown',
               'setup.checks'}
 # Feature files still in server/ and web/, waiting for their module's phase.
 NOT_YET_MOVED = {
     'server/wb_agents_view.py', 'server/wb_board.py', 'server/wb_branch.py', 'server/wb_clones.py', 'server/wb_commits.py',
     'server/wb_compare.py', 'server/wb_context.py', 'server/wb_dashboard.py', 'server/wb_flow.py',
-    'server/wb_general.py', 'server/wb_lessons.py', 'server/wb_loose.py',
+    'server/wb_lessons.py', 'server/wb_loose.py',
     'server/wb_review_tabs.py', 'server/wb_reviews.py',
     'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_cost.py', 'server/wb_ticket_writes.py',
     'server/wb_tickets.py', 'server/wb_worktree_actions.py', 'server/wb_worktrees.py',
     'web/agent-map.js', 'web/agents.js', 'web/boards.js', 'web/branch.js', 'web/changes.js', 'web/compare.js',
-    'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js', 'web/general.js',
+    'web/dashboard.js', 'web/diff-matches.js', 'web/diff-view.js', 'web/flow.js',
     'web/lessons.js', 'web/loose.js', 'web/review.js',
     'web/threads.js', 'web/ticket-chat.js', 'web/ticket-writes.js', 'web/tickets.js', 'web/workspace.js',
     'web/worktree-settings.js',
@@ -50,7 +50,7 @@ REACHES = {
 }
 # Features not yet moved hang on the core App (workbench.build_app) as app.<name>; a module's Python may reach one
 # only as listed here, (module, name), until that feature is a module it can name in "needs" and ask app.service() for.
-APP_FEATURES = {'repos', 'general', 'worktrees', 'tickets', 'review'}
+APP_FEATURES = {'repos', 'worktrees', 'tickets', 'review'}
 APP_REACHES = {('mentions', 'tickets')}
 APP_ATTRIBUTE = re.compile(r'\bapp\.([A-Za-z_]\w*)')
 WB_DEFINED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)\s*=(?!=)')

@@ -1,0 +1,16 @@
+{
+  "name": "general",
+  "title": "Chat",
+  "about": "Everyday chats that aren't about one ticket: questions and lookups across all your repos, or about anything else.",
+  "needs": ["repos"],
+  "fills": [],
+  "server": ["server/wb_general.py"],
+  "scripts": ["web/general.js"],
+  "styles": ["web/general.css"],
+  "views": [{ "id": "general", "label": "Chat", "icon": "chat", "group": "work", "order": 10, "hash": ["chat"],
+              "title": "Chat: questions that aren't about one ticket, across all your repos" }],
+  "routes": ["GET /api/general", "POST /api/general/chat"],
+  "offers": [],
+  "data": [],
+  "config": ["generalFolder"]
+}

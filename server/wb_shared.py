@@ -1,5 +1,5 @@
 """What workbench.py and the feature files beside it share: the errors the API answers with, a non-JSON answer (Raw),
-reading a ticket's ids from a request, comparing folders, and Claude Code's CLI (finding it, and one-shot drafts).
+Workbench's own folder (ROOT), reading a ticket's ids from a request, comparing folders, and Claude Code's CLI (finding it, and one-shot drafts).
 workbench.py runs as the main script, so feature files can't import it; they import these from here."""
 
 import os
@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLAUDE_CANDIDATES = ('~/.local/bin/claude', '~/.claude/local/claude', '/opt/homebrew/bin/claude', '/usr/local/bin/claude')
 NUMBER = re.compile(r'^\d{1,12}$')
 DRAFT_TIMEOUT_SECONDS = 240

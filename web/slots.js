@@ -6,8 +6,8 @@
 //   WB.renderSlot('ticket.header', container, ticket)   // each fill draws into its own child element
 //
 // Slots core offers: rail (the views, from modules' manifests and from features not yet moved), chat.places (where a
-// chat lives: its view, its chats, how a new one starts), settings.sections and settings.rows.notifications (sections
-// of Settings and rows in its Notifications, drawn by settings.js, which says what a fill gives), bar (buttons in the header bar, drawn by views.js), chat.sending (refs(textarea):
+// chat lives: its view, its chats, how a new one starts), settings.sections, settings.rows.notifications and settings.rows.chats (sections
+// of Settings and rows in its Notifications and Chats, drawn by settings.js, which says what a fill gives), bar (buttons in the header bar, drawn by views.js), chat.sending (refs(textarea):
 // what a message carries besides its text and images, drawn on by WB.sendingRefs) and chat.userText (html(text, refs):
 // a sent message drawn in the chat; the first fill that answers a string wins), both used by chat.js.
 // Modules that are on come in as window.WB_MODULES (put in by the server); their views fill the rail.
