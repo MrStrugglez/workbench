@@ -1,12 +1,14 @@
 """Moving a ticket's branch between folders (wb_worktrees does the git side): opening the ticket's worktree, lending
 its branch to your clone and back (lent.json remembers what the clone was on), switching the clone's branch, removing
 a worktree, and Settings' list of worktrees. A branch only moves out of a folder when Claude isn't working there and
-nothing there is uncommitted. Tickets reach it as its service."""
+nothing there is uncommitted. Tickets reach it as its service (opening and lending a ticket's branch are their routes)."""
 
 import os
 
 import wb_git
+import wb_gitlab
 import wb_worktrees
+from wb_gitlab import GitLabError
 from wb_shared import Conflict, NotFound
 
 
@@ -66,12 +68,9 @@ class Worktrees:
         wb_worktrees.copy_setup_files(repo, path, setup.get('copy', []))
         wb_worktrees.start_setup(path, setup.get('setup'), then)
 
-    def open_for_ticket(self, body):
-        """Puts the ticket's branch in its worktree: a new one, or back from the clone (which goes back to the branch it
-        was on before, else the target)."""
-        project_id, iid = int(body['projectId']), int(body['iid'])
-        ticket = self.app.tickets.ticket(project_id, iid)
-        workspace = self.app.tickets.require_repo(project_id, iid)
+    def open_for(self, workspace, iid, project):
+        """Puts a ticket's branch (its workspace, from tickets) in its worktree: a new one, or back from the clone
+        (which goes back to the branch it was on before, else the target)."""
         repo, branch, target = workspace['repo'], workspace['branch'], workspace['target']
         if workspace['place'] == 'worktree':
             return {'ok': True}
@@ -85,11 +84,10 @@ class Worktrees:
         self.remember_lent(repo, branch, None)
         path, created = self.open(repo, iid, branch, f'origin/{target}')
         if created:
-            self.set_up(repo, ticket['project'], path)
+            self.set_up(repo, project, path)
         return {'ok': True}
 
-    def lend_for_ticket(self, body):
-        workspace = self.app.tickets.require_repo(int(body['projectId']), int(body['iid']))
+    def lend_for(self, workspace):
         if workspace['place'] != 'worktree':
             raise Conflict(f"{workspace['branch']} isn't in its worktree.")
         self.lend(workspace['repo'], workspace['folder'], workspace['branch'])
@@ -123,7 +121,7 @@ class Worktrees:
         """Settings' list: for each clone, what a new worktree gets, and Workbench's worktrees of it with their state."""
         config = self.app.config()
         root = self.root()
-        tickets = self.app.tickets.loaded()
+        tickets = loaded_tickets()
         result = []
         for project, repo in sorted(self.repos().by_project().items()):
             found = []
@@ -152,6 +150,13 @@ class Worktrees:
         if previous:
             lent[f'{repo}|{branch}'] = previous
         self.app._save('lent.json', lent)
+
+
+def loaded_tickets():
+    try:
+        return wb_gitlab.tickets()
+    except GitLabError:
+        return []
 
 
 def fetch_for(repo, branch, base):
@@ -188,7 +193,5 @@ def routes(app):
     worktrees = the_worktrees(app)
     return {
         'GET /api/worktrees': lambda query: worktrees.listing(),
-        'POST /api/worktree/open': worktrees.open_for_ticket,
-        'POST /api/worktree/lend': worktrees.lend_for_ticket,
         'POST /api/worktree/remove': worktrees.remove,
     }

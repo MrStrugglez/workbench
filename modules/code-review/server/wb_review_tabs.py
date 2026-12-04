@@ -39,7 +39,7 @@ class Review:
     # Changes
 
     def changes(self, project_id, iid, query):
-        workspace = self.app.tickets.require_repo(project_id, iid)
+        workspace = self.app.service('tickets').require_repo(project_id, iid)
         review = self.store.load(workspace['key'])
         return wb_compare.compare(workspace, review, query.get('view') or 'all', query.get('from'), query.get('to'),
                                   query.get('fingerprint') == '1')
@@ -50,11 +50,11 @@ class Review:
         project_id, iid = ticket_ids(body)
         key = f'{project_id}-{iid}'
         if body.get('action') == 'approve':
-            workspace = self.app.tickets.require_repo(project_id, iid)
+            workspace = self.app.service('tickets').require_repo(project_id, iid)
             wb_compare.pin_review(workspace['repo'], key, body.get('path') or '', body.get('version'))
             body['base'] = self.target_base(workspace)
         elif body.get('action') == 'unapprove':
-            workspace = self.app.tickets.require_repo(project_id, iid)
+            workspace = self.app.service('tickets').require_repo(project_id, iid)
             for path in (body.get('path'), body.get('oldPath')):
                 if path:
                     wb_compare.unpin_review(workspace['repo'], key, path)
@@ -71,7 +71,7 @@ class Review:
         reviewed as it is now and no review comment is open, 'awaiting' when that's also all pushed and the MR isn't a
         draft (it's with your colleagues). What's still to do for 'approved' comes along as `left`."""
         states = {}
-        for ticket in self.app.tickets.loaded():
+        for ticket in self.app.service('tickets').loaded():
             mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
             key = f"{ticket['projectId']}-{ticket['iid']}"
             if not mr or (only and key != only):
@@ -96,7 +96,7 @@ class Review:
 
     def submit(self, body):
         project_id, iid = int(body['projectId']), int(body['iid'])
-        tickets = self.app.tickets
+        tickets = self.app.service('tickets')
         ticket = tickets.ticket(project_id, iid)
         workspace = tickets.require_repo(project_id, iid)
         repo, key = workspace['repo'], workspace['key']
@@ -124,7 +124,7 @@ class Review:
         """Asks the ticket's chat to review a range of the branch itself, without editing; its findings come back as
         suggested comments (wb_reviews.apply_suggestions)."""
         project_id, iid = ticket_ids(body)
-        tickets = self.app.tickets
+        tickets = self.app.service('tickets')
         ticket = tickets.ticket(project_id, iid)
         workspace = tickets.require_repo(project_id, iid)
         tickets.require_checked_out(workspace)
@@ -151,7 +151,7 @@ class Review:
     # GitLab's comment threads on the ticket's MR
 
     def mr_threads(self, project_id, iid):
-        workspace = self.app.tickets.require_repo(project_id, iid)
+        workspace = self.app.service('tickets').require_repo(project_id, iid)
         mr = workspace['mr']
         if not mr:
             return {'threads': []}
@@ -166,7 +166,7 @@ class Review:
 
     def open_mr(self, body):
         project_id, iid = ticket_ids(body)
-        workspace = self.app.tickets.require_repo(project_id, iid)
+        workspace = self.app.service('tickets').require_repo(project_id, iid)
         if not workspace['mr']:
             raise Conflict('This ticket has no open MR.')
         return workspace, workspace['mr']

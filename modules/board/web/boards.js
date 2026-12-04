@@ -78,7 +78,7 @@
     && (!state.filter || `#${ticket.iid} ${ticket.title} ${ticket.assignees.map((a) => a.name).join(' ')}`.toLowerCase().includes(state.filter));
 
   function renderColumns() {
-    const { columns, tickets } = state.data;
+    const { columns, issues: tickets } = state.data;
     const steps = [{ name: 'open', label: 'Open', color: null }, ...columns.map((c) => ({ name: c.name, label: c.name, color: c.color }))];
     const visible = tickets.filter(shown);
     state.element.querySelector('.bv-columns').innerHTML = steps.map((step) => {
@@ -114,7 +114,7 @@
   }
 
   const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
-  const ticketByKey = (key) => state.data?.tickets.find((t) => `${t.projectId}-${t.iid}` === key);
+  const ticketByKey = (key) => state.data?.issues.find((t) => `${t.projectId}-${t.iid}` === key);
 
   // Actions
 
@@ -144,7 +144,7 @@
   function confirmClose(ticket) {
     if (!writes()) return;
     WB.callFill('board.writes', writes(), 'closeTicket', ticket, () => {
-      if (state.data) state.data.tickets = state.data.tickets.filter((t) => t !== ticket);
+      if (state.data) state.data.issues = state.data.issues.filter((t) => t !== ticket);
       if (state.element) renderColumns();
       if (ticket.mine) WB.emit('tickets-changed');
     });

@@ -33,7 +33,7 @@ class FakeApp:
         self.usage = SimpleNamespace(replies_since=lambda now: [])
 
     def service(self, name):
-        return self.repos if name == 'repos' else None
+        return {'repos': self.repos, 'tickets': self.tickets}.get(name)
 
     def waiting(self):
         return list(self.waiting_items)

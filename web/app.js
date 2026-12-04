@@ -3,10 +3,11 @@
 
 (() => {
   const WB = window.WB = {
+    // Shared by modules: the chats (chats.js), your tickets and the open ticket's workspace (null without them), and
+    // your review's state per ticket ({} without it).
     state: {
       tickets: null,
       chats: [],
-      selectedKey: null,
       workspace: null,
       reviewStates: {},
     },
@@ -64,7 +65,6 @@
     return data;
   };
 
-  WB.selectedTicket = () => WB.state.tickets?.find((t) => WB.ticketKey(t) === WB.state.selectedKey) || null;
   WB.ticketKey = (ticket) => `${ticket.projectId}-${ticket.iid}`;
   WB.ticketQuery = (ticket) => `projectId=${ticket.projectId}&iid=${ticket.iid}`;
   WB.ticketBody = (ticket, extra) => ({ projectId: ticket.projectId, iid: ticket.iid, ...extra });
@@ -342,11 +342,11 @@
     if (window.Notification?.permission === 'default') window.Notification.requestPermission();
   }, { once: true });
 
-  // Panels: the ticket list and the chat can be hidden to give the diff room.
+  // Panels (the chat, a view's own) can be hidden to give the rest room: the body gets hide-<name>, remembered.
 
-  const PANELS = ['list', 'chat'];
-  for (const panel of PANELS) {
-    if (localStorage.getItem(`workbench.hide.${panel}`) === '1') document.body.classList.add(`hide-${panel}`);
+  for (const key of Object.keys(localStorage)) {
+    const panel = /^workbench\.hide\.(.+)$/.exec(key)?.[1];
+    if (panel && localStorage.getItem(key) === '1') document.body.classList.add(`hide-${panel}`);
   }
   WB.togglePanel = (panel, hidden) => {
     const isHidden = hidden ?? !document.body.classList.contains(`hide-${panel}`);
@@ -354,25 +354,24 @@
     localStorage.setItem(`workbench.hide.${panel}`, isHidden ? '1' : '0');
   };
 
-  // Resizing: drag the line between panels (ticket list, chat, the diff's file list); double-click resets it.
-  // Widths are CSS variables, remembered between visits.
-  const SIZES = {
-    list: { initial: 300, min: 200, max: 0.4, measureFrom: 'left', element: () => WB.$('ticket-list') },
-    chat: { initial: 440, min: 300, max: 0.6, measureFrom: 'right', element: () => WB.$('chat') },
-    tree: { initial: 230, min: 140, max: 0.35, measureFrom: 'left', element: () => WB.$('changes-tree') },
-  };
+  // Resizing: drag the line between panels (a .splitter with data-resize="<name>"); double-click resets it, or hides
+  // a panel that `hides`. Widths are CSS variables (--<name>-width), remembered between visits. Views add their own
+  // with WB.resizable(name, { min, max (a share of the window), measureFrom: 'left' | 'right', element(), hides }).
+  const SIZES = {};
   const setWidth = (name, width) => document.documentElement.style.setProperty(`--${name}-width`, `${width}px`);
-  for (const name of Object.keys(SIZES)) {
+  WB.resizable = (name, size) => {
+    SIZES[name] = size;
     const saved = Number(localStorage.getItem(`workbench.width.${name}`));
     if (saved) setWidth(name, saved);
-  }
+  };
+  WB.resizable('chat', { min: 300, max: 0.6, measureFrom: 'right', element: () => WB.$('chat'), hides: true });
 
   document.addEventListener('pointerdown', (event) => {
     const splitter = event.target.closest('.splitter');
     if (!splitter) return;
     const name = splitter.dataset.resize;
     const size = SIZES[name];
-    const element = size.element();
+    const element = size?.element();
     if (!element) return;
     event.preventDefault();
     splitter.setPointerCapture(event.pointerId);
@@ -396,44 +395,15 @@
     splitter.addEventListener('pointerup', end);
     splitter.addEventListener('pointercancel', end);
   });
-  // Double-clicking the edge of the ticket list or the chat hides that panel (☰ and 💬 bring it back); on the
-  // diff's file list it resets the width.
+  // Double-clicking the edge of a panel that hides (the chat, the ticket list) hides it; elsewhere it resets the width.
   document.addEventListener('dblclick', (event) => {
     const splitter = event.target.closest('.splitter');
     if (!splitter) return;
     const name = splitter.dataset.resize;
-    if (name === 'list' || name === 'chat') return WB.togglePanel(name, true);
+    if (SIZES[name]?.hides) return WB.togglePanel(name, true);
     document.documentElement.style.removeProperty(`--${name}-width`);
     localStorage.removeItem(`workbench.width.${name}`);
   });
 
-  // Routing: #t/<project id>/<iid> selects a ticket.
-
-  WB.route = () => {
-    const match = /^#t\/(\d+)\/(\d+)$/.exec(location.hash);
-    const key = match ? `${match[1]}-${match[2]}` : null;
-    if (key && key !== WB.state.selectedKey) {
-      WB.state.selectedKey = key;
-      WB.emit('ticket-selected', key);
-    }
-  };
-  // Selecting a ticket changes the address only while Tickets is the view on screen; from another view it only
-  // becomes the ticket Tickets opens on.
-  WB.select = (ticket) => {
-    const hash = `#t/${ticket.projectId}/${ticket.iid}`;
-    WB.state.lastTicketHash = hash;
-    if (!WB.state.view || WB.state.view === 'tickets') {
-      location.hash = hash;
-      return;
-    }
-    WB.state.selectedKey = WB.ticketKey(ticket);
-    WB.emit('ticket-selected', WB.state.selectedKey);
-  };
-  window.addEventListener('hashchange', WB.route);
-
-  window.addEventListener('DOMContentLoaded', () => {
-    WB.$('toggle-list').addEventListener('click', () => WB.togglePanel('list'));
-    WB.$('toggle-chat').addEventListener('click', () => WB.togglePanel('chat'));
-    WB.emit('ready');
-  });
+  window.addEventListener('DOMContentLoaded', () => WB.emit('ready'));
 })();

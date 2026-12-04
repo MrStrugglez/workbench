@@ -5,6 +5,7 @@
 
 (() => {
   WB.fill('ticket.tabs', { id: 'changes', label: 'Changes', order: 10, opensFirst: (ws) => ws.localBranch || ws.remoteBranch });
+  WB.resizable('tree', { min: 140, max: 0.35, measureFrom: 'left', element: () => WB.$('changes-tree') });
 
   const FAST_POLL_MS = 2500;
   const SLOW_POLL_MS = 10000;

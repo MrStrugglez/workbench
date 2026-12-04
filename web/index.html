@@ -35,7 +35,6 @@
       <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
       <symbol id="i-forward" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
       <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-      <symbol id="i-tickets" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
       <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
       <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
@@ -54,13 +53,9 @@
     </div>
     <span class="app-name">Workbench</span>
     <span class="view-title" id="view-title"></span>
-    <button id="toggle-list" class="icon-button" data-for-view="tickets" title="Show or hide the ticket list"><svg class="icon"><use href="#i-menu"/></svg></button>
-    <input id="ticket-filter" data-for-view="tickets" type="search" placeholder="Filter tickets" autocomplete="off">
-    <span id="tickets-status" class="muted small" data-for-view="tickets"></span>
     <span class="bar-fills" id="bar-fills"></span>
     <div class="spacer"></div>
-    <button id="tickets-refresh" class="icon-button" data-for-view="tickets" title="Reload your tickets from GitLab"><svg class="icon"><use href="#i-refresh"/></svg></button>
-    <button id="toggle-chat" class="icon-button" data-for-view="tickets" title="Show or hide the chat"><svg class="icon"><use href="#i-chat"/></svg></button>
+    <span class="bar-fills" id="bar-end"></span>
   </header>
 
   <div class="app-body">
@@ -70,17 +65,7 @@
     <button type="button" class="rail-toggle" id="rail-toggle" title="Collapse the sidebar"><svg class="icon"><use href="#i-back"/></svg><span class="rail-label">Collapse</span></button>
   </nav>
 
-  <!-- Other views' panes are made by views.js when first shown. -->
-  <div class="layout view-pane" data-pane="tickets">
-    <nav id="ticket-list" class="ticket-list"><p class="empty">Loading tickets…</p></nav>
-    <div class="splitter list-splitter" data-resize="list" title="Drag to resize · double-click to hide (the menu button shows it again)"></div>
-
-    <main id="workspace" class="workspace">
-      <p class="empty">Loading…</p>
-    </main>
-
-    <div class="splitter chat-splitter" data-resize="chat" title="Drag to resize · double-click to hide (the chat button shows it again)"></div>
-  </div>
+  <!-- The views' panes: made by views.js when first shown, or by a view that keeps its own layout. -->
   </div>
 
   <!-- The chat panel's home while no view holds it (WB.borrowChat). -->
@@ -125,11 +110,7 @@
   <script src="chats.js"></script>
   <script src="dropdown.js"></script>
   <script src="highlight.js"></script>
-  <script src="tickets.js"></script>
   <script src="menu.js"></script>
-  <script src="workspace.js"></script>
-  <script src="ticket-chat.js"></script>
-  <script src="ticket-writes.js"></script>
   <script src="questions.js"></script>
   <script src="chat.js"></script>
   <script src="scope.js"></script>

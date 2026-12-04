@@ -2,25 +2,30 @@
 the folder its branch is checked out in, starting work (a branch in its own worktree or in the clone), switching the
 clone to it, and a ticket's chats with what they're told from the start."""
 
-import os
 import re
 from urllib.parse import urlparse
 
 import wb_git
 import wb_gitlab
-import wb_images
 import wb_skills
 from wb_gitlab import GitLabError
-from wb_shared import NUMBER, Conflict, NotFound, Raw, same_folder, ticket_ids
+from wb_shared import Conflict, NotFound, same_folder, ticket_ids
+from wb_ticket_folders import folders
 
 TICKET_CONTEXT_LIMIT = 8000
-UPLOAD_TYPES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
-                '.bmp': 'image/bmp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.mov': 'video/quicktime'}
 
 
 class Tickets:
+    """The tickets service: what the modules that need tickets get from app.service."""
+
     def __init__(self, app):
         self.app = app
+
+    def repos(self):
+        return self.app.service('repos')
+
+    def worktrees(self):
+        return folders(self.app)
 
     def ticket(self, project_id, iid):
         ticket = wb_gitlab.cached_ticket(project_id, iid)
@@ -41,7 +46,7 @@ class Tickets:
         workspace() adds what only the panel shows."""
         ticket = self.ticket(project_id, iid)
         mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
-        repo = self.app.repos.by_project().get(ticket['project'])
+        repo = self.repos().by_project().get(ticket['project'])
         result = {
             'key': f'{project_id}-{iid}',
             'repo': repo,
@@ -64,10 +69,10 @@ class Tickets:
         refs = set(wb_git.git(repo, 'for-each-ref', '--format=%(refname)', f'refs/heads/{branch}',
                               f'refs/remotes/origin/{branch}', check=False).split())
         current = wb_git.current_branch(repo)
-        place, folder, worktree = self.app.worktrees.place(repo, branch, iid, current)
+        place, folder, worktree = self.worktrees().place(repo, branch, iid, current)
         merged = any(m['state'] == 'merged' and m['sourceBranch'] == branch for m in ticket['mergeRequests'])
         result.update(mergedBranch=merged, currentBranch=current, checkedOut=folder is not None, place=place, folder=folder,
-                      worktree={'path': worktree, 'setup': self.app.worktrees.setup_state(worktree)} if worktree else None,
+                      worktree={'path': worktree, 'setup': self.worktrees().setup_state(worktree)} if worktree else None,
                       localBranch=f'refs/heads/{branch}' in refs, remoteBranch=f'refs/remotes/origin/{branch}' in refs)
         return result
 
@@ -139,7 +144,7 @@ class Tickets:
     def branches(self, project_id, iid, fetch):
         """The branches a ticket's work can start from: GitLab's (newest first), then ones only on this Mac."""
         ticket = self.ticket(project_id, iid)
-        repo = self.app.repos.by_project().get(ticket['project'])
+        repo = self.repos().by_project().get(ticket['project'])
         if not repo:
             return {'remote': [], 'local': [], 'default': self.default_branch(project_id)}
         error = wb_git.fetch_quietly(repo) if fetch else None
@@ -153,7 +158,7 @@ class Tickets:
     # its worktrees (a branch in one is lent to the clone when picked)
 
     def projects(self):
-        repos = self.app.repos.by_project()
+        repos = self.repos().by_project()
         result = []
         for project in sorted({t['project'] for t in wb_gitlab.tickets()}):
             repo = repos.get(project)
@@ -165,7 +170,7 @@ class Tickets:
         return result
 
     def checkout(self, body):
-        repo = self.app.repos.by_project().get(body.get('project') or '')
+        repo = self.repos().by_project().get(body.get('project') or '')
         branch = body.get('branch') or ''
         if not repo:
             raise Conflict('No local clone of that project.')
@@ -173,9 +178,9 @@ class Tickets:
             raise Conflict(f'There is no local branch {branch}.')
         holder = next((w['path'] for w in wb_git.worktree_list(repo) if w['branch'] == branch), None)
         if holder:
-            self.app.worktrees.lend(repo, holder, branch)
+            self.worktrees().lend(repo, holder, branch)
             return {'ok': True, 'lent': True}
-        self.app.worktrees.switch_to(repo, branch, '')
+        self.worktrees().switch_to(repo, branch, '')
         return {'ok': True}
 
     # Starting work
@@ -186,13 +191,13 @@ class Tickets:
         waits for the clone's setup command."""
         project_id, iid = int(body['projectId']), int(body['iid'])
         ticket = self.ticket(project_id, iid)
-        repo = (body.get('repo') or '').strip() or self.app.repos.by_project().get(ticket['project'])
+        repo = (body.get('repo') or '').strip() or self.repos().by_project().get(ticket['project'])
         if not repo or not wb_git.is_repo(repo):
             raise Conflict('Pick the folder of a local clone of this project.')
         project = wb_git.remote_project(repo, wb_gitlab.host())
         if project != ticket['project']:
             raise Conflict(f"{repo} is a clone of {project or 'something else'}, not {ticket['project']}.")
-        self.app.repos.remember(repo)
+        self.repos().remember(repo)
 
         branch = body['branch'].strip()
         base = (body.get('base') or '').strip()
@@ -201,7 +206,7 @@ class Tickets:
             raise Conflict(f'"{branch}" is not a valid branch name.')
         is_new = not wb_git.ref_exists(repo, f'refs/heads/{branch}') and not wb_git.ref_exists(repo, f'refs/remotes/origin/{branch}')
         created = False
-        worktrees = self.app.worktrees
+        worktrees = self.worktrees()
         if where == 'clone':
             worktrees.switch_to(repo, branch, base)
             folder = repo
@@ -214,7 +219,7 @@ class Tickets:
 
         chat = None
         prompt = (body.get('prompt') or '').strip()
-        if prompt or wb_images.Images.clean(body.get('images')):
+        if prompt or self.app.images.clean(body.get('images')):
             chat = self.app.chats.create(f'{project_id}-{iid}', folder, f"#{iid} {ticket['title']}", body.get('mode', 'default'),
                                          facts=ticket_context(self.app, ticket, {'branch': branch, 'place': where, 'repo': repo}))
         first_message = (lambda: self.app.deliver(chat, {'text': prompt, 'images': body.get('images'), 'refs': body.get('refs')}, 'start')) if chat else None
@@ -226,8 +231,16 @@ class Tickets:
 
     def switch(self, body):
         workspace = self.require_repo(int(body['projectId']), int(body['iid']))
-        self.app.worktrees.switch_to(workspace['repo'], workspace['branch'], f"origin/{workspace['target']}")
+        self.worktrees().switch_to(workspace['repo'], workspace['branch'], f"origin/{workspace['target']}")
         return {'ok': True}
+
+    def open_worktree(self, body):
+        """Puts the ticket's branch in its worktree (worktrees does the moving, and remembers what to lend back)."""
+        project_id, iid = int(body['projectId']), int(body['iid'])
+        return self.worktrees().open_for(self.require_repo(project_id, iid), iid, self.ticket(project_id, iid)['project'])
+
+    def lend_worktree(self, body):
+        return self.worktrees().lend_for(self.require_repo(int(body['projectId']), int(body['iid'])))
 
     # A ticket's chats
 
@@ -252,15 +265,6 @@ class Tickets:
             chat = found[0] if found else chats.create(key, workspace['folder'], f"#{ticket['iid']} {ticket['title']}",
                                                        facts=ticket_context(self.app, ticket, workspace))
         return chat
-
-
-def upload(query):
-    """A file uploaded to a ticket's description on GitLab, for the page to show."""
-    if not NUMBER.match(query.get('projectId', '')):
-        raise Conflict('Bad upload.')
-    name = query.get('name', '')
-    data = wb_gitlab.upload(int(query['projectId']), query.get('secret', ''), name)
-    return Raw(data, UPLOAD_TYPES.get(os.path.splitext(name)[1].lower(), 'application/octet-stream'))
 
 
 def clean_description(text):
@@ -295,7 +299,8 @@ def fills(app):
         if not chat.meta.get('ticket'):
             return
         project_id, iid = (int(part) for part in chat.meta['ticket'].split('-'))
-        app.tickets.require_here(chat.meta['cwd'], app.tickets.require_repo(project_id, iid))
+        tickets = the_tickets(app)
+        tickets.require_here(chat.meta['cwd'], tickets.require_repo(project_id, iid))
 
     return {'chat.scopes': lambda: {'ticket': {
         'label': 'Ticket', 'purpose': "Works on one ticket, on the ticket's branch in its own worktree (or in your clone).",
@@ -318,17 +323,32 @@ def failed_pipelines(tickets):
     return found
 
 
+_made = []
+
+
+def the_tickets(app):
+    """The one Tickets of this server (this file is loaded once per start)."""
+    if not _made:
+        _made.append(Tickets(app))
+    return _made[0]
+
+
+def service(app):
+    return the_tickets(app)
+
+
 def routes(app):
-    tickets = app.tickets
+    tickets = the_tickets(app)
     return {
         'GET /api/tickets': lambda query: wb_gitlab.tickets(query.get('refresh') == '1'),
         'GET /api/projects': lambda query: tickets.projects(),
         'GET /api/workspace': lambda query: tickets.workspace(*ticket_ids(query)),
         'GET /api/branches': lambda query: tickets.branches(*ticket_ids(query), query.get('fetch') == '1'),
         'GET /api/ticket-description': lambda query: wb_gitlab.ticket_description_html(*ticket_ids(query)),
-        'GET /api/upload': upload,
         'POST /api/start': tickets.start,
         'POST /api/switch': tickets.switch,
         'POST /api/checkout': tickets.checkout,
         'POST /api/chat/new': tickets.new_chat,
+        'POST /api/worktree/open': tickets.open_worktree,
+        'POST /api/worktree/lend': tickets.lend_worktree,
     }

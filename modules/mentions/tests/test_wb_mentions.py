@@ -24,8 +24,8 @@ class MentionsTest(unittest.TestCase):
             file.write(json.dumps({'kind': 'user', 'at': 1, 'text': 'Fix the login'}) + '\n')
         ticket = {'iid': 7, 'project': 'group/app', 'title': 'Login', 'webUrl': 'https://x/7', 'description': 'Broken'}
         self.app = SimpleNamespace(
-            service={'repos': SimpleNamespace(by_project=lambda: {'group/app': self.repo})}.get,
-            tickets=SimpleNamespace(ticket=lambda project_id, iid: ticket),
+            service={'repos': SimpleNamespace(by_project=lambda: {'group/app': self.repo}),
+                     'tickets': SimpleNamespace(ticket=lambda project_id, iid: ticket)}.get,
             chats=SimpleNamespace(folder=self.chats_folder, get=lambda chat_id: chat if chat_id == 'c1' else None))
         self.files = wb_mentions.Files()
 

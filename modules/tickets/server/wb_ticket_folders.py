@@ -1,6 +1,6 @@
-"""How features not yet moved into modules reach the worktrees module: app.worktrees is its service while it's on.
-With it off a ticket's branch can only be checked out in your clone: there's no worktree to find, open or lend from.
-Goes when tickets have moved (it then names worktrees in its needs and asks app.service)."""
+"""Where a ticket's branch can be checked out: the worktrees module's service while it's on (tickets list it in "fills",
+so it's optional). With it off a ticket's branch can only be checked out in your clone: there's no worktree to find,
+open or lend from."""
 
 import wb_git
 from wb_shared import Conflict
@@ -8,12 +8,9 @@ from wb_shared import Conflict
 OFF = 'Worktrees are turned off (Settings → Modules), so work on the ticket in your clone.'
 
 
-class TicketFolders:
-    def __init__(self, app):
-        self.app = app
-
-    def __getattr__(self, name):
-        return getattr(self.app.modules.services.get('worktrees') or NoWorktrees(self.app), name)
+def folders(app):
+    """The worktrees service, or what stands in for it while it's off."""
+    return app.service('worktrees') or NoWorktrees(app)
 
 
 class NoWorktrees:
@@ -48,4 +45,10 @@ class NoWorktrees:
             then()
 
     def lend(self, repo, path, branch):
+        raise Conflict(OFF)
+
+    def open_for(self, workspace, iid, project):
+        raise Conflict(OFF)
+
+    def lend_for(self, workspace):
         raise Conflict(OFF)

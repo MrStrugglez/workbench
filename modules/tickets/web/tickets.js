@@ -1,5 +1,6 @@
-// The ticket list: every open ticket assigned to you on GitLab, in every project, with its MR and whether a
-// Claude chat on it is working or waiting for you.
+// The Tickets view: its layout (the list, the ticket, the chat beside them) and its bar, the ticket list (every open
+// ticket assigned to you on GitLab, in every project, with its MR and whether a Claude chat on it is working or waiting
+// for you), and which ticket is selected (#t/<project id>/<iid>).
 
 (() => {
   const TICKETS_REFRESH_MS = 120000;
@@ -10,9 +11,63 @@
   };
 
   let filter = '';
+  WB.state.selectedKey = null;
 
-  // The home view; its layout (the list, the ticket, the chat) lives in the frame and keeps running while hidden.
+  // The home view; its layout (the list, the ticket, the chat) is made here and keeps running while hidden.
   // #tickets goes back to the ticket you were on.
+  const layout = document.createElement('div');
+  layout.className = 'layout view-pane';
+  layout.dataset.pane = 'tickets';
+  layout.innerHTML = `<nav id="ticket-list" class="ticket-list"><p class="empty">Loading tickets…</p></nav>
+    <div class="splitter list-splitter" data-resize="list" title="Drag to resize · double-click to hide (the menu button shows it again)"></div>
+    <main id="workspace" class="ticket-page"><p class="empty">Loading…</p></main>
+    <div class="splitter chat-splitter" data-resize="chat" title="Drag to resize · double-click to hide (the chat button shows it again)"></div>`;
+  document.querySelector('.app-body').append(layout);
+  WB.resizable('list', { min: 200, max: 0.4, measureFrom: 'left', element: () => WB.$('ticket-list'), hides: true });
+
+  WB.fill('bar', {
+    id: 'tickets', order: 0,
+    render(element) {
+      element.innerHTML = `<button id="toggle-list" class="icon-button" data-for-view="tickets" title="Show or hide the ticket list">${WB.icon('menu')}</button>
+        <input id="ticket-filter" data-for-view="tickets" type="search" placeholder="Filter tickets" autocomplete="off">
+        <span id="tickets-status" class="muted small" data-for-view="tickets"></span>`;
+      WB.$('toggle-list').addEventListener('click', () => WB.togglePanel('list'));
+    },
+  });
+  WB.fill('bar', {
+    id: 'tickets-end', order: 0, end: true,
+    render(element) {
+      element.innerHTML = `<button id="tickets-refresh" class="icon-button" data-for-view="tickets" title="Reload your tickets from GitLab">${WB.icon('refresh')}</button>
+        <button id="toggle-chat" class="icon-button" data-for-view="tickets" title="Show or hide the chat">${WB.icon('chat')}</button>`;
+      WB.$('toggle-chat').addEventListener('click', () => WB.togglePanel('chat'));
+    },
+  });
+
+  WB.selectedTicket = () => WB.state.tickets?.find((t) => WB.ticketKey(t) === WB.state.selectedKey) || null;
+
+  function route() {
+    const match = /^#t\/(\d+)\/(\d+)$/.exec(location.hash);
+    const key = match ? `${match[1]}-${match[2]}` : null;
+    if (key && key !== WB.state.selectedKey) {
+      WB.state.selectedKey = key;
+      WB.emit('ticket-selected', key);
+    }
+  }
+  window.addEventListener('hashchange', route);
+
+  // Selecting a ticket changes the address only while Tickets is the view on screen; from another view it only
+  // becomes the ticket Tickets opens on.
+  function select(ticket) {
+    const hash = `#t/${ticket.projectId}/${ticket.iid}`;
+    WB.state.lastTicketHash = hash;
+    if (!WB.state.view || WB.state.view === 'tickets') {
+      location.hash = hash;
+      return;
+    }
+    WB.state.selectedKey = WB.ticketKey(ticket);
+    WB.emit('ticket-selected', WB.state.selectedKey);
+  }
+
   WB.fill('rail', { id: 'tickets', label: 'Tickets', icon: 'tickets', group: 'work', order: 20, title: 'Tickets: work, review and ship',
                     heading: '', hash: ['t/'], home: true, keepAlive: true, restore: () => WB.state.lastTicketHash });
 
@@ -48,7 +103,7 @@
 
     if (!WB.selectedTicket() && WB.state.tickets.length) {
       WB.state.selectedKey = null;
-      WB.select(WB.state.tickets[0]);
+      select(WB.state.tickets[0]);
     }
     render();
     const count = WB.state.tickets.length;
@@ -81,7 +136,7 @@
     WB.$('workspace').innerHTML = `<div class="load-error">
       <h2>${WB.esc(title)}</h2>
       <p>${WB.esc(error.message)}</p>
-      ${error.command ? `<div class="command"><code>${WB.esc(error.command)}</code><button class="button small" data-copy>Copy</button></div>
+      ${error.command ? `<div class="load-command"><code>${WB.esc(error.command)}</code><button class="button small" data-copy>Copy</button></div>
         <p class="muted small">Run it in a terminal, then try again.</p>` : ''}
       <button class="button primary" data-retry>Try again</button>
     </div>`;
@@ -116,7 +171,7 @@
       byProject.get(ticket.project).push(ticket);
     }
     WB.$('ticket-list').innerHTML = [...byProject].map(([project, tickets]) => `
-      <div class="project">
+      <div class="ticket-project">
         <div class="project-name" title="${WB.esc(project)}">${WB.esc(project.split('/').pop())}</div>
         ${renderBranchSelect(project)}
       </div>
@@ -153,8 +208,8 @@
   WB.ticketPlaceIcon = placeIcon;
   function placeIcon(ticket) {
     const place = placeOf(ticket);
-    if (place === 'worktree') return `<span class="checked-out" title="Its branch is in its own worktree">${WB.icon('worktree')}</span>`;
-    if (place === 'clone') return `<span class="checked-out" title="Its branch is checked out in your clone">${WB.icon('branch')}</span>`;
+    if (place === 'worktree') return `<span class="ticket-place" title="Its branch is in its own worktree">${WB.icon('worktree')}</span>`;
+    if (place === 'clone') return `<span class="ticket-place" title="Its branch is checked out in your clone">${WB.icon('branch')}</span>`;
     return '';
   }
 
@@ -232,7 +287,7 @@
       return (ticket ? placeIcon(ticket) : '') + WB.chatBadge(key)
         + (stage === 'review' ? reviewBadge(WB.state.reviewStates[key]) : '')
         + (stage === 'awaiting' ? `<span class="ticket-done" title="Waiting on your colleagues' review">${WB.icon('check')}</span>` : '')
-        + (label ? `<span class="pipeline ${tone}">${label}</span>` : '')
+        + (label ? `<span class="ticket-pipeline ${tone}">${label}</span>` : '')
         + (mr ? WB.mrBadge(mr) : '');
     },
   });
@@ -250,7 +305,7 @@
     const review = mr?.state === 'opened' ? WB.state.reviewStates[key] : null;
     const state = cardState(mr, review);
     const done = state === 'awaiting';
-    return `<a href="#t/${ticket.projectId}/${ticket.iid}" class="ticket${state ? ` st-${state}` : ''}${WB.state.selectedKey === key ? ' on' : ''}" title="#${ticket.iid} ${WB.esc(ticket.title)}">
+    return `<a href="#t/${ticket.projectId}/${ticket.iid}" class="ticket-card${state ? ` st-${state}` : ''}${WB.state.selectedKey === key ? ' on' : ''}" title="#${ticket.iid} ${WB.esc(ticket.title)}">
       <div class="ticket-title">
         <span class="ticket-name-line"><span class="muted">#${ticket.iid}</span> ${WB.esc(ticket.title)}</span>
         ${placeIcon(ticket)}
@@ -275,7 +330,7 @@
       if (event.target.classList.contains('branch-select')) switchBranch(event.target);
     });
     rememberTicket();
-    WB.route();
+    route();
     loadTickets(true);
     setInterval(() => {
       if (!document.hidden) loadTickets(true);

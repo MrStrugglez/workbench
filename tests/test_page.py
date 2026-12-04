@@ -1,6 +1,7 @@
 """The page boots clean in WebKit, as the app shows it: each view (and the offline glab's ticket) loads with no script
 error, no request answered 500 or more (or not at all), and WB.emit('ready') ran, with the chat panel held by the
-view's own chat place (or by Tickets, which holds it whenever no other view does). Then the same with each module
+view's own chat place (or by Tickets, which holds it whenever no other view does; with Tickets off it stays in its home,
+and a ticket's address opens the Workbench view). Then the same with each module
 turned off, and with all of them off: no view of theirs shows and the rest still boot clean. Uses
 tools/page-check.swift, built into tools/build/ when it's missing or older than its source."""
 
@@ -23,6 +24,8 @@ TICKET_HASH = 't/101/7'
 # Where the chat panel is, and whose chats it shows.
 CHAT_PROBE = ("({ scope: WB.chatScope, pane: document.getElementById('chat').closest('[data-pane]')?.dataset.pane || 'home' })")
 CHAT_HELD_BY = {'general': {'scope': 'general', 'pane': 'general'}, 'workbench': {'scope': 'workbench', 'pane': 'workbench'}}
+HELD_BY_TICKETS = {'scope': 'ticket', 'pane': 'tickets'}
+UNHELD = {'scope': None, 'pane': 'home'}
 
 
 def build_page_check():
@@ -35,6 +38,14 @@ def build_page_check():
 def view_hashes(report):
     """Every view the sidebar shows (as the page itself reports them), and one ticket's page."""
     return report['views'] + [TICKET_HASH]
+
+
+def chat_held_by(view, tickets_on):
+    if view in CHAT_HELD_BY:
+        return CHAT_HELD_BY[view]
+    if tickets_on:
+        return HELD_BY_TICKETS
+    return CHAT_HELD_BY['workbench'] if view == TICKET_HASH else UNHELD
 
 
 def check_page(url, probe='null'):
@@ -83,7 +94,7 @@ class PageTest(unittest.TestCase):
         for view, report in zip(views, reports):
             with self.subTest(view=view):
                 self.assert_clean(report)
-                self.assertEqual(report['probe'], CHAT_HELD_BY.get(view, {'scope': 'ticket', 'pane': 'tickets'}))
+                self.assertEqual(report['probe'], chat_held_by(view, 'tickets' in first['views']))
         return views
 
 

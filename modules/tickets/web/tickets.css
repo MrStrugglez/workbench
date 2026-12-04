@@ -1,0 +1,249 @@
+/* Tickets: the ticket list, the ticket page (header, stages, Ticket tab), Start work, commits, the MR form,
+   skills and writing tickets. */
+
+/* Controls */
+.chip-button { gap: 4px; border: none; font: inherit; font-size: 12px; cursor: pointer; }
+.chip-button:hover { filter: brightness(0.95); }
+.chip-button svg.icon { width: 13px; height: 13px; }
+
+/* A worktree's setup log */
+.setup-log { max-height: 50vh; margin: 0; padding: 10px; overflow: auto; border-radius: 8px; background: var(--bg-soft); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Your review done and waiting on colleagues */
+.badge.awaiting { background: rgba(31, 136, 61, 0.15); color: var(--ok); }
+
+/* Layout */
+#ticket-filter { width: 240px; }
+.ticket-list {
+  width: var(--list-width, 300px);
+  flex: none;
+  overflow: auto;
+  padding: 6px 8px 24px;
+}
+body.hide-list .ticket-list, body.hide-list .list-splitter { display: none; }
+.ticket-page { flex: 1; min-width: 0; overflow: auto; position: relative; }
+body.hide-chat .chat-splitter { display: none; }
+
+/* The line between panels: drag to resize, double-click to reset. */
+body.resizing .ticket-page { pointer-events: none; }
+
+/* Ticket list */
+.ticket-project {
+  margin: 12px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ticket-card {
+  --state: transparent;
+  display: block;
+  margin: 0 8px 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: inset 3px 0 0 var(--state);
+  color: inherit;
+  text-decoration: none;
+}
+.ticket-card:hover { background: var(--bg-soft); }
+.ticket-card.on { border-color: var(--accent); background: var(--accent-soft); }
+
+/* States: a coloured left edge; with reviewers, the last step, is tinted green with a check. */
+.ticket-card.st-approved { --state: rgba(46, 160, 67, 0.5); }
+.ticket-card.st-merged { --state: rgba(130, 80, 223, 0.6); }
+.ticket-card.st-awaiting { --state: var(--ok); border-color: rgba(46, 160, 67, 0.45); background: rgba(46, 160, 67, 0.08); }
+.ticket-card.st-awaiting:hover { background: rgba(46, 160, 67, 0.13); }
+.ticket-card.st-awaiting.on { border-color: var(--accent); background: var(--accent-soft); }
+
+/* One line each, so every card is the same height; the whole title is in the tooltip. */
+.ticket-title { display: flex; align-items: center; gap: 8px; font-weight: 500; line-height: 20px; }
+.ticket-name-line { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ticket-meta { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; height: 20px; margin-top: 6px; overflow: hidden; font-size: 12px; }
+.ticket-when { margin-left: auto; padding-left: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-done { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ok); color: var(--on-fill); }
+.ticket-done svg.icon { width: 13px; height: 13px; stroke-width: 3; }
+.ticket-done-text { color: var(--ok); font-weight: 600; white-space: nowrap; }
+
+/* Workspace */
+.ticket-pipeline { font-size: 12px; color: var(--muted); }
+.ticket-pipeline.ok { color: var(--ok); }
+.ticket-pipeline.bad { color: var(--bad); }
+.ticket-pipeline.busy { color: var(--accent); }
+.ws-tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.ws-tabs button {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ws-tabs button.on { color: var(--text); border-bottom-color: #fd8c73; }
+.ws-ticket { padding: 16px 24px 60px; max-width: 980px; }
+
+/* When your tickets can't be loaded: why, and what to do */
+.load-error { max-width: 560px; margin: 12vh auto 0; padding: 24px; text-align: center; }
+.load-error h2 { margin: 0 0 8px; font-size: 20px; }
+.load-error .load-command { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0 4px; }
+.load-error .load-command code { padding: 6px 10px; font-size: 13px; }
+
+/* Skills */
+.skills { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; margin-bottom: 12px; }
+.skill-name { font: 600 13px var(--mono); }
+.skill-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Project headings in the ticket list, with the clone's branch */
+.ticket-project { display: flex; align-items: center; gap: 8px; }
+.project-name { flex: none; }
+.branch-select {
+  flex: 1;
+  min-width: 0;
+  padding: 1px 4px;
+  font: 11px var(--mono);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ticket-place { flex: none; display: inline-flex; color: var(--ok); }
+.ticket-place svg.icon { width: 14px; height: 14px; }
+
+/* Start work: a chat to start from, with the settings above it */
+.start-ticket { margin: 18px 0 22px; padding: 10px 12px; border-radius: 10px; background: var(--bg-soft); }
+.start-ticket-title { font-weight: 600; margin-bottom: 2px; }
+.start-composer { margin-top: 6px; }
+.composer-hint { padding: 6px 12px 0; }
+
+/* Folder pickers */
+.folder-pick { display: flex; align-items: center; gap: 8px; }
+.folder-pick code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 8px; }
+
+/* Start work: a fixed two-column form, the same every time */
+.start-form {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.form-label { font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; }
+.form-control-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.form-control-row code { flex: 1; min-width: 0; height: 36px; line-height: 26px; }
+
+/* Create MR: the Start work form, plus a description and the commits that go in */
+.mr-note { margin-bottom: 14px; border-radius: 8px; }
+.mr-form { padding-bottom: 14px; }
+.mr-branches code.branch { flex: 0 1 auto; height: auto; line-height: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-branches .dd-button { flex: 1 1 auto; min-width: 0; }
+.mr-description-label, .mr-commits-label { align-self: start; padding-top: 9px; }
+.mr-description-label { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.form-control.mr-description { height: auto; min-height: 220px; padding: 9px 10px; line-height: 1.5; resize: vertical; }
+.mr-commits { align-self: start; padding: 9px 12px; border-radius: 10px; background: var(--bg-soft); max-height: 140px; overflow: auto; }
+.mr-commit-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.mr-commit-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.mr-commit-list code { color: var(--muted); margin-right: 4px; }
+.mr-footnote { margin: 12px 0 0; }
+.form-control.commit-message { min-height: 96px; }
+.commit-form .mr-commits { max-height: 180px; }
+
+/* Project headings: the name, then its clone's branch on a full-width line below */
+.ticket-project { display: block; margin: 16px 8px 6px; }
+.project-name { margin-bottom: 6px; }
+.branch-picker { position: relative; display: block; }
+.ticket-project .branch-select {
+  display: block;
+  width: 100%;
+  height: 32px;
+  padding: 0 30px 0 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--bg-soft);
+  color: var(--text);
+  font: 12px var(--mono);
+  text-transform: none;
+  letter-spacing: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 14px, calc(100% - 11px) 14px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.ticket-project .branch-select:hover { border-color: var(--accent); }
+.ticket-project .branch-select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* Sizes where a dropdown sits */
+.start-form .dd-button { height: 36px; font-size: 14px; background: var(--bg); }
+.ticket-project .dd-button { height: 32px; padding-left: 28px; font: 12px var(--mono); }
+.ticket-project .branch-icon { z-index: 1; }
+
+/* The ticket filter in the bar */
+#ticket-filter { height: 32px; border-radius: 8px; }
+
+/* Scrollbars sit beside the content, never over it */
+.ticket-list, .ticket-page, .skills { scrollbar-gutter: stable; }
+
+/* The workspace never scrolls sideways; the Changes toolbar wraps instead of overflowing */
+.ticket-page { overflow-x: hidden; }
+.ws-actions { flex-wrap: wrap; }
+
+/* The ticket list's scrollbar keeps its own space, so the list only pads its left side */
+.ticket-list { padding: 4px 0 24px 8px; }
+
+/* Header: the title, then where the branch is, then how far its work has got and what to do next */
+.ws-head { padding: 14px 20px 12px; border-bottom: 1px solid var(--border); }
+.ws-title-row { display: flex; align-items: flex-start; gap: 8px; }
+.ws-title-row h1 { flex: 1; min-width: 0; margin: 0; font-size: 19px; line-height: 1.35; }
+.ws-title-row .icon-button { flex: none; margin-top: -3px; }
+.ws-iid { color: var(--muted); font-weight: 500; }
+.ws-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0 12px; }
+.ws-project { color: var(--muted); font-size: 12px; margin-right: 4px; }
+.ws-state { display: flex; flex-direction: column; gap: 10px; }
+.ws-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.ws-fills, .ws-fills > [data-fill] { display: contents; }
+.ws-where .mr-link { display: inline-flex; text-decoration: none; margin-left: 4px; }
+.ws-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ws-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.stages { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-soft); min-height: 34px; }
+.stages:empty { display: none; }
+.ws-stage { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.ws-stage:not(.has-layer) { cursor: default; }
+.ws-stage.has-layer { color: var(--text); }
+.ws-stage.has-layer:hover { background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.stage-dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--layer); }
+.ws-stage.has-layer .stage-dot { background: var(--layer); }
+.ws-stage.ly-unc { --layer: var(--ly-unc); }
+.ws-stage.ly-local { --layer: var(--ly-local); }
+.ws-stage.ly-pushed { --layer: var(--muted); }
+.stage-sep { color: var(--muted); opacity: 0.6; font-size: 13px; }
+.split .split-main { border-radius: 8px 0 0 8px; }
+.split .split-more { padding: 0 8px; border-radius: 0 8px 8px 0; border-left: 1px solid color-mix(in srgb, var(--on-fill) 30%, transparent); }
+.split .split-more svg.icon { width: 13px; height: 13px; }
+.ws-tabs button { display: inline-flex; align-items: center; }
+.tab-count { margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--bg-strong); color: var(--muted); font-size: 11px; line-height: 18px; text-align: center; }
+.tab-count:empty { display: none; }
+.tab-count.urgent { background: var(--warn-soft); color: var(--warn); }
+
+/* A checkbox with its label */
+.check-label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; white-space: nowrap; }
+
+/* Writing tickets: New ticket, closing with a note, testing steps */
+.form-control.nt-ask { height: auto; padding: 9px 10px; line-height: 1.5; resize: vertical; }
+.nt-labels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px; }
+.nt-label { gap: 4px; }
+.nt-label .link-button { padding: 0 2px; line-height: 1; }
+.nt-labels .dd-button { width: 180px; height: 28px; }
+.nt-assign { margin-left: auto; }
+.close-note { height: auto; padding: 9px 10px; line-height: 1.5; resize: vertical; margin: 4px 0 8px; }
+.ts-head { display: flex; justify-content: space-between; align-items: center; text-align: left; margin-bottom: 6px; }
+.form-control.ts-steps { font-family: var(--mono); font-size: 13px; min-height: 300px; }

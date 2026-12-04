@@ -516,7 +516,7 @@ def board_tickets(project):
             'assignees': [{'name': a.get('name'), 'username': a.get('username')} for a in assignees],
             'mine': any(a.get('id') == my_id for a in assignees),
         })
-    return {**found, 'tickets': tickets}
+    return {**found, 'issues': tickets}
 
 
 def take_ticket(project_id, iid):

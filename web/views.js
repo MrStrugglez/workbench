@@ -3,7 +3,8 @@
 // `home`: the view an empty or unknown address opens, else Workbench; `keepAlive`: always running, just hidden;
 // `restore()`: where its bare #id goes back to}). Other views are mounted only while open and emptied when you leave,
 // so a heavy view (the office) holds no memory or timers then. Bar items marked data-for-view="<id>" show only with it.
-// The bar slot: { id, order, render(element) } adds to the bar, after the ticket filter (drawn once, at ready).
+// The bar slot: { id, order, render(element), end } adds to the bar, after the view's title (with `end`, at its right
+// end instead); drawn once, at ready. Give what belongs to one view data-for-view="<id>".
 
 (() => {
   const registered = {};
@@ -85,12 +86,21 @@
     show(viewFromHash());
   }
 
-  // Picking a ticket from another view (the dashboard, the agent map) opens Tickets on it, on a given tab if asked
-  // (its id: 'ticket' or one of the ticket.tabs fills).
+  // Picking a ticket from another view (the dashboard, the agent map) opens it at its address (#t/<project>/<iid>,
+  // answered by whichever view shows tickets), on a given tab if asked (its id: 'ticket' or one of the ticket.tabs fills).
   WB.openTicket = (projectId, iid, tab) => {
     if (tab) WB.emit('want-tab', { key: `${projectId}-${iid}`, tab });
     location.hash = `#t/${projectId}/${iid}`;
   };
+
+  function drawBar() {
+    for (const item of WB.slotItems('bar')) {
+      const element = document.createElement('div');
+      element.dataset.fill = item.id;
+      WB.$(item.end ? 'bar-end' : 'bar-fills').append(element);
+      WB.callFill('bar', item, 'render', element);
+    }
+  }
 
   window.addEventListener('hashchange', onHashChange);
   WB.on('ready', () => {
@@ -98,7 +108,7 @@
     steps.top = history.state.step;
     WB.$('nav-back').addEventListener('click', () => history.back());
     WB.$('nav-forward').addEventListener('click', () => history.forward());
-    WB.renderSlot('bar', WB.$('bar-fills'));
+    drawBar();
     onHashChange();
   });
 })();

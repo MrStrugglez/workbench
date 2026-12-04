@@ -7,6 +7,7 @@ import re
 import wb_git
 import wb_gitlab
 from wb_shared import Conflict, one_shot
+from wb_tickets import the_tickets
 
 DRAFT_DIFF_LIMIT = 60000
 COMMIT_DIFF_LIMIT = 30000
@@ -18,7 +19,7 @@ How to test: see #<iid>."""
 
 
 def with_local_branch(app, project_id, iid):
-    workspace = app.tickets.require_repo(project_id, iid)
+    workspace = the_tickets(app).require_repo(project_id, iid)
     if not workspace['localBranch']:
         raise Conflict('Start work on the ticket first: there is no local branch.')
     return workspace
@@ -26,7 +27,7 @@ def with_local_branch(app, project_id, iid):
 
 def mr_draft(app, body):
     project_id, iid = int(body['projectId']), int(body['iid'])
-    ticket = app.tickets.ticket(project_id, iid)
+    ticket = the_tickets(app).ticket(project_id, iid)
     workspace = with_local_branch(app, project_id, iid)
     repo, branch = workspace['repo'], workspace['branch']
     target_ref = wb_git.target_ref(repo, body.get('target') or workspace['target'])
@@ -65,7 +66,7 @@ def mr_format(repo):
 
 def mr_create(app, body):
     project_id, iid = int(body['projectId']), int(body['iid'])
-    ticket = app.tickets.ticket(project_id, iid)
+    ticket = the_tickets(app).ticket(project_id, iid)
     workspace = with_local_branch(app, project_id, iid)
     if workspace['mr']:
         raise Conflict(f"!{workspace['mr']['iid']} is already open for this ticket.")
@@ -88,8 +89,8 @@ def push(app, body):
 
 
 def commit(app, body):
-    workspace = app.tickets.require_repo(int(body['projectId']), int(body['iid']))
-    app.tickets.require_checked_out(workspace)
+    workspace = the_tickets(app).require_repo(int(body['projectId']), int(body['iid']))
+    the_tickets(app).require_checked_out(workspace)
     message = (body.get('message') or '').strip()
     if not message:
         raise Conflict('Write a commit message.')
@@ -104,7 +105,7 @@ def commit(app, body):
 
 def commit_draft(app, body):
     """A commit message for the uncommitted work, from one small request to a small model with no tools."""
-    workspace = app.tickets.require_repo(int(body['projectId']), int(body['iid']))
+    workspace = the_tickets(app).require_repo(int(body['projectId']), int(body['iid']))
     repo = workspace['folder'] or workspace['repo']
     patch = wb_git.git(repo, 'diff', 'HEAD', '-M', '--no-color', check=False)
     untracked = wb_git.git(repo, 'ls-files', '--others', '--exclude-standard').split()

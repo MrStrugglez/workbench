@@ -15,7 +15,7 @@ from wb_shared import ROOT
 
 
 def dashboard(app):
-    tickets = app.tickets.loaded()
+    tickets = app.service('tickets').loaded()
     now = int(time.time() * 1000)
     midnight = int(datetime.combine(date.today(), dtime.min).timestamp() * 1000)
     attention = app.waiting() + app.slots.flat('dashboard.attention', tickets)
@@ -91,7 +91,7 @@ def ticket_stages(app, tickets):
 
 def agents(app, window_ms):
     """The agents active in the window, each with its project and ticket (its own list, so it doesn't need Agents)."""
-    found = wb_agents.find_work(app.agents(window_ms), app.service('repos').folders_by_project(), app.tickets.loaded())
+    found = wb_agents.find_work(app.agents(window_ms), app.service('repos').folders_by_project(), app.service('tickets').loaded())
     return {'list': found, 'now': int(time.time() * 1000)}
 
 

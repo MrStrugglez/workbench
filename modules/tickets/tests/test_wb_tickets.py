@@ -1,0 +1,109 @@
+"""Tickets' server side: where a ticket's work lives (no clone, the clone, nowhere) with worktrees off, what a ticket's
+chat is told from the start (with the ticket.context fills), a chat refused while its branch is elsewhere, opening a
+worktree refused while worktrees are off, failed pipelines for the Dashboard, and the routes it serves."""
+
+import os
+import tempfile
+import unittest
+import unittest.mock
+from types import SimpleNamespace
+
+import wb_ticket_folders
+import wb_tickets
+from tests.helpers import commit, make_repo, run_git, write
+from wb_shared import Conflict
+from wb_slots import Slots
+
+TICKET = {'projectId': 101, 'iid': 7, 'title': 'Fix the login', 'project': 'group/app', 'webUrl': 'https://x/7',
+          'description': 'It breaks.\n\n![screen](/uploads/abc/screen.png)', 'mergeRequests': []}
+
+
+class FakeApp:
+    """The core App as a module sees it: repos on, worktrees off."""
+
+    def __init__(self, clones):
+        self.repos = SimpleNamespace(by_project=lambda: clones, remember=lambda path: None)
+        self.slots = Slots()
+        self.saved = {}
+        self.chats = SimpleNamespace(for_ticket=lambda key: [], get=lambda chat_id: None)
+
+    def service(self, name):
+        return self.repos if name == 'repos' else None
+
+    def _load(self, name):
+        return dict(self.saved.get(name, {}))
+
+    def _save(self, name, value):
+        self.saved[name] = dict(value)
+
+
+class TicketsTest(unittest.TestCase):
+    def setUp(self):
+        self.clone = make_repo(os.path.realpath(tempfile.mkdtemp()))
+        write(self.clone, 'README.md', 'hello\n')
+        commit(self.clone, 'first')
+        patcher = unittest.mock.patch.multiple('wb_tickets.wb_gitlab', cached_ticket=lambda project_id, iid: TICKET,
+                                               default_branch=lambda project_id: 'main')
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        wb_tickets._made.clear()
+        self.app = FakeApp({'group/app': self.clone})
+        self.tickets = wb_tickets.Tickets(self.app)
+
+    def test_without_a_clone_there_is_no_folder_and_the_target_is_gitlabs_default(self):
+        found = wb_tickets.Tickets(FakeApp({})).locate(101, 7)
+        self.assertEqual((found['repo'], found['place'], found['folder'], found['target']), (None, None, None, 'main'))
+        self.assertEqual(found['branch'], '7-fix-the-login')
+
+    def test_with_worktrees_off_the_branch_is_in_the_clone_or_nowhere(self):
+        self.assertEqual(self.tickets.locate(101, 7)['place'], None)
+        run_git(self.clone, 'switch', '-c', '7-fix-the-login')
+        found = self.tickets.locate(101, 7)
+        self.assertEqual((found['place'], found['folder'], found['worktree']), ('clone', self.clone, None))
+        self.assertTrue(found['localBranch'])
+
+    def test_opening_or_lending_a_worktree_is_refused_while_worktrees_are_off(self):
+        run_git(self.clone, 'switch', '-c', '7-fix-the-login')
+        for action in (self.tickets.open_worktree, self.tickets.lend_worktree):
+            with self.assertRaises(Conflict) as refused:
+                action({'projectId': 101, 'iid': 7})
+            self.assertEqual(str(refused.exception), wb_ticket_folders.OFF)
+
+    def test_a_chat_is_told_the_ticket_and_what_the_context_fills_add(self):
+        self.app.slots.fill('ticket.context', lambda ticket, workspace: 'Related: #6', 'test')
+        self.app.slots.fill('ticket.context', lambda ticket, workspace: '', 'test')
+        told = wb_tickets.ticket_context(self.app, TICKET, {'branch': '7-fix', 'place': 'clone', 'repo': self.clone})
+        self.assertIn('GitLab ticket #7 in group/app: Fix the login', told)
+        self.assertIn('[image: screen]', told)
+        self.assertNotIn('git worktree', told)
+        self.assertTrue(told.endswith('[image: screen]\n\nRelated: #6'))
+
+    def test_a_chat_cant_send_while_its_branch_is_checked_out_elsewhere(self):
+        run_git(self.clone, 'switch', '-c', '7-fix-the-login')
+        check_send = wb_tickets.fills(self.app)['chat.scopes']()['ticket']['check_send']
+        check_send(SimpleNamespace(meta={'ticket': '101-7', 'cwd': self.clone}))
+        with self.assertRaises(Conflict):
+            check_send(SimpleNamespace(meta={'ticket': '101-7', 'cwd': '/somewhere/else'}))
+
+    def test_remembers_where_a_new_branch_started(self):
+        self.tickets.remember_start(self.clone, '7-fix', 'develop')
+        self.assertEqual(self.tickets.started_from(self.clone, '7-fix'), 'develop')
+
+
+class PipelinesAndRoutesTest(unittest.TestCase):
+    def test_only_a_failed_pipeline_on_an_open_mr_needs_you(self):
+        mr = {'iid': 3, 'state': 'opened', 'pipeline': 'failed', 'webUrl': 'https://x/mr/3'}
+        found = wb_tickets.failed_pipelines([{**TICKET, 'mergeRequests': [mr]},
+                                             {**TICKET, 'iid': 8, 'mergeRequests': [{**mr, 'pipeline': 'success'}]},
+                                             {**TICKET, 'iid': 9, 'mergeRequests': [{**mr, 'state': 'merged'}]}])
+        self.assertEqual([(f['ticket'], f['what']) for f in found], [('101-7', 'Pipeline failed on !3')])
+
+    def test_serves_opening_and_lending_a_tickets_worktree_but_not_uploads(self):
+        wb_tickets._made.clear()
+        routes = set(wb_tickets.routes(FakeApp({})))
+        self.assertLessEqual({'POST /api/worktree/open', 'POST /api/worktree/lend', 'GET /api/workspace'}, routes)
+        self.assertNotIn('GET /api/upload', routes)
+
+
+if __name__ == '__main__':
+    unittest.main()

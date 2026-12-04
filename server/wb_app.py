@@ -1,8 +1,7 @@
 """The core App: the data folder, config.json and Settings' values, the chats and their pasted images, the Workbench
 chat, and the server slots (wb_slots) through which modules and features add to them: kinds of chat, what a message
 carries, what Claude's replies are read for, the folders a chat's file links may read, Settings' values and how
-they're saved, the folders Settings may show in Finder, and Claude's agents not to list. Features not yet moved into modules (wb_tickets, …) still
-hang off it as attributes, set by workbench.py."""
+they're saved, the folders Settings may show in Finder, and Claude's agents not to list."""
 
 import json
 import os
@@ -13,6 +12,7 @@ import time
 import wb_agents
 import wb_control
 import wb_git
+import wb_gitlab
 import wb_images
 import wb_scopes
 import wb_setup
@@ -20,9 +20,11 @@ import wb_slots
 import wb_trace
 import wb_usage
 from wb_chats import ChatManager
-from wb_shared import Conflict, NotFound, find_claude, one_shot, same_folder
+from wb_shared import NUMBER, Conflict, NotFound, Raw, find_claude, one_shot, same_folder
 
 TEMP_FOLDERS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')
+UPLOAD_TYPES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+                '.bmp': 'image/bmp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.mov': 'video/quicktime'}
 
 
 class App:
@@ -254,3 +256,13 @@ class App:
         prompt = wb_scopes.redraft_prompt(part, body.get('text') or '', body.get('note') or '', self.scope_edits())
         draft = one_shot(prompt, wb_control.ROOT, 'sonnet', 'the instructions').strip()
         return {'text': re.sub(r'^```\w*\n|\n```$', '', draft).strip()}
+
+
+def gitlab_upload(query):
+    """A file uploaded to GitLab (in a ticket's description or a comment), which only serves it signed in: the page's
+    Markdown shows it from here (wb_gitlab.localize_uploads points the links at it)."""
+    if not NUMBER.match(query.get('projectId', '')):
+        raise Conflict('Bad upload.')
+    name = query.get('name', '')
+    data = wb_gitlab.upload(int(query['projectId']), query.get('secret', ''), name)
+    return Raw(data, UPLOAD_TYPES.get(os.path.splitext(name)[1].lower(), 'application/octet-stream'))

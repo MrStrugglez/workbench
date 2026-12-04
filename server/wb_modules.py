@@ -10,9 +10,9 @@ A module's server files are imported under unique names (wbmod_<module>_<file>);
 import each other by their plain names. Each file may define, all optional:
   routes(app)  → {'GET /api/x': handler(query), 'POST /api/y': handler(body)}; every route must be in the manifest
   fills(app)   → {'slot name': function} (wb_slots)
-  service(app) → an object the modules that need this one get from app.service('<name>')
+  service(app) → an object the modules that need this one (or fill it) get from app.service('<name>')
   stop(app)    → called when the server stops
-`app` there is a Handle: the core App, plus service() for the modules named in `needs`.
+`app` there is a Handle: the core App, plus service() for the modules named in `needs` and `fills`.
 
 A manifest marked "inPlace" stands for a feature not yet moved out of server/ and web/: it lists no files, only what
 others need from it (its slots in "offers"), so modules can name it in "needs" and "fills". It's always on: turning it
@@ -180,14 +180,15 @@ def size_of(path):
 
 
 class Handle:
-    """What a module's code gets as `app`: the core App, and service() for the modules it needs."""
+    """What a module's code gets as `app`: the core App, and service() for the modules in its "needs" and "fills" (a
+    module in "fills" may be off: then its service is None)."""
 
-    def __init__(self, app, modules, needs):
-        self._app, self._modules, self._needs = app, modules, needs
+    def __init__(self, app, modules, reaches):
+        self._app, self._modules, self._reaches = app, modules, reaches
 
     def service(self, name):
-        if name not in self._needs:
-            raise LookupError(f'A module can only reach the modules in its "needs", not {name}.')
+        if name not in self._reaches:
+            raise LookupError(f'A module can only reach the modules in its "needs" and "fills", not {name}.')
         return self._modules.services.get(name)
 
     def __getattr__(self, name):
@@ -222,7 +223,7 @@ class Modules:
         return table
 
     def load_one(self, name, manifest, table):
-        handle = Handle(self.app, self, manifest.get('needs', []))
+        handle = Handle(self.app, self, [*manifest.get('needs', []), *manifest.get('fills', [])])
         files = [self.import_file(name, path, manifest['server']) for path in manifest.get('server', [])]
         routes, fills, services, stops = {}, [], [], []
         for file in files:

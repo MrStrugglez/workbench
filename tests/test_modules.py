@@ -133,7 +133,7 @@ class LoadingTest(unittest.TestCase):
 
     def test_a_module_reaches_what_it_needs_through_its_service(self):
         self.assertEqual(self.table['GET /api/user']({}), {'word': 'fine'})
-        self.assertIn('only reach the modules in its "needs"', self.modules.states['nosy'][1])
+        self.assertIn('only reach the modules in its "needs" and "fills"', self.modules.states['nosy'][1])
 
     def test_why_each_failed(self):
         why = {name: text for name, (_, text) in self.modules.states.items()}

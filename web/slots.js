@@ -1,11 +1,11 @@
 // Page slots: named places where the owner of a part of the page lets others add to it, so the owner never names
 // who fills it. A fill is an object with an `id` and an `order`, plus whatever the slot asks for:
 //
-//   WB.fill('ticket.header', { id: 'my-chip', order: 20, render(element, ticket, ws) { … } });
+//   WB.fill('owner.place', { id: 'my-chip', order: 20, render(element, ...what) { … } });
 //   WB.slotItems('rail')                                // what's been filled, in order, for the owner to use
-//   WB.renderSlot('ticket.header', container, ticket)   // each fill draws into its own child element
+//   WB.renderSlot('owner.place', container, ...what)  // each fill draws into its own child element
 //
-// Slots core offers: rail (the views, from modules' manifests and from features not yet moved), chat.places (where a
+// Slots core offers: rail (the views, from modules' manifests and their scripts), chat.places (where a
 // chat lives: its view, its chats, how a new one starts), settings.sections, settings.rows.notifications and settings.rows.chats (sections
 // of Settings and rows in its Notifications and Chats, drawn by settings.js, which says what a fill gives), bar (buttons in the header bar, drawn by views.js), chat.sending (refs(textarea):
 // what a message carries besides its text and images, drawn on by WB.sendingRefs) and chat.userText (html(text, refs):

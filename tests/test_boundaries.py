@@ -4,7 +4,8 @@
   the WB.* names its scripts define, its CSS classes or the slots it offers (core can't know whether it's on);
 - a module's scripts use only the WB.* names of core, itself and the modules in its "needs" (a module in "fills" only
   behind ?., since it may be off), and fill only slots core offers or those modules offer;
-- a module's Python imports only lib/, wb_shared and its own files, and asks app.service() only for its needs;
+- a module's Python imports only lib/, wb_shared and its own files, and asks app.service() only for its needs and
+  fills (a module in "fills" may be off, so its service may be None);
   it reaches a feature not yet moved (app.repos, …) only as APP_REACHES allows.
 
 While the migration runs, features not yet moved still live in server/ and web/ (NOT_YET_MOVED). They're held to the
@@ -26,29 +27,14 @@ LIB = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(
 CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications', 'settings.rows.chats', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
               'chat.told', 'chat.incoming', 'chat.replied', 'files.roots', 'settings.values', 'settings.save', 'folders.shown', 'agents.hidden',
               'setup.checks'}
-# Feature files still in server/ and web/, waiting for their module's phase.
-NOT_YET_MOVED = {
-    'server/wb_clones.py', 'server/wb_commits.py',
-    'server/wb_skills.py', 'server/wb_testing.py', 'server/wb_ticket_writes.py',
-    'server/wb_ticket_folders.py', 'server/wb_tickets.py',
-    'web/ticket-chat.js', 'web/ticket-writes.js', 'web/tickets.js', 'web/workspace.js',
-}
+# Feature files still in server/ and web/, waiting for their module's phase (none left).
+NOT_YET_MOVED = set()
 # (file outside modules/, what of a module it names) allowed until that file moves.
-REACHES = {
-    ('web/tickets.js', 'slot palette.sources'), ('web/tickets.js', 'slot palette.actions'),
-    ('web/ticket-chat.js', 'slot palette.actions'), ('web/ticket-writes.js', 'slot palette.actions'),
-    ('server/wb_clones.py', '"repos"'), ('server/wb_ticket_folders.py', '"worktrees"'),
-    ('web/workspace.js', '/api/folder/open'), ('web/workspace.js', '/api/worktree/open'),
-    ('web/workspace.js', '/api/worktree/lend'), ('web/workspace.js', '/api/worktree/remove'),
-    ('server/wb_tickets.py', '"worktrees"'),
-    ('server/wb_tickets.py', 'slot dashboard.attention'),
-    ('web/tickets.js', 'slot dashboard.ticketRow'), ('web/ticket-writes.js', 'slot board.writes'),
-}
+REACHES = set()
 # Features not yet moved hang on the core App (workbench.build_app) as app.<name>; a module's Python may reach one
 # only as listed here, (module, name), until that feature is a module it can name in "needs" and ask app.service() for.
 APP_FEATURES = {'repos', 'worktrees', 'tickets'}
-APP_REACHES = {('branch-health', 'tickets'), ('code-review', 'tickets'), ('dashboard', 'tickets'), ('lessons', 'tickets'),
-               ('mentions', 'tickets'), ('worktrees', 'tickets')}
+APP_REACHES = set()
 APP_ATTRIBUTE = re.compile(r'\bapp\.([A-Za-z_]\w*)')
 WB_DEFINED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)\s*=(?!=)')
 WB_USED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)(\?\.)?')
@@ -183,7 +169,8 @@ class BoundariesTest(unittest.TestCase):
             for path, text in module.server.items():
                 with self.subTest(module=name, file=path):
                     self.assertEqual(sorted(imports(text) & forbidden - LIB), [])
-                    self.assertEqual(sorted(set(SERVICE.findall(text)) - set(module.manifest.get('needs', []))), [])
+                    reaches = {*module.manifest.get('needs', []), *module.manifest.get('fills', [])}
+                    self.assertEqual(sorted(set(SERVICE.findall(text)) - reaches), [])
 
     def test_a_module_reaches_features_not_yet_moved_only_as_allowed(self):
         used = set()

@@ -202,3 +202,6 @@
 /* Claude has seen a comment: after the rules above, so its check stays green wherever it sits */
 .thread-seen { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; }
 .thread-seen svg.icon { width: 12px; height: 12px; color: var(--ok); }
+
+/* A file you marked reviewed, in the Changes tree */
+.tree a.reviewed .name { color: var(--muted); }

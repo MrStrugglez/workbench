@@ -96,7 +96,7 @@
 .ticket-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Ticket lines: what the dashboard.ticketRow fills add, in one row */
-.ticket-line .badge, .ticket-line .pipeline { flex: none; }
+.ticket-line .badge, .ticket-line .ticket-pipeline { flex: none; }
 .ticket-line .ticket-when { flex: none; margin-left: 0; min-width: 52px; text-align: right; font-size: 12px; }
 .ticket-line .ticket-done { width: 18px; height: 18px; }
 .ticket-line.st-awaiting { background: rgba(46, 160, 67, 0.08); }

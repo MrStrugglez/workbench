@@ -81,6 +81,18 @@ class WorktreesTest(unittest.TestCase):
         self.assertEqual(self.worktrees.lent_from(self.clone, '7-fix'), 'main')
         self.assertEqual(self.worktrees.place(self.clone, '7-fix', 7, '7-fix'), ('clone', self.clone, path))
 
+    def test_lends_a_tickets_branch_only_from_its_worktree(self):
+        path = self.open_ticket_worktree()
+        workspace = {'repo': self.clone, 'branch': '7-fix', 'target': 'main', 'place': 'worktree', 'folder': path,
+                     'localBranch': True, 'remoteBranch': False}
+        self.assertEqual(self.worktrees.open_for(workspace, 7, 'group/app'), {'ok': True})
+        self.worktrees.lend_for(workspace)
+        self.assertEqual(run_git(self.clone, 'branch', '--show-current'), '7-fix')
+        with self.assertRaises(Conflict):
+            self.worktrees.lend_for({**workspace, 'place': 'clone', 'folder': self.clone})
+        with self.assertRaises(Conflict):
+            self.worktrees.open_for({**workspace, 'place': None, 'localBranch': False}, 7, 'group/app')
+
     def test_never_lends_from_a_worktree_with_uncommitted_work(self):
         path = self.open_ticket_worktree()
         write(path, 'README.md', 'changed\n')

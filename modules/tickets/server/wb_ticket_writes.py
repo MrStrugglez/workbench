@@ -8,7 +8,7 @@ import wb_git
 import wb_gitlab
 import wb_testing
 from wb_shared import Conflict, one_shot, ticket_ids
-from wb_tickets import TICKET_CONTEXT_LIMIT, clean_description
+from wb_tickets import TICKET_CONTEXT_LIMIT, clean_description, the_tickets
 
 TICKET_LINE = re.compile(r'^(TITLE|LABELS):[ \t]*(.*)$', re.MULTILINE)
 
@@ -49,7 +49,7 @@ def ticket_draft(app, body):
         'LABELS: <up to 3 of the labels above, comma separated, or nothing>\n'
         '---\n<the description in Markdown>'
     )
-    reply = one_shot(prompt, app.repos.by_project().get(project) or app.repos.spare_folder(), 'sonnet', 'the ticket')
+    reply = one_shot(prompt, app.service('repos').by_project().get(project) or app.service('repos').spare_folder(), 'sonnet', 'the ticket')
     head, _, description = reply.partition('\n---')
     fields = {key: value.strip() for key, value in TICKET_LINE.findall(head)}
     suggested = [name.strip() for name in fields.get('LABELS', '').split(',')]
@@ -77,15 +77,15 @@ def ticket_create(body):
 # Testing steps
 
 def testing_steps(app, project_id, iid):
-    app.tickets.ticket(project_id, iid)
+    the_tickets(app).ticket(project_id, iid)
     return {'steps': wb_testing.current(wb_gitlab.ticket_description(project_id, iid))}
 
 
 def testing_draft(app, body):
     """Testing steps from the ticket, its MR and the branch's changes, in one small request with no tools."""
     project_id, iid = ticket_ids(body)
-    ticket = app.tickets.ticket(project_id, iid)
-    workspace = app.tickets.locate(project_id, iid)
+    ticket = the_tickets(app).ticket(project_id, iid)
+    workspace = the_tickets(app).locate(project_id, iid)
     repo, commits, patch = workspace['repo'], [], ''
     if repo and (workspace.get('localBranch') or workspace.get('remoteBranch')):
         head = workspace['branch'] if workspace['localBranch'] else f"origin/{workspace['branch']}"
@@ -96,7 +96,7 @@ def testing_draft(app, body):
     description = clean_description(wb_testing.without_steps(ticket['description']))[:TICKET_CONTEXT_LIMIT]
     prompt = wb_testing.prompt({**ticket, 'description': description}, (workspace['mr'] or {}).get('description'),
                                commits, patch)
-    reply = one_shot(prompt, workspace['folder'] or repo or app.repos.spare_folder(), 'sonnet', 'the testing steps')
+    reply = one_shot(prompt, workspace['folder'] or repo or app.service('repos').spare_folder(), 'sonnet', 'the testing steps')
     steps = wb_testing.section(reply)
     if not steps:
         raise Conflict(f'Claude answered with something other than testing steps: {reply[:300]}')
@@ -105,7 +105,7 @@ def testing_draft(app, body):
 
 def testing_save(app, body):
     project_id, iid = ticket_ids(body)
-    app.tickets.ticket(project_id, iid)
+    the_tickets(app).ticket(project_id, iid)
     steps = (body.get('steps') or '').strip()
     if not steps:
         raise Conflict('Write the testing steps first.')

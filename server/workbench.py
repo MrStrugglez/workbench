@@ -27,14 +27,9 @@ SERVER_FOLDER = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [SERVER_FOLDER, os.path.join(SERVER_FOLDER, 'lib')]
 
 import wb_app  # noqa: E402
-import wb_clones  # noqa: E402
-import wb_commits  # noqa: E402
 import wb_control  # noqa: E402
 import wb_modules  # noqa: E402
 import wb_scopes  # noqa: E402
-import wb_ticket_folders  # noqa: E402
-import wb_ticket_writes  # noqa: E402
-import wb_tickets  # noqa: E402
 from wb_chats import PERMISSION_MODES  # noqa: E402
 from wb_git import GitError  # noqa: E402
 from wb_gitlab import GitLabError  # noqa: E402
@@ -42,10 +37,10 @@ import wb_setup  # noqa: E402
 from wb_shared import Conflict, NotFound, Raw  # noqa: E402
 
 VERSION = 3
-# Features not yet moved into modules/. Each has routes(app), returning {'GET /api/x': handler(query), 'POST /api/y':
+# Core files with routes beside core_routes: each has routes(app), returning {'GET /api/x': handler(query), 'POST /api/y':
 # handler(body)}, and may have fills(app), returning {'slot name': function} (wb_slots), as a module's files do. A path
 # ending in * is a prefix; its handler finds the rest of the path in query['*'].
-FEATURES = (wb_tickets, wb_commits, wb_ticket_writes, wb_control)
+FEATURES = (wb_control,)
 WEB_FOLDER = os.path.join(os.path.dirname(SERVER_FOLDER), 'web')
 STATIC_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
                 '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -54,12 +49,8 @@ MODULE_FILE = re.compile(r'^/m/([a-z][a-z0-9-]*)/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9
 
 
 def build_app(data):
-    """The core App with the features hung on it that others reach through it, their slot fills, and the modules
-    found (loaded with the route table)."""
+    """The core App, core files' slot fills, and the modules found (loaded with the route table)."""
     app = wb_app.App(data)
-    app.repos = wb_clones.Clones(app)
-    app.worktrees = wb_ticket_folders.TicketFolders(app)
-    app.tickets = wb_tickets.Tickets(app)
     for feature in FEATURES:
         for slot, function in (feature.fills(app) if hasattr(feature, 'fills') else {}).items():
             app.slots.fill(slot, function, feature.__name__)
@@ -141,6 +132,7 @@ def core_routes(app, holder):
         'GET /api/chat/file': chat_file,
         'GET /api/waiting': lambda query: app.waiting(),
         'GET /api/images/*': lambda query: Raw(*app.image(query['*'])),
+        'GET /api/upload': wb_app.gitlab_upload,
         'GET /api/scopes': lambda query: app.scopes(),
         'GET /api/workbench': lambda query: app.workbench_info(),
         'GET /api/workbench/log': lambda query: {'log': wb_control.log_tail(app.data, min(1000, int(query.get('lines') or 200)))},

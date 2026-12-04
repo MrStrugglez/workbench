@@ -89,8 +89,11 @@ def _file_note(known, ref):
 
 
 def _ticket_note(app, ref):
+    tickets = app.service('tickets')
+    if not tickets:
+        return None
     try:
-        ticket = app.tickets.ticket(int(ref.get('projectId')), int(ref.get('iid')))
+        ticket = tickets.ticket(int(ref.get('projectId')), int(ref.get('iid')))
     except Exception:  # noqa: BLE001 — a ticket that's gone or closed is simply left out
         return None
     description = (ticket.get('description') or '(no description)').strip()

@@ -162,7 +162,7 @@ def with_lesson(text, line):
 def routes(app):
 
     def clone(project_id, iid):
-        return app.service('repos').by_project().get(app.tickets.ticket(project_id, iid)['project'])
+        return app.service('repos').by_project().get(app.service('tickets').ticket(project_id, iid)['project'])
 
     def overview(query):
         """The ticket's numbers, its project's, the lessons found last time and where they'd go."""

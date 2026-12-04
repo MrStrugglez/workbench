@@ -62,7 +62,7 @@ class BranchHealthTest(unittest.TestCase):
 
     def test_routes_locate_the_ticket(self):
         tickets = SimpleNamespace(locate=lambda project_id, iid: self.workspace())
-        routes = wb_branch.routes(SimpleNamespace(tickets=tickets))
+        routes = wb_branch.routes(SimpleNamespace(service={'tickets': tickets}.get))
         self.assertEqual(routes['GET /api/branch-health']({'projectId': '101', 'iid': '7'})['health']['ahead'], 1)
         self.assertIsNone(routes['POST /api/branch-health/fetch']({'projectId': '101', 'iid': '7'})['health']['fetchError'])
 

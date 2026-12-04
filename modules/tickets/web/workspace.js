@@ -121,7 +121,7 @@
     }
     if (ws.mr) {
       const [className, label] = PIPELINES[ws.mr.pipeline] || [];
-      where.push(`<a class="mr-link" href="${WB.esc(ws.mr.webUrl)}" target="_blank" rel="noopener" title="Open the MR on GitLab">${WB.mrBadge(ws.mr)}</a>${label ? `<span class="pipeline ${className}">${label}</span>` : ''}`);
+      where.push(`<a class="mr-link" href="${WB.esc(ws.mr.webUrl)}" target="_blank" rel="noopener" title="Open the MR on GitLab">${WB.mrBadge(ws.mr)}</a>${label ? `<span class="ticket-pipeline ${className}">${label}</span>` : ''}`);
     }
     where.push('<span class="ws-fills" data-header-fills></span>');
     const step = nextStep(ws);
@@ -159,8 +159,8 @@
     const local = ws.unpushedCommits.length;
     // A stage with work in it opens the diff of just that; an empty one is only a label.
     const stage = (view, layer, has, label, title) => (has
-      ? `<button type="button" class="stage ly-${layer} has" data-stage="${view}" title="${WB.esc(title)}"><span class="stage-dot"></span>${WB.esc(label)}</button>`
-      : `<span class="stage ly-${layer}" title="${WB.esc(title)}"><span class="stage-dot"></span>${WB.esc(label)}</span>`);
+      ? `<button type="button" class="ws-stage ly-${layer} has-layer" data-stage="${view}" title="${WB.esc(title)}"><span class="stage-dot"></span>${WB.esc(label)}</button>`
+      : `<span class="ws-stage ly-${layer}" title="${WB.esc(title)}"><span class="stage-dot"></span>${WB.esc(label)}</span>`);
     return `<div class="stages" role="group" aria-label="Where the work is">
       ${stage('uncommitted', 'unc', uncommitted, !ws.checkedOut ? 'Not checked out' : uncommitted ? `${plural(uncommitted, 'file')} uncommitted` : 'All committed',
         ws.checkedOut ? 'What isn\'t committed yet: show just that' : 'The branch isn\'t checked out, so nothing here is uncommitted')}
