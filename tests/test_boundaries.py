@@ -141,7 +141,7 @@ class BoundariesTest(unittest.TestCase):
             for path, text in module.server.items():
                 with self.subTest(module=name, file=path):
                     self.assertEqual(sorted(imports(text) & forbidden - LIB), [])
-                    reaches = {*module.manifest.get('needs', []), *module.manifest.get('fills', [])}
+                    reaches = {name, *module.manifest.get('needs', []), *module.manifest.get('fills', [])}
                     self.assertEqual(sorted(set(SERVICE.findall(text)) - reaches), [])
 
     def test_a_module_never_reaches_another_as_an_app_attribute(self):

@@ -1,4 +1,5 @@
-"""wb_control: reading a unittest run's results, and syntax-checking the page's scripts."""
+"""wb_control: which part a changed file belongs to and what applies it, reading a unittest run's results, and
+syntax-checking the page's scripts."""
 
 import os
 import shutil
@@ -92,6 +93,25 @@ class CheckPageTest(unittest.TestCase):
         found = wb_control.check_page()
         self.assertTrue(found['ok'], found['errors'])
         self.assertGreater(found['checked'], 10)
+
+
+class ChangedFilesTest(unittest.TestCase):
+    def test_what_applies_each_kind_of_file(self):
+        cases = {'server/wb_app.py': 'restart', 'server/lib/wb_git.py': 'restart', 'web/app.js': 'reload',
+                 'mac/App.swift': 'rebuild', 'modules/m/module.json': 'restart', 'modules/m/server/wb_m.py': 'restart',
+                 'modules/m/web/m.css': 'reload', 'modules/m/tests/test_m.py': None, 'docs/modules.md': None,
+                 'tests/test_boot.py': None, 'README.md': None}
+        self.assertEqual({path: wb_control.apply_for(path) for path in cases}, cases)
+
+    def test_files_belong_to_core_or_their_module(self):
+        self.assertEqual([wb_control.part_of(p) for p in ['web/app.js', 'modules/m/web/m.js', 'modules/README.md']],
+                         ['core', 'm', 'core'])
+
+    def test_lists_uncommitted_and_recent_files(self):
+        found = wb_control.changed_files(0)
+        self.assertTrue(found['files'])
+        self.assertTrue(all(set(file) == {'path', 'part', 'git', 'apply', 'changedAt'} for file in found['files']))
+        self.assertFalse(any('__pycache__' in file['path'] for file in found['files']))
 
 
 if __name__ == '__main__':

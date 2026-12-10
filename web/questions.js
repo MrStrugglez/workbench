@@ -1,9 +1,12 @@
 // Claude's questions (AskUserQuestion), asked the way the Claude CLI asks them, the same in the chat and in a pop-up:
-// a tab per question (its header) ticked once answered, numbered options (keys 1–9 pick, ←/→ change question), a round
+// a tab per question (its header) ticked once answered, numbered options (keys 1–9 pick, ↑/↓ move through the options
+// and the card's buttons, Enter picks or presses, ←/→ change question), a round
 // mark when you pick one and a box when you pick any, "(Recommended)" shown as a tag, an option's preview under the
-// list, and a last "Something else" row to write your own. Picking one option moves on to the next question.
+// list (it stays on the option you last pointed at), and a last "Something else" row to write your own. Picking one
+// option moves on to the next question.
 // A form lives in a card marked [data-ask-card]; its [data-q-progress] and [data-q-send] (start it disabled, with
 // WB.questions.progress(input) as the progress) follow what you've answered.
+// A card drawn by a component hears 'questions-changed' ({ detail: { ready } }) on itself as answers come and go.
 // WB.questions.form(input) → the form's HTML; WB.questions.answers(card, input) → { question: answer }, or null while
 // one is unanswered; WB.questions.summary(input, answers) → what you answered, for the card once it's sent.
 
@@ -99,13 +102,17 @@
     if (count) count.textContent = sections.length > 1 ? `${done.length} of ${sections.length} answered` : '';
     const send = card.querySelector('[data-q-send]');
     if (send) send.disabled = done.length < sections.length;
+    card.dispatchEvent(new CustomEvent('questions-changed', { detail: { ready: done.length === sections.length } }));
   }
 
+  // Focus in the form follows to the question shown, so the keys keep working.
   function go(card, step) {
     const sections = [...card.querySelectorAll('.q')];
     if (step < 0 || step >= sections.length) return;
+    const focused = card.querySelector('.q-form')?.contains(document.activeElement);
     sections.forEach((section, i) => { section.hidden = i !== step; });
     card.querySelectorAll('.q-tab').forEach((tab) => tab.setAttribute('aria-selected', String(Number(tab.dataset.step) === step)));
+    if (focused) startAt(card)?.focus();
   }
 
   const current = (card) => [...card.querySelectorAll('.q')].find((section) => !section.hidden);
@@ -142,12 +149,15 @@
     refresh(section.closest('[data-ask-card]'));
   }
 
-  // The preview of the option you're pointing at, or else of the one you picked.
+  // The preview of the option you last pointed at, or else of the one you picked. It stays when the pointer leaves,
+  // so you can scroll down to read it; the option it belongs to is marked.
   function showPreview(section, pointed) {
     const pane = section.querySelector('.q-preview');
     if (!pane) return;
     const chosen = pointed || section.querySelector('button.q-option[aria-checked="true"]');
     const text = chosen?.dataset.preview;
+    section.querySelectorAll('.q-option.previewing').forEach((o) => o.classList.remove('previewing'));
+    if (text) chosen.classList.add('previewing');
     pane.hidden = !text;
     pane.textContent = text || '';
   }
@@ -159,9 +169,66 @@
 
   function onKey(event) {
     const card = event.target.closest?.('[data-ask-card]');
-    if (!card || locked(card) || !card.querySelector('.q')) return;
+    if (card && !locked(card) && card.querySelector('.q')) keyIn(card, event);
+  }
+
+  // What the arrows step through: the shown question's options (the note of "Something else"), its Next, and the
+  // card's buttons outside the form (Send once it's ready, Skip).
+  function stops(card) {
     const section = current(card);
-    if (event.target.classList.contains('q-note')) {
+    const inForm = [...section.querySelectorAll('button.q-option, .q-other .q-note, .q-next')];
+    const buttons = [...card.querySelectorAll('button')].filter((b) => !b.closest('.q-form') && !b.disabled && !b.hasAttribute('data-not-an-answer') && !b.classList.contains('link-button'));
+    return [...inForm, ...buttons];
+  }
+
+  // Where the keys start on a card you haven't moved into: the option you picked, or else the first.
+  function startAt(card) {
+    const section = current(card);
+    return section.querySelector('button.q-option[aria-checked="true"]') || section.querySelector('button.q-option, .q-note');
+  }
+
+  function moveFocus(card, from, by) {
+    const all = stops(card);
+    const at = all.indexOf(from);
+    const to = all[at < 0 ? 0 : (at + by + all.length) % all.length];
+    to?.focus();
+  }
+
+  // Keys from outside the card (nothing focused, or an empty message box): Enter sends once every question is
+  // answered; any other key the card takes starts on its options.
+  function keyFromOutside(card, event) {
+    if (locked(card) || !card.querySelector('.q')) return false;
+    const send = card.querySelector('[data-q-send]');
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (send && !send.disabled) send.click();
+      else startAt(card)?.focus();
+      return true;
+    }
+    if (!/^(Arrow(Up|Down|Left|Right)|[1-9])$/.test(event.key)) return false;
+    const start = startAt(card);
+    if (!start) return false;
+    start.focus();
+    if (/^Arrow(Up|Down)$/.test(event.key)) event.preventDefault();
+    else keyIn(card, event, start);
+    return true;
+  }
+
+  // A textarea keeps its arrows until the caret is at its first or last line's end.
+  function leavesNote(note, key) {
+    if (key === 'ArrowUp') return note.selectionStart === 0 && note.selectionEnd === 0;
+    return note.selectionStart === note.value.length;
+  }
+
+  function keyIn(card, event, target = event.target) {
+    const section = current(card);
+    if (/^Arrow(Up|Down)$/.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+      && (!target.classList.contains('q-note') || leavesNote(target, event.key))) {
+      event.preventDefault();
+      moveFocus(card, target, event.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if (target.classList.contains('q-note')) {
       if (event.key !== 'Enter' || event.shiftKey) return;
       event.preventDefault();
       const send = card.querySelector('[data-q-send]');
@@ -169,7 +236,7 @@
       else if (isDone(section)) advance(card);
       return;
     }
-    if (event.metaKey || event.ctrlKey || event.altKey || event.target.matches('input, textarea')) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || target.matches('input, textarea')) return;
     const steps = card.querySelectorAll('.q').length;
     const step = Number(section.dataset.question);
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
@@ -205,11 +272,7 @@
     const button = event.target.closest('button.q-option');
     if (button && !locked(button)) showPreview(button.closest('.q'), button);
   });
-  document.addEventListener('mouseout', (event) => {
-    const button = event.target.closest('button.q-option');
-    if (button && !button.contains(event.relatedTarget) && !locked(button)) showPreview(button.closest('.q'));
-  });
   document.addEventListener('keydown', onKey);
 
-  WB.questions = { form, answers, summary, progress };
+  WB.questions = { form, answers, summary, progress, keyFromOutside };
 })();

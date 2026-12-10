@@ -111,6 +111,13 @@ class GitRepoTest(unittest.TestCase):
         self.assertEqual(texts, ['one', 'TWO', 'three', 'four'])
         self.assertIn('?? dir/', run_git(self.repo, 'status', '--porcelain'))  # the real index wasn't touched
 
+    def test_uncommitted_files_can_leave_untracked_ones_out(self):
+        write(self.repo, 'dir/new.txt', 'fresh\n')
+        self.assertEqual(wb_git.uncommitted_files(self.repo), ['dir/new.txt'])
+        self.assertEqual(wb_git.uncommitted_files(self.repo, untracked=False), [])
+        write(self.repo, 'a.txt', 'changed\n')
+        self.assertEqual(wb_git.uncommitted_files(self.repo, untracked=False), ['a.txt'])
+
     def test_changed_lines_lists_new_side_line_numbers(self):
         write(self.repo, 'a.txt', 'one\nTWO\nthree\nfour\nfive\n')
         run_git(self.repo, 'rm', '-q', 'keep.txt')

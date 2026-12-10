@@ -176,7 +176,7 @@ def size_of(path):
 
 
 class Handle:
-    """What a module's code gets as `app`: the core App, and service() for the modules in its "needs" and "fills" (a
+    """What a module's code gets as `app`: the core App, and service() for itself and the modules in its "needs" and "fills" (a
     module in "fills" may be off: then its service is None)."""
 
     def __init__(self, app, modules, reaches):
@@ -219,7 +219,7 @@ class Modules:
         return table
 
     def load_one(self, name, manifest, table):
-        handle = Handle(self.app, self, [*manifest.get('needs', []), *manifest.get('fills', [])])
+        handle = Handle(self.app, self, [name, *manifest.get('needs', []), *manifest.get('fills', [])])
         files = [self.import_file(name, path, manifest['server']) for path in manifest.get('server', [])]
         routes, fills, services, stops = {}, [], [], []
         for file in files:
@@ -328,6 +328,13 @@ class Modules:
                               if data and os.path.exists(os.path.join(data, path))]}
                    for name, manifest in sorted(self.manifests.items())]
         return {'modules': modules, 'restartNeeded': sorted(off_now) != self.off_at_start, 'leftBehind': self.left_behind()}
+
+    def health(self, off_now):
+        """For the Workbench view: how many modules are on, the ones that aren't on though not turned off (failed or
+        blocked) with why, and whether a switch in Settings waits for a restart."""
+        return {'on': len(self.on()), 'restartNeeded': sorted(off_now) != self.off_at_start,
+                'trouble': [{'name': name, 'title': self.manifests[name].get('title') or name, 'state': state, 'why': why}
+                            for name, (state, why) in sorted(self.states.items()) if state in ('failed', 'blocked')]}
 
     def switch(self, name, on, off_now):
         if name not in self.manifests:

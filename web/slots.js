@@ -33,15 +33,33 @@
     }
   };
 
+  // A fill gives render(element, ...args), or a component (given { args }), drawn inside its own Boundary.
   WB.renderSlot = (slot, container, ...args) => {
-    container.innerHTML = '';
+    container.querySelectorAll(':scope > [data-fill]').forEach((element) => WB.ui.render(null, element));
+    container.replaceChildren();
     for (const item of WB.slotItems(slot)) {
       const element = document.createElement('div');
       element.dataset.fill = item.id;
       container.append(element);
-      WB.callFill(slot, item, 'render', element, ...args);
+      if (item.component) WB.ui.mount(element, item.component, { args }, `${slot} (${item.id})`);
+      else WB.callFill(slot, item, 'render', element, ...args);
     }
   };
+
+  // The same in a component: <${WB.ui.Slot} name="owner.place" props=${{ what }} />. Component fills get the
+  // props; render fills get render(element, ...args) once, and again when args change.
+  function RenderFill({ slot, item, args }) {
+    const ref = WB.ui.useRef(null);
+    WB.ui.useEffect(() => { WB.callFill(slot, item, 'render', ref.current, ...args); }, args);
+    return WB.ui.h('div', { ref, 'data-fill': item.id });
+  }
+
+  function Slot({ name, props = {}, args = [] }) {
+    const { h, Boundary } = WB.ui;
+    return WB.slotItems(name).map((item) => h(Boundary, { key: item.id, label: `${name} (${item.id})` },
+      item.component ? h('div', { 'data-fill': item.id }, h(item.component, props)) : h(RenderFill, { slot: name, item, args })));
+  }
+  WB.ui.Slot = Slot;
 
   for (const module of WB.modules()) {
     for (const view of module.views || []) WB.fill('rail', { ...view, module: module.name });

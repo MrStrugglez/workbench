@@ -115,6 +115,11 @@ def reveal(path):
     subprocess.Popen(['open', path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def reveal_file(path):
+    """Shows a file or folder in Finder, selected in its folder."""
+    subprocess.Popen(['open', '-R', path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def open_in_vscode(path):
     subprocess.Popen(['open', '-b', 'com.microsoft.VSCode', path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

@@ -7,62 +7,80 @@
   const MAX_SCALE = 32;
   const STEP = 1.25;
 
+  const { html, signal, render } = WB.ui;
   let viewer = null;
+  // The image on show: { name, count, src, status: 'loading' | 'ready' | 'failed' }.
+  const shown = signal(null);
+  const zoom = signal('');
+
+  function Shell() {
+    const image = shown.value;
+    if (!image) return null;
+    return html`
+      <div class="viewer-bar">
+        <span class="viewer-name">${image.name}</span>
+        <span class="viewer-count muted">${image.count}</span>
+        <div class="spacer"></div>
+        <button data-viewer="out" title="Zoom out (−)">−</button>
+        <span class="viewer-zoom">${zoom.value}</span>
+        <button data-viewer="in" title="Zoom in (+)">+</button>
+        <button data-viewer="fit" title="Fit (0)">Fit</button>
+        <button data-viewer="actual" title="Actual size (1)">100%</button>
+        <a data-viewer-open target="_blank" rel="noopener" title="Open the image on its own" href=${image.src}>Open ↗</a>
+        <button data-viewer="close" title="Close (Esc)">✕</button>
+      </div>
+      <div class="viewer-stage">
+        <div class="viewer-loading" hidden=${image.status === 'ready'}>${image.status === 'failed'
+          ? "This image couldn't be loaded from GitLab." : html`<span class="spinner"></span> Loading from GitLab…`}</div>
+        <img class="viewer-image" alt="" draggable="false" />
+        <button class="viewer-nav prev" data-viewer="prev" title="Previous (←)" hidden=${!image.count}>‹</button>
+        <button class="viewer-nav next" data-viewer="next" title="Next (→)" hidden=${!image.count}>›</button>
+      </div>`;
+  }
 
   function open(images, index) {
     close();
     const backdrop = document.createElement('div');
     backdrop.className = 'viewer';
-    backdrop.innerHTML = `
-      <div class="viewer-bar">
-        <span class="viewer-name"></span>
-        <span class="viewer-count muted"></span>
-        <div class="spacer"></div>
-        <button data-viewer="out" title="Zoom out (−)">−</button>
-        <span class="viewer-zoom"></span>
-        <button data-viewer="in" title="Zoom in (+)">+</button>
-        <button data-viewer="fit" title="Fit (0)">Fit</button>
-        <button data-viewer="actual" title="Actual size (1)">100%</button>
-        <a data-viewer-open target="_blank" rel="noopener" title="Open the image on its own">Open ↗</a>
-        <button data-viewer="close" title="Close (Esc)">✕</button>
-      </div>
-      <div class="viewer-stage">
-        <div class="viewer-loading"><span class="spinner"></span> Loading from GitLab…</div>
-        <img class="viewer-image" alt="" draggable="false">
-        <button class="viewer-nav prev" data-viewer="prev" title="Previous (←)">‹</button>
-        <button class="viewer-nav next" data-viewer="next" title="Next (→)">›</button>
-      </div>`;
     document.body.append(backdrop);
     viewer = { backdrop, images, index, scale: 1, x: 0, y: 0, fitScale: 1 };
+    shown.value = { name: '', count: '', src: '', status: 'loading' };
+    render(html`<${Shell} />`, backdrop);
     wire(backdrop);
     show(index);
   }
 
   function close() {
     if (!viewer) return;
+    render(null, viewer.backdrop);
     viewer.backdrop.remove();
     document.removeEventListener('keydown', onKey, true);
     viewer = null;
+    shown.value = null;
   }
 
+  // Each image starts out loading, whatever the one before did.
   function show(index) {
     viewer.index = (index + viewer.images.length) % viewer.images.length;
     const source = viewer.images[viewer.index];
     const image = viewer.backdrop.querySelector('.viewer-image');
-    viewer.backdrop.querySelector('.viewer-name').textContent = source.alt || source.src.split(/[/=]/).pop();
-    viewer.backdrop.querySelector('.viewer-count').textContent = viewer.images.length > 1 ? `${viewer.index + 1} / ${viewer.images.length}` : '';
-    viewer.backdrop.querySelector('[data-viewer-open]').href = source.src;
-    viewer.backdrop.querySelectorAll('.viewer-nav').forEach((b) => { b.hidden = viewer.images.length < 2; });
-    const loading = viewer.backdrop.querySelector('.viewer-loading');
-    loading.hidden = false;
+    const mine = viewer.index;
+    const set = (status) => { shown.value = { ...shown.peek(), status }; };
+    shown.value = {
+      name: source.alt || source.src.split(/[/=]/).pop(),
+      count: viewer.images.length > 1 ? `${viewer.index + 1} / ${viewer.images.length}` : '',
+      src: source.src,
+      status: 'loading',
+    };
     image.style.visibility = 'hidden';
     image.onload = () => {
-      loading.hidden = true;
+      if (!viewer || viewer.index !== mine) return;
+      set('ready');
       image.style.visibility = '';
       fit();
     };
     image.onerror = () => {
-      loading.textContent = "This image couldn't be loaded from GitLab.";
+      if (viewer && viewer.index === mine) set('failed');
     };
     image.src = source.src;
   }
@@ -107,7 +125,7 @@
     image.style.height = `${image.naturalHeight * viewer.scale}px`;
     image.style.transform = `translate(${viewer.x}px, ${viewer.y}px)`;
     image.classList.toggle('pixelated', viewer.scale >= 2);
-    viewer.backdrop.querySelector('.viewer-zoom').textContent = `${Math.round(viewer.scale * 100)}%`;
+    zoom.value = `${Math.round(viewer.scale * 100)}%`;
   }
 
   function stagePoint(event) {

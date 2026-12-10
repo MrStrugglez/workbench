@@ -1,5 +1,6 @@
 """The Workbench control centre: what a chat that changes Workbench is told, which of Workbench's own files changed
-since the server started (so the page can offer to reload or restart), the server's log, rebuilding the app, and two
+since the server started (so the page can offer to reload or restart) and which are uncommitted, each with the part it
+belongs to (core or a module) and what applies it, the server's log, rebuilding the app, and two
 checks worth running before applying a change: Workbench's own tests (tests/) and a syntax check of the page's scripts."""
 
 import glob
@@ -10,6 +11,7 @@ import shutil
 import subprocess
 import sys
 
+import wb_git
 import wb_modules
 import wb_shared
 
@@ -20,6 +22,8 @@ BUILD_TIMEOUT_SECONDS = 300
 TESTS_TIMEOUT_SECONDS = 720
 CHECK_TIMEOUT_SECONDS = 60
 OUTPUT_LIMIT = 12000
+CHANGED_LIMIT = 300
+WATCHED = ('server', 'web', 'modules', 'mac', 'docs', 'tests', 'tools')
 RAN = re.compile(r'^Ran (\d+) tests? in ', re.MULTILINE)
 # Parses each file given as an argument the way the page will (as a function body, so nothing in it runs) and reports
 # the ones that don't parse. Node.js isn't installed, but macOS has JavaScriptCore behind osascript.
@@ -45,8 +49,10 @@ repo with no remote (commit only when the user asks):
 - server/: Python 3.9, standard library only. workbench.py starts the server and holds the route table, wb_app.py is
   the core App, wb_modules.py loads modules, wb_slots.py joins their fills; lib/ holds shared libraries (git, GitLab,
   Claude's logs). Each wb_*.py owns one job, described in its docstring.
-- web/: core's page: plain HTML, CSS and JavaScript, no build step or libraries. app.js, views.js and slots.js are
-  shared; each panel has its own file. workbench.css holds tokens, shared components and core's parts only.
+- web/: core's page: plain HTML, CSS and JavaScript, no build step. Components are Preact + htm + Signals (vendored
+  in web/vendor/, never edited) through WB.ui; server data goes through WB.resource. docs/state.md is the standard for
+  loading, errors, empty states and actions. app.js, views.js and slots.js are shared; each panel has its own file.
+  workbench.css holds tokens, shared components and core's parts only.
 - modules/<name>/: one folder per module (module.json, server/, web/, tests/). Core never names a module; a module
   reaches only core, lib/ and the modules in its "needs" (and those in "fills", which may be off).
   modules/office/web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the port
@@ -68,13 +74,69 @@ def files_changed_since(started_at):
         times = [os.path.getmtime(path) for path in glob.glob(os.path.join(ROOT, pattern), recursive=True)]
         return max(times) if times else 0
 
-    app_binary = os.path.join(ROOT, 'Workbench.app', 'Contents', 'MacOS', 'Workbench')
-    app_built = os.path.getmtime(app_binary) if os.path.exists(app_binary) else 0
+    app_built = app_built_at()
     return {
         'server': max(newest('server/**/*.py'), newest('modules/*/server/**/*.py'), newest('modules/*/module.json')) > started_at,
         'web': max(newest('web/**/*'), newest('modules/*/web/**/*')) * 1000,
         'app': newest('mac/*') > app_built,
     }
+
+
+def app_built_at():
+    app_binary = os.path.join(ROOT, 'Workbench.app', 'Contents', 'MacOS', 'Workbench')
+    return os.path.getmtime(app_binary) if os.path.exists(app_binary) else 0
+
+
+def changed_files(started_at, root=ROOT):
+    """Workbench's files that are uncommitted or changed since the server started, newest first:
+    [{path, part ('core' or a module's name), git (porcelain code, '' once committed), apply, changedAt (ms)}]."""
+    uncommitted = git_status(root)
+    recent = {path for path in walk(root) if mtime(root, path) > started_at}
+    paths = sorted(set(uncommitted) | recent, key=lambda path: -mtime(root, path))
+    return {'files': [{'path': path, 'part': part_of(path), 'git': uncommitted.get(path, ''), 'apply': apply_for(path),
+                       'changedAt': int(mtime(root, path) * 1000)} for path in paths[:CHANGED_LIMIT]],
+            'more': max(0, len(paths) - CHANGED_LIMIT)}
+
+
+def git_status(root):
+    try:
+        lines = wb_git.git(root, 'status', '--porcelain=v1', '--untracked-files=all', check=False).splitlines()
+    except (OSError, wb_git.GitError):
+        return {}
+    return {line[3:].split(' -> ')[-1].strip('"'): line[:2].strip() for line in lines if len(line) > 3}
+
+
+def walk(root):
+    for top in WATCHED:
+        for folder, folders, files in os.walk(os.path.join(root, top)):
+            folders[:] = [name for name in folders if name != '__pycache__' and not name.startswith('.')]
+            for name in files:
+                if not name.startswith('.'):
+                    yield os.path.relpath(os.path.join(folder, name), root)
+
+
+def mtime(root, path):
+    try:
+        return os.path.getmtime(os.path.join(root, path))
+    except OSError:
+        return 0
+
+
+def part_of(path):
+    parts = path.split('/')
+    return parts[1] if parts[0] == 'modules' and len(parts) > 2 else 'core'
+
+
+def apply_for(path):
+    """What makes a change to the file take effect: 'restart', 'reload', 'rebuild', or None (docs, tests, tools)."""
+    parts = path.split('/')
+    if parts[0] == 'modules' and len(parts) > 2:
+        parts = parts[2:]
+        if parts == ['module.json']:
+            return 'restart'
+    if parts[0] == 'server':
+        return 'restart' if path.endswith('.py') else None
+    return {'web': 'reload', 'mac': 'rebuild'}.get(parts[0]) if len(parts) > 1 else None
 
 
 def log_tail(data, lines):

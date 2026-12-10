@@ -10,11 +10,20 @@
   const registered = {};
   let current = null;
 
-  // A view registers { mount(element), unmount(element) }; mount builds it, unmount stops its timers and streams.
+  // A view registers { component } (drawn into its pane while shown, given { hash }), or the older
+  // { mount(element), unmount(element) }: mount builds it, unmount stops its timers and streams.
   WB.registerView = (name, view) => {
-    registered[name] = view;
+    registered[name] = view.component ? componentView(name, view.component) : view;
     if (current === name && !entry(name)?.keepAlive) registered[name].mount(pane(name));
   };
+
+  function componentView(name, component) {
+    const View = () => WB.ui.h(component, { hash: WB.ui.useHash() });
+    return {
+      mount: (element) => WB.ui.mount(element, View, {}, `the ${name} view`),
+      unmount: (element) => WB.ui.render(null, element),
+    };
+  }
 
   const entry = (name) => WB.rail.items().find((item) => item.id === name);
 
@@ -55,7 +64,7 @@
 
     if (previous && !entry(previous)?.keepAlive && registered[previous]) {
       registered[previous].unmount?.(pane(previous));
-      pane(previous).innerHTML = '';
+      pane(previous).replaceChildren();
     }
     if (!item?.keepAlive) registered[name]?.mount(pane(name));
     WB.emit('view-shown', name);

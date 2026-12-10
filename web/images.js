@@ -3,11 +3,12 @@
 // straight away (POST /api/images), scaled down first to what Claude reads (at most 1568px on the long side, and
 // small enough to send). The text box's form sends the ids along: WB.images.ready(textarea) waits for any uploads
 // still going and gives the ids; WB.images.clear(textarea) empties it once sent. WB.images.html(ids) shows sent
-// images (they open in the image viewer).
+// images (they open in the image viewer), and <WB.images.Shots ids/> is the same in a component.
 // The thumbnails go in the element named by the textarea's data-images-strip (an id), else right after it. Pasting
 // works in the text box itself; dropping works anywhere in the form, comment or chat around it.
 
 (() => {
+  const { html, Icon } = WB.ui;
   const MAX_EDGE = 1568;
   const MAX_BYTES = 3.5 * 1024 * 1024;
   const TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
@@ -76,24 +77,27 @@
     const named = textarea.dataset.imagesStrip && document.getElementById(textarea.dataset.imagesStrip);
     if (named) return named;
     if (!textarea.nextElementSibling?.classList.contains('shot-strip')) {
-      textarea.insertAdjacentHTML('afterend', '<div class="shot-strip" hidden></div>');
+      const made = document.createElement('div');
+      made.className = 'shot-strip';
+      made.hidden = true;
+      textarea.after(made);
     }
     return textarea.nextElementSibling;
+  }
+
+  function Strip({ textarea, list }) {
+    return list.map((item) => html`<div class=${`shot${item.id ? '' : ' uploading'}`} title=${item.name} key=${item.preview}>
+      <img src=${item.preview} alt="" />
+      ${item.id ? null : html`<span class="shot-busy"><span class="spinner"></span></span>`}
+      <button type="button" class="shot-remove" title="Remove" onClick=${() => remove(textarea, item)}><${Icon} name="x" /></button>
+    </div>`);
   }
 
   function render(textarea) {
     const host = strip(textarea);
     const list = listOf(textarea);
     host.hidden = !list.length;
-    host.innerHTML = list.map((item, index) => `<div class="shot${item.id ? '' : ' uploading'}" title="${WB.esc(item.name)}">
-      <img src="${item.preview}" alt="">
-      ${item.id ? '' : '<span class="shot-busy"><span class="spinner"></span></span>'}
-      <button type="button" class="shot-remove" data-shot-remove="${index}" title="Remove">${WB.icon('x')}</button>
-    </div>`).join('');
-    host.onclick = (event) => {
-      const button = event.target.closest('[data-shot-remove]');
-      if (button) remove(textarea, list[Number(button.dataset.shotRemove)]);
-    };
+    WB.ui.render(html`<${Strip} textarea=${textarea} list=${[...list]} />`, host);
     textarea.dispatchEvent(new CustomEvent('images-changed', { bubbles: true }));
   }
 
@@ -161,5 +165,7 @@
       render(textarea);
     },
     html: (ids) => (ids?.length ? `<div class="markdown shots">${ids.map((id) => `<img src="${url(id)}" alt="Image" loading="lazy">`).join('')}</div>` : ''),
+    // The same, as a component: <${WB.images.Shots} ids=${ids} />.
+    Shots: ({ ids }) => (ids?.length ? html`<div class="markdown shots">${ids.map((id) => html`<img src=${url(id)} alt="Image" loading="lazy" key=${id} />`)}</div>` : null),
   };
 })();

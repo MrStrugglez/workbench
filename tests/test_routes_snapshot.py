@@ -11,6 +11,8 @@ import workbench
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SNAPSHOT = os.path.join(ROOT, 'tests', 'routes-before-restructure.txt')
+# Routes of features removed on purpose since: review lessons (2026-12-07, docs/state-plan.md).
+REMOVED = {'GET /api/lessons', 'POST /api/lessons/find', 'POST /api/lessons/add'}
 
 
 def snapshot():
@@ -31,7 +33,7 @@ def current_routes():
 
 class RoutesSnapshotTest(unittest.TestCase):
     def test_every_route_from_before_is_still_served(self):
-        missing = sorted(set(snapshot()) - current_routes())
+        missing = sorted(set(snapshot()) - REMOVED - current_routes())
         self.assertEqual(missing, [], f'routes lost: {missing}')
 
     def test_snapshot_has_no_repeats(self):

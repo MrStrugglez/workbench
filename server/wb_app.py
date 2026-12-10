@@ -92,6 +92,20 @@ class App:
         wb_setup.reveal(path)
         return {'ok': True}
 
+    def reveal_file(self, body):
+        """Shows a file a link points to in Finder, selected in its folder; when it's gone, the nearest folder above it
+        that's still there. Finder only shows it, so any file on the Mac may be shown."""
+        path = os.path.normpath(os.path.expanduser(body.get('path') or ''))
+        if not os.path.isabs(path):
+            raise NotFound('Only a full path can be shown in Finder.')
+        if os.path.exists(path):
+            wb_setup.reveal_file(path)
+            return {'ok': True, 'shown': path}
+        while not os.path.isdir(path):
+            path = os.path.dirname(path)
+        wb_setup.reveal(path)
+        return {'ok': True, 'shown': path, 'gone': True}
+
     def _load(self, name):
         try:
             with open(os.path.join(self.data, name), encoding='utf-8') as file:
@@ -161,14 +175,16 @@ class App:
                               **({'input': waiting['input']} if waiting['tool'] == 'AskUserQuestion' else {})})
         return sorted(found, key=lambda item: item.get('at') or 0)
 
-    def require_quiet(self, folder, name):
+    def require_quiet(self, folder, name, untracked=False):
         """Refuses (Conflict) when Claude is working in the folder or something there is uncommitted, before a branch
-        moves out of it. name says which folder it is, as the message reads ("your clone")."""
+        moves out of it. name says which folder it is, as the message reads ("your clone"). Untracked files stay put
+        when a branch moves (git refuses itself if the branch would overwrite one), so they count only when untracked
+        is True: before the folder goes."""
         busy = [chat for chat in self.chats.chats.values()
                 if same_folder(chat.meta['cwd'], folder) and chat.state in ('working', 'starting')]
         if busy:
             raise Conflict(f"Claude is working in {name} ({busy[0].meta['title']}). Stop it or let it finish first.")
-        dirty = wb_git.uncommitted_files(folder)
+        dirty = wb_git.uncommitted_files(folder, untracked)
         if dirty:
             raise Conflict(f'{name[0].upper()}{name[1:]} has uncommitted changes. Commit or stash them first.', dirty[:30])
 
@@ -213,12 +229,13 @@ class App:
     def workbench_info(self):
         return {'root': wb_control.ROOT, 'chats': [chat.summary() for chat in self.chats.for_scope('workbench')],
                 'startedAt': int(self.started_at * 1000), 'changed': wb_control.files_changed_since(self.started_at),
+                'appBuiltAt': int(wb_control.app_built_at() * 1000), **wb_control.changed_files(self.started_at),
                 'running': self.chats.any_running()}
 
     def workbench_chat(self, body):
         text = (body.get('text') or '').strip()
         title = f"Workbench: {text[:60]}" if text else 'Workbench'
-        chat = self.chats.create(None, wb_control.ROOT, title, body.get('mode', 'default'), scope='workbench')
+        chat = self.chats.create(None, wb_control.ROOT, title, body.get('mode', 'auto'), scope='workbench')
         self.deliver(chat, body)
         return {'chatId': chat.id}
 

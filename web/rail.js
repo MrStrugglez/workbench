@@ -4,70 +4,69 @@
 // the bottom (remembered), and on narrow windows by itself.
 
 (() => {
+  const { html, signal, useEffect, useMemo, useRef, Html, Icon, mount } = WB.ui;
   const STORE = 'workbench.rail.collapsed';
   const GROUPS = [['top', ''], ['work', 'Work'], ['watch', 'Watch'], ['bottom', '']];
-  // What was set before the rail was drawn, applied once it is: 'view kind' → apply(link)
-  const waiting = new Map();
+  // What each link shows: badges { view: { count, className, title } | { mood, value, title } } and marks
+  // { view: Set of classes }. Set before the rail is drawn too.
+  const badges = signal({});
+  const marks = signal({});
+  const shownView = signal(null);
 
-  const link = (name) => document.querySelector(`.rail a[data-view="${CSS.escape(name)}"]`);
-
-  function apply(name, kind, change) {
-    const element = link(name);
-    if (element) change(element);
-    else waiting.set(`${name} ${kind}`, [name, change]);
-  }
+  const setBadge = (name, badge) => { badges.value = { ...badges.peek(), [name]: badge }; };
 
   function count(name, value, className, title) {
-    apply(name, 'badge', (element) => {
-      const badge = element.querySelector('.rail-badge');
-      badge.textContent = value ? String(value) : '';
-      badge.className = `rail-badge${value ? ` ${className}` : ''}`;
-      badge.title = value ? title : '';
-    });
+    setBadge(name, value ? { count: value, className, title } : null);
   }
 
-  // A Gloop in the badge, kept between updates so he keeps moving smoothly and only changes mood.
   function gloop(name, mood, value, title) {
-    apply(name, 'badge', (element) => {
-      const badge = element.querySelector('.rail-badge');
-      if (!mood) {
-        badge.innerHTML = '';
-        badge.className = 'rail-badge';
-        return;
-      }
-      if (!badge.querySelector('.gloop')) badge.innerHTML = `${WB.gloop.html(mood, { size: 18 })}<span class="rail-count"></span>`;
-      WB.gloop.setMood(badge.querySelector('.gloop'), mood);
-      badge.querySelector('.rail-count').textContent = value > 1 ? String(value) : '';
-      badge.className = `rail-badge has-gloop${mood === 'waiting' ? ' needs-you' : ''}`;
-      badge.title = title;
-    });
+    setBadge(name, mood ? { mood, value, title } : null);
   }
 
   function mark(name, className, on) {
-    apply(name, `mark ${className}`, (element) => element.classList.toggle(className, on));
+    const classes = new Set(marks.peek()[name] || []);
+    if (classes.has(className) === on) return;
+    if (on) classes.add(className);
+    else classes.delete(className);
+    marks.value = { ...marks.peek(), [name]: classes };
   }
 
   WB.rail = { count, gloop, mark, items: () => WB.slotItems('rail') };
 
-  function linkHtml(item) {
-    return `<a href="#${WB.esc(item.id)}" data-view="${WB.esc(item.id)}" title="${WB.esc(item.title || item.label)}">${WB.icon(item.icon)}`
-      + `<span class="rail-label">${WB.esc(item.label)}</span><span class="rail-badge"></span></a>`;
+  // A Gloop in the badge, kept between updates so he keeps moving smoothly and only changes mood.
+  function GloopBadge({ mood, value, title }) {
+    const host = useRef(null);
+    const drawn = useMemo(() => WB.gloop.html(mood, { size: 18 }), []);
+    useEffect(() => {
+      const found = host.current?.querySelector('.gloop');
+      if (found) WB.gloop.setMood(found, mood);
+    }, [mood]);
+    return html`<span class=${`rail-badge has-gloop${mood === 'waiting' ? ' needs-you' : ''}`} title=${title} ref=${host}>
+      <${Html} tag="span" class="chat-part" html=${drawn} /><span class="rail-count">${value > 1 ? String(value) : ''}</span></span>`;
   }
 
-  function render() {
+  function Badge({ badge }) {
+    if (badge?.mood) return html`<${GloopBadge} ...${badge} />`;
+    if (!badge) return html`<span class="rail-badge"></span>`;
+    return html`<span class=${`rail-badge ${badge.className || ''}`} title=${badge.title || ''}>${String(badge.count)}</span>`;
+  }
+
+  function Link({ item }) {
+    const classes = [...(marks.value[item.id] || [])];
+    if (shownView.value === item.id) classes.push('on');
+    return html`<a href=${`#${item.id}`} data-view=${item.id} title=${item.title || item.label} class=${classes.join(' ') || null}>
+      <${Icon} name=${item.icon} /><span class="rail-label">${item.label}</span><${Badge} badge=${badges.value[item.id]} /></a>`;
+  }
+
+  function Links() {
     const items = WB.rail.items();
-    const html = GROUPS.map(([group, heading]) => {
+    return GROUPS.map(([group, heading]) => {
       const inGroup = items.filter((item) => (item.group || 'work') === group);
-      if (!inGroup.length) return group === 'bottom' ? '<div class="rail-gap"></div>' : '';
-      const links = inGroup.map(linkHtml).join('');
-      if (group === 'bottom') return `<div class="rail-gap"></div>${links}`;
-      return `${heading ? `<div class="rail-section">${heading}</div>` : ''}${links}`;
-    }).join('');
-    WB.$('open-settings').insertAdjacentHTML('beforebegin', html);
-    for (const [name, change] of waiting.values()) {
-      if (link(name)) change(link(name));
-    }
-    waiting.clear();
+      const links = inGroup.map((item) => html`<${Link} key=${item.id} item=${item} />`);
+      if (group === 'bottom') return html`<div class="rail-gap" key="gap"></div>${links}`;
+      if (!inGroup.length) return null;
+      return html`${heading ? html`<div class="rail-section" key=${group}>${heading}</div>` : null}${links}`;
+    });
   }
 
   function setCollapsed(collapsed) {
@@ -77,8 +76,12 @@
     toggle.title = collapsed ? 'Expand the sidebar' : 'Collapse the sidebar';
   }
 
+  WB.on('view-shown', (name) => { shownView.value = name; });
   WB.on('ready', () => {
-    render();
+    const host = document.createElement('div');
+    host.className = 'rail-links';
+    WB.$('open-settings').before(host);
+    mount(host, Links, {}, 'the sidebar');
     setCollapsed(localStorage.getItem(STORE) === '1');
     WB.$('rail-toggle').addEventListener('click', () => setCollapsed(!document.body.classList.contains('rail-collapsed')));
   });

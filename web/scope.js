@@ -5,20 +5,24 @@
 //   by Settings → Chats)
 
 (() => {
-  let catalogue = null;
+  const catalogue = WB.resource('core scopes', { url: '/api/scopes', fresh: Infinity });
 
-  async function load(fresh = false) {
-    if (fresh || !catalogue) catalogue = await WB.api('/api/scopes');
-    return catalogue;
-  }
-  WB.loadScopes = load;
+  const load = (fresh = false) => (fresh ? catalogue.reload() : catalogue.state.peek().data || catalogue.load());
+  WB.loadScopes = async (fresh) => load(fresh);
 
-  const kindOf = async (scope) => (await load().catch(() => ({ scopes: [] }))).scopes.find((s) => s.scope === scope);
+  const kindOf = async (scope) => (await load()).scopes.find((s) => s.scope === scope);
 
+  // The chip says nothing until the kinds are in; failing to get them only leaves it hidden.
   async function render() {
     const { scope, folder } = WB.chatWhere();
     const chip = WB.$('chat-scope');
-    const kind = await kindOf(scope);
+    let kind;
+    try {
+      kind = await kindOf(scope);
+    } catch (error) {
+      WB.quiet(error, 'listing the kinds of chat');
+    }
+    if (WB.chatWhere().scope !== scope) return;
     chip.hidden = !kind;
     if (!kind) return;
     chip.textContent = `${kind.label} · ${kind.access}`;
@@ -94,7 +98,7 @@
     }
 
     async function save(value) {
-      catalogue = await WB.api('/api/scopes/save', { part, text: value });
+      catalogue.set(await WB.api('/api/scopes/save', { part, text: value }));
       onSaved?.();
     }
   };

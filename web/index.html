@@ -84,9 +84,11 @@
       </select>
       <button id="chat-new" class="icon-button" title="New chat for this ticket"><svg class="icon"><use href="#i-plus"/></svg></button>
     </div>
+    <div id="chat-tabs" class="chat-tabs" role="tablist" aria-label="This place's chats" hidden></div>
     <div id="chat-log" class="chat-log"></div>
     <div id="chat-blocker" class="chat-blocker" hidden></div>
     <form id="chat-form" class="chat-form">
+      <div id="chat-to" class="chat-to" hidden></div>
       <div id="chat-shots" class="shot-strip" hidden></div>
       <div class="composer">
         <button type="button" class="composer-button attach" data-images-pick="chat-input" title="Add an image (or paste or drop one in)"><svg class="icon"><use href="#i-image"/></svg></button>
@@ -102,23 +104,46 @@
   <div id="toasts" class="toasts"></div>
 
   <!-- modules: list -->
+  <script src="vendor/preact.js"></script>
+  <script src="vendor/preact-hooks.js"></script>
+  <script src="vendor/htm.js"></script>
+  <script src="vendor/signals-core.js"></script>
+  <script src="vendor/signals.js"></script>
   <script src="app.js"></script>
+  <script src="ui.js"></script>
+  <script src="markdown.js"></script>
+  <script src="dialog.js"></script>
+  <script src="resource.js"></script>
+  <script src="clock.js"></script>
+  <script src="act.js"></script>
+  <script src="loaded.js"></script>
+  <script src="connection.js"></script>
   <script src="slots.js"></script>
   <script src="gloop.js"></script>
   <script src="rail.js"></script>
   <script src="views.js"></script>
   <script src="chats.js"></script>
   <script src="dropdown.js"></script>
+  <script src="highlight-yaml.js"></script>
   <script src="highlight.js"></script>
   <script src="menu.js"></script>
   <script src="questions.js"></script>
   <script src="chat.js"></script>
+  <script src="chat-events.js"></script>
+  <script src="chat-log.js"></script>
+  <script src="chat-cards.js"></script>
+  <script src="chat-head.js"></script>
+  <script src="chat-tabs.js"></script>
+  <script src="chat-composer.js"></script>
   <script src="scope.js"></script>
   <script src="settings.js"></script>
+  <script src="settings-pages.js"></script>
+  <script src="settings-actions.js"></script>
   <script src="viewer.js"></script>
   <script src="file-links.js"></script>
   <script src="images.js"></script>
   <script src="workbench.js"></script>
+  <script src="workbench-view.js"></script>
   <!-- modules: scripts -->
 </body>
 </html>

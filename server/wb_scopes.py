@@ -15,8 +15,9 @@ terminal. Keep replies short. When you need a decision, use AskUserQuestion. Wri
 `path/to/file:line`: the page makes them links."""
 
 # What Settings and a chat's scope card show of a scope. A scope may also have `folder()` (where its new chats start),
-# `check_send(chat)` (raises when its chat can't take a message now), `gitlab`: 'kept' (no glab at all) or 'asks'
-# (each glab call asks you), and `claimsFolder`: agents started outside Workbench in its folder count as its chats.
+# `check_send(chat)` (raises when its chat can't take a message now), `gitlab`: 'kept' (no glab at all), 'asks'
+# (each glab call asks you) or 'mrs' (reads and MR work go through, the rest asks; wb_chats), `claimsFolder`: agents started outside Workbench in its folder count as its chats, and `plugins`: Claude Code
+# plugin folders its chats load, for what only those chats can run.
 SHOWN = ('label', 'purpose', 'access', 'accessNote', 'runsIn', 'told', 'facts')
 CORE = {
     'workbench': {'label': 'Workbench', 'purpose': 'Changes Workbench itself.',

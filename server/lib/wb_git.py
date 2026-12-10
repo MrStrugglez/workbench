@@ -23,6 +23,10 @@ class GitError(Exception):
     pass
 
 
+class PushRejected(GitError):
+    """origin's copy of the branch has commits this one doesn't, so a push would drop them."""
+
+
 def git(repo, *args, env=None, check=True, timeout=60):
     full_env = dict(os.environ)
     full_env.update(env or {})
@@ -99,8 +103,9 @@ def is_valid_branch_name(repo, name):
     return bool(name) and git(repo, 'check-ref-format', '--branch', name, check=False).strip() == name
 
 
-def uncommitted_files(repo):
-    lines = git(repo, 'status', '--porcelain=v1', '--untracked-files=all').splitlines()
+def uncommitted_files(repo, untracked=True):
+    """The changed files, and the untracked ones too unless untracked is False."""
+    lines = git(repo, 'status', '--porcelain=v1', f"--untracked-files={'all' if untracked else 'no'}").splitlines()
     return [line[3:] for line in lines if len(line) > 3]
 
 
@@ -156,7 +161,12 @@ def switch_branch(repo, branch, base):
 
 
 def push(repo, branch):
-    git(repo, 'push', '--quiet', '-u', 'origin', f'{branch}:{branch}', timeout=NETWORK_TIMEOUT_SECONDS)
+    try:
+        git(repo, 'push', '--quiet', '-u', 'origin', f'{branch}:{branch}', timeout=NETWORK_TIMEOUT_SECONDS)
+    except GitError as error:
+        if '[rejected]' in str(error) and ('fetch first' in str(error) or 'non-fast-forward' in str(error)):
+            raise PushRejected(f"GitLab has commits on {branch} that aren't here yet. Pull them in, then push.")
+        raise
 
 
 def slug(title):

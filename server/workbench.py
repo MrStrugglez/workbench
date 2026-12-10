@@ -20,6 +20,7 @@ import re
 import signal
 import sys
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -134,12 +135,13 @@ def core_routes(app, holder):
         'GET /api/images/*': lambda query: Raw(*app.image(query['*'])),
         'GET /api/upload': wb_app.gitlab_upload,
         'GET /api/scopes': lambda query: app.scopes(),
-        'GET /api/workbench': lambda query: app.workbench_info(),
+        'GET /api/workbench': lambda query: {**app.workbench_info(), 'modules': app.modules.health(modules_off(app.config()))},
         'GET /api/workbench/log': lambda query: {'log': wb_control.log_tail(app.data, min(1000, int(query.get('lines') or 200)))},
         'GET /api/modules': lambda query: app.modules.describe(modules_off(app.config())),
         'GET /api/config': lambda query: app.settings(),
         'POST /api/config': app.save_settings,
         'POST /api/reveal': app.reveal,
+        'POST /api/file/reveal': app.reveal_file,
         'POST /api/pick-folder': pick_folder,
         'POST /api/images': app.save_image,
         'POST /api/chat/send': app.send,
@@ -240,9 +242,12 @@ def make_handler(app, port, holder):
                 self.send_json(500, {'error': str(error) or error.__class__.__name__})
             except (BrokenPipeError, ConnectionResetError):
                 pass
+            except Exception as error:  # A bug: answered as one, so the page doesn't take it for the server being down.
+                traceback.print_exc()
+                self.send_json(500, {'error': f'Something went wrong in Workbench: {error or error.__class__.__name__}'})
 
         def get(self, path, query):
-            if path == '/' or (path.count('/') == 1 and os.path.splitext(path)[1] in STATIC_TYPES):
+            if path == '/' or ((path.count('/') == 1 or path.startswith('/vendor/')) and os.path.splitext(path)[1] in STATIC_TYPES):
                 return self.static('index.html' if path == '/' else path[1:])
             module_file = MODULE_FILE.match(path)
             if module_file and os.path.splitext(path)[1] in STATIC_TYPES:
@@ -317,6 +322,7 @@ def make_handler(app, port, holder):
 def serve(port, data):
     os.makedirs(data, exist_ok=True)
     app = build_app(data)
+    app.port = port
     holder = {}
     try:
         server = Server(('127.0.0.1', port), make_handler(app, port, holder))

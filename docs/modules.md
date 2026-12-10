@@ -28,17 +28,17 @@ other by plain name, in the order module.json lists them.
 
 ```json
 {
-  "name": "ticket-cost",
-  "title": "Cost per ticket",
+  "name": "my-module",
+  "title": "My module",
   "about": "One line on what it does, shown in Settings → Modules.",
   "needs": ["tickets"],
   "fills": ["dashboard"],
   "server": ["server/wb_ticket_cost.py"],
-  "scripts": ["web/ticket-cost.js"],
-  "styles": ["web/ticket-cost.css"],
+  "scripts": ["web/my-module.js"],
+  "styles": ["web/my-module.css"],
   "icons": "web/icons.svg",
   "views": [{ "id": "board", "label": "Board", "icon": "board", "group": "work", "order": 30, "title": "…" }],
-  "routes": ["GET /api/flow/ticket-cost", "GET /api/flow/ticket-costs"],
+  "routes": ["GET /api/my-module", "POST /api/my-module/do"],
   "offers": [],
   "data": [],
   "config": []
@@ -83,6 +83,10 @@ Settings with why) and the rest start without it and what needs it.
 
 ## Page scripts
 
+**`docs/state.md` is the standard for the page**: components (Preact + htm through `WB.ui`), server data through
+`WB.resource`, and how loading, results, empty states, errors and actions look. New scripts follow it;
+`tests/test_state_rules.py` checks what it can.
+
 Scripts are plain synchronous scripts, put in after core's in dependency order, so `WB.on('ready', …)` works as in
 core. A module's scripts use `WB.*` names from core, from themselves and from modules in `needs`; one from a module in
 `fills` only behind `?.` (`WB.palette?.whenView(…)`), since it may be off. Define what others may use as `WB.<name>`, and
@@ -104,7 +108,7 @@ A slot is a named place where its owner lets others add to it, so the owner neve
 Page (`web/slots.js`):
 
 ```js
-WB.fill('ticket.header', { id: 'branch-health', order: 20, render(element, ticket, ws) { … } });
+WB.fill('ticket.header', { id: 'my-chip', order: 20, component: ({ ticket, ws }) => html`…` });
 WB.slotItems('rail')                               // the fills, in order, for the owner
 WB.renderSlot('ticket.header', container, ...args) // each fill draws into its own child, guarded
 WB.callFill(slot, item, 'method', ...args)         // calls one fill's method, guarded
@@ -123,11 +127,11 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 | `settings.rows.notifications` | page | a row in Notifications: `{ id, order, html(…) or open(kit) }` | popups |
 | `settings.rows.chats` | page | a row in Chats | general |
 | `chat.places` | page | where a chat lives: `{ id, view, label, about, icon, newLabel, placeholder, … }`; defaults in chat.js | core (Workbench), general, tickets |
-| `chat.sending` | page | `{ id, order, refs(textarea) → [ref] }`: what a message carries besides text and images | mentions |
-| `chat.userText` | page | `{ id, order, html(text, refs) → string }`: how a sent message is drawn; first answer wins | mentions |
+| `chat.sending` | page | `{ id, order, refs(textarea) → [ref] }`: what a message carries besides text and images | palette (@ mentions) |
+| `chat.userText` | page | `{ id, order, html(text, refs) → string }`: how a sent message is drawn; first answer wins | palette (@ mentions) |
 | `chat.scopes` | server | `() → {name: spec}`: kinds of chat (label, purpose, folder, told, GitLab access; see wb_scopes) | general, tickets |
-| `chat.told` | server | `() → {scope: words}`: more words for a kind of chat's prompt | code-review |
-| `chat.incoming` | server | `(body) → {…}`: what a message carries along | mentions |
+| `chat.told` | server | `() → {scope: words}`: more words for a kind of chat's prompt | code-review, app-run |
+| `chat.incoming` | server | `(body) → {…}`: what a message carries along | palette (@ mentions) |
 | `chat.replied` | server | `(chat, text)`: hears Claude's reply | code-review |
 | `files.roots` | server | `() → [folder]`: folders a chat's file links may read | repos |
 | `folders.shown` | server | `() → [folder]`: folders Settings may show in Finder | repos, general |
@@ -139,11 +143,13 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 
 | Owner | Slot | A fill gives | Filled by |
 |---|---|---|---|
-| tickets | `ticket.header` | `{ id, order, render(element, ticket, ws) }` | branch-health, ticket-cost |
-| tickets | `ticket.tabs` | `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | code-review |
-| tickets | `ticket.context` (server) | `(ticket, workspace) → text` for a ticket chat's first message | related-context |
-| code-review | `review.top` | `{ id, order, render(element, ticket, ws) }` at the top of the Review tab | lessons |
-| dashboard | `dashboard.ticketRow` | `{ id, order, load?(), html?(ticketKey, { stage }) }` | tickets, code-review, ticket-cost |
+| tickets | `ticket.top` | `{ id, order, component({ ticket, ws }) }`: a bar above the ticket's title, seen from every tab | app-run |
+| tickets | `ticket.header` | `{ id, order, component({ ticket, ws }) }` or `render(element, ticket, ws)` | pipelines |
+| tickets | `ticket.band` | `{ id, order, component({ ticket, ws }) }`: a band between the header and the tabs, seen from every tab | mr-health |
+| tickets | `ticket.tabs` | `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | code-review, app-run |
+| tickets | `ticket.context` (server) | `(ticket, workspace) → text` for a ticket chat's first message | tickets (related context) |
+| tickets | `ticket.pushed` (server) | `(project path, branch, MR iid or None)`: hears a branch pushed from Workbench | pipelines |
+| dashboard | `dashboard.ticketRow` | `{ id, order, load?(), html?(ticketKey, { stage }) }` | tickets, code-review |
 | dashboard | `dashboard.attention` (server) | `(tickets) → [item]`: what needs you besides chats' prompts | tickets, code-review |
 | palette | `palette.sources` | `{ id, order, items() → [item] }` (palette.js says what an item is) | tickets |
 | palette | `palette.actions` | `{ id, order, items() → [{ id, label, hint, icon, run(palette) }] }` | tickets |
@@ -166,7 +172,8 @@ A slot is offered only when something fills it. Fill a module's slot only if it'
 ## Adding a module
 
 1. Make `modules/<name>/module.json` and the files it lists; give it tests in `tests/`.
-2. Reach other modules only as above; offer a slot rather than calling into whoever might use it.
+2. Reach other modules only as above; offer a slot rather than calling into whoever might use it. Its page keeps to
+   `docs/state.md`: data through resources, drawn by components, writes through `useAction`.
 3. Run `python3 -I -m unittest discover -s tests -t .` (several minutes: each module is booted off once, with a page
    check) and fix what the manifest, boundary, boot and page tests say.
 4. Restart Workbench. The module shows in Settings → Modules.

@@ -6,8 +6,12 @@ Every chat keeps its own event log (chats/<id>.events.jsonl), which is what the 
 writing or thinking right now (--include-partial-messages) is kept apart as `live`, never saved: the finished block
 arrives as a normal event a moment later."""
 
+import glob
 import json
 import os
+import re
+import shlex
+import shutil
 import subprocess
 import threading
 import tempfile
@@ -17,6 +21,7 @@ import uuid
 import wb_scopes
 
 PERMISSION_MODES = ('default', 'manual', 'acceptEdits', 'auto', 'plan')
+CLAUDE_PROJECTS = os.path.expanduser('~/.claude/projects')
 TOOL_RESULT_LIMIT = 4000
 TOOL_INPUT_LIMIT = 20000
 STRIPPED_ENV_PREFIXES = ('CLAUDE_CODE_', 'CLAUDE_PLUGIN_', 'CLAUDECODE', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PID')
@@ -24,11 +29,20 @@ STRIPPED_ENV_PREFIXES = ('CLAUDE_CODE_', 'CLAUDE_PLUGIN_', 'CLAUDECODE', 'CLAUDE
 # 'kept' (ticket chats) can't post, resolve, approve or edit there: glab is blocked whole (Workbench gives them the
 # ticket itself), and they run with an empty glab config and no GitLab token in their environment, so a command that
 # slips past the rules (bash -c, curl) has no sign-in to use. 'asks' (general chats) may use glab (filing a ticket from
-# an investigation, say), but every call asks you, whatever the permission mode, and can't be allowed for good.
+# an investigation, say), but every call asks you, whatever the permission mode, and can't be allowed for good. 'mrs'
+# (ticket chats) is 'asks' except that reading (a ticket, an MR, a GET through glab api) and creating and managing merge
+# requests go through without asking; commenting, approving and merging still ask.
 GITLAB_TOOLS = ('Bash(glab:*)', 'Bash(/opt/homebrew/bin/glab:*)', 'Bash(/usr/local/bin/glab:*)', 'mcp__gitlab')
 GITLAB_TOKEN_ENV = ('GITLAB_TOKEN', 'GITLAB_ACCESS_TOKEN', 'GITLAB_PRIVATE_TOKEN', 'OAUTH_TOKEN', 'GLAB_')
 NO_GLAB_CONFIG = os.path.join(tempfile.gettempdir(), 'workbench-no-glab')
 ALWAYS_ASK_GITLAB = json.dumps({'permissions': {'ask': list(GITLAB_TOOLS)}})
+GLAB_UNASKED = {'issue': {'view', 'list', 'show'}, 'repo': {'view'}, 'release': {'view', 'list'}, 'label': {'list'},
+                'ci': {'status', 'list', 'get', 'trace'}, 'auth': {'status'},
+                'mr': {'view', 'list', 'diff', 'show', 'create', 'new', 'update', 'checkout', 'rebase', 'close', 'reopen'}}
+GLAB_API_WRITES = {'-f', '-F', '--field', '--raw-field', '--input'}
+MCP_GITLAB_READ = re.compile(r'^mcp__gitlab__(get|list|search)_')
+# Anything that could chain, redirect or substitute a second command makes a call more than the one glab command.
+SHELL_MARKS = re.compile(r'[;&|<>`$()\n\\]')
 
 
 
@@ -43,6 +57,41 @@ def _is_gitlab_call(request):
     name = request.get('tool_name') or ''
     command = ((request.get('input') or {}).get('command') or '') if name == 'Bash' else ''
     return name.startswith('mcp__gitlab') or 'glab' in command
+
+
+def _is_unasked_gitlab_call(request):
+    """Whether an 'mrs' chat may make a GitLab call without asking: one plain glab command from GLAB_UNASKED, `glab api`
+    without a method other than GET or any fields, or a GitLab MCP get/list/search tool. Anything unsure asks."""
+    name = request.get('tool_name') or ''
+    if name.startswith('mcp__gitlab'):
+        return bool(MCP_GITLAB_READ.match(name))
+    command = ((request.get('input') or {}).get('command') or '') if name == 'Bash' else ''
+    if not command or SHELL_MARKS.search(command):
+        return False
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return False
+    if not words or os.path.basename(words[0]) != 'glab':
+        return False
+    plain = [word for word in words[1:] if not word.startswith('-')]
+    if plain[:1] == ['api']:
+        return _is_api_get(words[1:])
+    return len(plain) >= 2 and plain[1] in GLAB_UNASKED.get(plain[0], ())
+
+
+def _is_api_get(words):
+    for index, word in enumerate(words):
+        flag = word.split('=', 1)[0]
+        if flag in GLAB_API_WRITES or (flag[:2] in ('-f', '-F') and len(flag) > 2):
+            return False
+        if flag in ('-X', '--method'):
+            method = word.split('=', 1)[1] if '=' in word else (words[index + 1] if index + 1 < len(words) else '')
+            if method.upper() != 'GET':
+                return False
+        elif flag.startswith('-X') and flag[2:].upper() != 'GET':
+            return False
+    return True
 
 
 def _trim(text, limit):
@@ -81,6 +130,7 @@ class Chat:
         self.pending = {}
         self.live = None
         self.live_version = 0
+        self.removed = False
         self._load_events()
 
     # Fields
@@ -120,6 +170,11 @@ class Chat:
                 1 for e in self.events if e['kind'] == 'permission_answered')
             return {**self.meta, 'state': self.state, 'waiting': max(0, waiting), 'eventCount': len(self.events)}
 
+    def last_at(self):
+        """When anything last happened in the chat (its start, if nothing has)."""
+        with self.lock:
+            return self.events[-1]['at'] if self.events else self.meta['createdAt']
+
     def waiting_requests(self):
         """The permission prompts and questions waiting for you, with when each was asked."""
         with self.lock:
@@ -148,8 +203,9 @@ class Chat:
         with self.lock:
             event = {'seq': len(self.events) + 1, 'at': int(time.time() * 1000), 'kind': kind, **fields}
             self.events.append(event)
-            with open(self._events_path(), 'a', encoding='utf-8') as file:
-                file.write(json.dumps(event) + '\n')
+            if not self.removed:
+                with open(self._events_path(), 'a', encoding='utf-8') as file:
+                    file.write(json.dumps(event) + '\n')
             self.changed.notify_all()
         if kind == 'assistant':
             self.manager.on_assistant_text(self, fields.get('text', ''))
@@ -206,8 +262,10 @@ class Chat:
         kept_from_gitlab = gitlab == 'kept'
         if kept_from_gitlab:
             args += ['--disallowedTools', *GITLAB_TOOLS]
-        if gitlab == 'asks':
+        if gitlab in ('asks', 'mrs'):
             args += ['--settings', ALWAYS_ASK_GITLAB]
+        for plugin in wb_scopes.spec(wb_scopes.name_of(self.meta)).get('plugins', []):
+            args += ['--plugin-dir', plugin]
         args += ['--resume', self.id] if self.meta.get('started') else ['--session-id', self.id]
         if self.meta.get('mode', 'default') != 'default':
             args += ['--permission-mode', self.meta['mode']]
@@ -253,9 +311,7 @@ class Chat:
         process.wait()
         with self.lock:
             if self.process is process:
-                for request_id in list(self.pending):
-                    self.emit('permission_answered', requestId=request_id, behavior='cancelled')
-                self.pending.clear()
+                self._cancel_pending(list(self.pending))
                 self.set_live(None)
                 self.set_state('stopped')
 
@@ -266,11 +322,23 @@ class Chat:
         if kind == 'control_request':
             request = message.get('request') or {}
             if request.get('subtype') == 'can_use_tool':
+                if self._unasked(request):
+                    self._write({'type': 'control_response', 'response': {
+                        'subtype': 'success', 'request_id': message['request_id'],
+                        'response': {'behavior': 'allow', 'updatedInput': request.get('input') or {}}}})
+                    return
                 self.pending[message['request_id']] = request
                 self.emit('permission', requestId=message['request_id'], tool=request.get('tool_name'),
                           input=_trim_input(request.get('input') or {}), description=request.get('description'),
                           canAlways=bool(request.get('permission_suggestions')) and not _is_gitlab_call(request))
             return
+        if kind == 'control_cancel_request':
+            # Claude withdrew a prompt (its turn was stopped, say): it's no longer waiting on you.
+            self._cancel_pending([message.get('request_id')])
+            return
+        if kind in ('stream_event', 'assistant'):
+            # Claude can start a turn by itself (a background task finished), not only when you send.
+            self.set_state('working')
         if kind == 'system' and subtype == 'init':
             self.meta['model'] = message.get('model')
             self.meta['permissionMode'] = message.get('permissionMode')
@@ -326,6 +394,10 @@ class Chat:
             self._write({'type': 'user', 'message': {'role': 'user', 'content': content}})
             self.set_state('working')
 
+    def _unasked(self, request):
+        return (wb_scopes.spec(wb_scopes.name_of(self.meta)).get('gitlab') == 'mrs'
+                and _is_gitlab_call(request) and _is_unasked_gitlab_call(request))
+
     def answer(self, request_id, behavior, updated_input=None, always=False, message=None, answers=None):
         """Answers a prompt. `answers` (question text → answer) go into a question's full input, not the page's trimmed copy."""
         with self.lock:
@@ -352,10 +424,17 @@ class Chat:
                 self.emit('mode', mode='default')
             return True
 
+    def _cancel_pending(self, request_ids):
+        with self.lock:
+            for request_id in request_ids:
+                if self.pending.pop(request_id, None) is not None:
+                    self.emit('permission_answered', requestId=request_id, behavior='cancelled')
+
     def interrupt(self):
         with self.lock:
             if self._is_running():
                 self._write({'type': 'control_request', 'request_id': f'stop-{uuid.uuid4()}', 'request': {'subtype': 'interrupt'}})
+                self._cancel_pending(list(self.pending))
                 self.emit('notice', text='Stopped.')
 
     def set_mode(self, mode):
@@ -391,7 +470,7 @@ class ChatManager:
                 except (OSError, ValueError, KeyError):
                     pass
 
-    def create(self, ticket_key, cwd, title, mode='default', chat_id=None, started=False, history=None, facts='',
+    def create(self, ticket_key, cwd, title, mode='auto', chat_id=None, started=False, history=None, facts='',
                scope='ticket'):
         """A new chat, or (with chat_id, started and history) an existing Claude Code session taken over. `facts` (the
         ticket, the clones) go into the chat's system prompt after its scope's part, so Claude knows them without being told.
@@ -399,7 +478,7 @@ class ChatManager:
         if not wb_scopes.is_known(scope):
             raise ValueError(f'No such chat scope: {scope}')
         meta = {'id': chat_id or str(uuid.uuid4()), 'ticket': ticket_key, 'cwd': cwd, 'title': title,
-                'mode': mode if mode in PERMISSION_MODES else 'default', 'createdAt': int(time.time() * 1000),
+                'mode': mode if mode in PERMISSION_MODES else 'auto', 'createdAt': int(time.time() * 1000),
                 'started': started, 'facts': facts or '', 'scope': scope}
         if history:
             with open(os.path.join(self.folder, f"{meta['id']}.events.jsonl"), 'w', encoding='utf-8') as file:
@@ -420,6 +499,25 @@ class ChatManager:
     def for_scope(self, scope):
         found = [chat for chat in self.chats.values() if chat.meta.get('scope') == scope]
         return sorted(found, key=lambda chat: chat.meta['createdAt'], reverse=True)
+
+    def remove(self, chat_id):
+        """Forgets a chat for good: stops its process, deletes its event log and meta, and Claude Code's own log of the
+        session (<projects>/<folder>/<id>.jsonl and its <id>/ folder of subagents and tool results)."""
+        with self.lock:
+            chat = self.chats.pop(chat_id, None)
+        if not chat:
+            return False
+        with chat.lock:
+            chat.removed = True
+        chat.close()
+        for path in (chat._events_path(), chat._meta_path(), *glob.glob(os.path.join(CLAUDE_PROJECTS, '*', f'{chat_id}.jsonl'))):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        for folder in glob.glob(os.path.join(CLAUDE_PROJECTS, '*', chat_id)):
+            shutil.rmtree(folder, ignore_errors=True)
+        return True
 
     def all_summaries(self):
         return [chat.summary() for chat in self.chats.values()]

@@ -9,7 +9,7 @@ import unittest
 
 import wb_modules
 from tests.boot import ROOT, BootedServer
-from tests.test_routes_snapshot import snapshot
+from tests.test_routes_snapshot import REMOVED, snapshot
 
 # GET routes that need an id of something that doesn't exist in an empty data folder, or that stream forever.
 NEEDS_AN_ID = {'/api/chat/events', '/api/chat/file', '/api/chat/scope', '/api/agents/file', '/api/agents/trace',
@@ -20,8 +20,8 @@ ROUTER_NOT_FOUND = 'Not found'
 
 
 def get_routes(left_out=()):
-    return [route.split(' ', 1)[1] for route in snapshot()
-            if route.startswith('GET /api/') and route.split(' ', 1)[1] not in NEEDS_AN_ID and route not in left_out]
+    return [route.split(' ', 1)[1] for route in snapshot() if route.startswith('GET /api/')
+            and route.split(' ', 1)[1] not in NEEDS_AN_ID and route not in REMOVED and route not in left_out]
 
 
 def off_sets():

@@ -81,6 +81,17 @@ def glab(*args, cwd=None):
     return result.stdout
 
 
+def glab_bytes(*args):
+    """glab's answer as it came: no decoding, and no newline translation (a job log's carriage returns matter)."""
+    try:
+        result = subprocess.run([glab_program(), *args], capture_output=True, timeout=GLAB_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise GitLabError(f'{host()} took too long to answer. Is the VPN connected?', 'network')
+    if result.returncode != 0:
+        raise classify(' '.join(result.stderr.decode('utf-8', 'replace').split()))
+    return result.stdout
+
+
 def api(path, fields=None, method='GET'):
     args = ['api', '--hostname', host(), '-X', method, path]
     for name, value in (fields or {}).items():
@@ -243,6 +254,8 @@ def merge_request_summary(mr, pipelines):
         'targetBranch': mr.get('target_branch'),
         'webUrl': mr.get('web_url'),
         'pipeline': pipeline,
+        # What stops it merging, in GitLab's words (conflict, not_approved, mergeable…): the first check that fails.
+        'mergeStatus': 'conflict' if mr.get('has_conflicts') and mr.get('state') == 'opened' else mr.get('detailed_merge_status'),
         'description': mr.get('description') or '',
     }
 
@@ -279,15 +292,7 @@ def upload(project_id, secret, name):
     """An uploaded file's bytes, fetched from GitLab with glab's sign-in each time it's shown. Nothing is kept."""
     if not UPLOAD_SECRET.match(secret) or not UPLOAD_NAME.match(name) or name in ('.', '..'):
         raise GitLabError('Bad upload.')
-    try:
-        result = subprocess.run([glab_program(), 'api', '--hostname', host(),
-                                 f'projects/{project_id}/uploads/{secret}/{quote(name, safe="")}'],
-                                capture_output=True, timeout=GLAB_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        raise GitLabError(f'{host()} took too long to answer. Is the VPN connected?', 'network')
-    if result.returncode != 0:
-        raise classify(' '.join(result.stderr.decode('utf-8', 'replace').split()))
-    return result.stdout
+    return glab_bytes('api', '--hostname', host(), f'projects/{project_id}/uploads/{secret}/{quote(name, safe="")}')
 
 
 def mr_discussions(project_id, mr_iid):
@@ -491,6 +496,13 @@ def projects_that_exist(paths):
     return [p for p in paths if _exists[p][1]]
 
 
+def projects_for_you(cloned):
+    """The projects worth showing you: those with tickets assigned to you, and your clones' that GitLab still has."""
+    with_tickets = {t['project'] for t in tickets()}
+    found = projects_that_exist(sorted(set(cloned) - with_tickets))
+    return sorted(with_tickets | set(found), key=str.lower)
+
+
 def board_tickets(project):
     """Every open ticket in a project (up to 300, newest activity first), each with the board column it's in: the
     last board column label it has, or 'open'."""
@@ -525,5 +537,5 @@ def take_ticket(project_id, iid):
     if issue.get('assignees'):
         names = ', '.join(a.get('name') or a.get('username') for a in issue['assignees'])
         raise GitLabError(f'#{iid} is already assigned to {names}.')
-    api(f'projects/{project_id}/issues/{iid}', {'assignee_ids[]': me().get('id')}, method='PUT')
+    api_json(f'projects/{project_id}/issues/{iid}', {'assignee_ids': [me().get('id')]}, method='PUT')
     forget_tickets()

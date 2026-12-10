@@ -1,9 +1,11 @@
 // Dropdowns: every <select> on the page shows as the same compact dropdown. It opens right under (or above) the
 // field, exactly as wide as it, with a search box and a list that scrolls inside a fixed height; arrow keys, Enter,
 // Esc and typing all work. The <select> stays in the page, hidden, so code keeps reading and setting it (value,
-// options, disabled) as before and still gets its change events.
+// options, disabled) as before and still gets its change events. It hears 'dropdown-closed' when its list closes, and
+// WB.dropdown.isOpen(select) says whether it's open (so whoever fills it can wait for that before redrawing).
 
 (() => {
+  const { html, render } = WB.ui;
   const valueProperty = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
   let open = null;
 
@@ -14,7 +16,9 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'dd-button';
-    button.innerHTML = '<span class="dd-label"></span>';
+    const label = document.createElement('span');
+    label.className = 'dd-label';
+    button.append(label);
     if (select.id) button.dataset.for = select.id;
     if (select.title) button.title = select.title;
     select.after(button);
@@ -69,25 +73,24 @@
     close();
     const panel = document.createElement('div');
     panel.className = 'dd-panel';
-    panel.innerHTML = '<input class="dd-search" placeholder="Search…" autocomplete="off" spellcheck="false"><div class="dd-list" role="listbox"></div>';
+    const search = document.createElement('input');
+    Object.assign(search, { className: 'dd-search', placeholder: 'Search…', autocomplete: 'off', spellcheck: false });
+    const listBox = document.createElement('div');
+    listBox.className = 'dd-list';
+    listBox.setAttribute('role', 'listbox');
+    panel.append(search, listBox);
     document.body.append(panel);
     open = { select, button, panel, filter: '', active: -1 };
     button.classList.add('open');
     renderList(true);
     place();
 
-    const search = panel.querySelector('.dd-search');
-    if (search) {
-      search.focus();
-      search.addEventListener('input', () => {
-        open.filter = search.value.trim().toLowerCase();
-        open.active = 0;
-        renderList();
-      });
-    } else {
-      panel.tabIndex = -1;
-      panel.focus();
-    }
+    search.focus();
+    search.addEventListener('input', () => {
+      open.filter = search.value.trim().toLowerCase();
+      open.active = 0;
+      renderList();
+    });
     panel.addEventListener('keydown', onKey);
     panel.addEventListener('mousedown', (event) => {
       if (event.target !== search) event.preventDefault();
@@ -102,7 +105,7 @@
     const { select, panel } = open;
     const filter = open.filter;
     const visible = [];
-    let html = '';
+    const rows = [];
     let pendingHeader = null;
     entries(select).forEach((entry) => {
       if (entry.header) {
@@ -112,25 +115,25 @@
       const text = entry.option.textContent.trim();
       if (filter && !text.toLowerCase().includes(filter)) return;
       if (pendingHeader) {
-        html += `<div class="dd-header">${WB.esc(pendingHeader)}</div>`;
+        rows.push(html`<div class="dd-header" key=${`h ${rows.length}`}>${pendingHeader}</div>`);
         pendingHeader = null;
       }
       const index = visible.length;
       visible.push(entry.option);
-      const label = filter ? highlight(text, filter) : WB.esc(text);
-      html += `<div class="dd-item${entry.option.selected ? ' selected' : ''}${entry.option.disabled ? ' disabled' : ''}" data-index="${index}" role="option" title="${WB.esc(text)}">
-        <span class="dd-check">${entry.option.selected ? '✓' : ''}</span><span class="dd-text">${label}</span></div>`;
+      const { selected, disabled } = entry.option;
+      rows.push(html`<div key=${index} class=${`dd-item${selected ? ' selected' : ''}${disabled ? ' disabled' : ''}`} data-index=${index} role="option" title=${text}>
+        <span class="dd-check">${selected ? '✓' : ''}</span><span class="dd-text">${filter ? highlight(text, filter) : text}</span></div>`);
     });
     open.visible = visible;
     if (first) open.active = Math.max(0, visible.findIndex((o) => o.selected));
     open.active = Math.min(open.active, visible.length - 1);
-    panel.querySelector('.dd-list').innerHTML = html || '<div class="dd-empty">No matches</div>';
+    render(rows.length ? rows : html`<div class="dd-empty">No matches</div>`, panel.querySelector('.dd-list'));
     markActive(first);
   }
 
   function highlight(text, filter) {
     const at = text.toLowerCase().indexOf(filter);
-    return `${WB.esc(text.slice(0, at))}<mark>${WB.esc(text.slice(at, at + filter.length))}</mark>${WB.esc(text.slice(at + filter.length))}`;
+    return html`${text.slice(0, at)}<mark>${text.slice(at, at + filter.length)}</mark>${text.slice(at + filter.length)}`;
   }
 
   function markActive(center) {
@@ -185,10 +188,15 @@
 
   function close() {
     if (!open) return;
-    open.panel.remove();
-    open.button.classList.remove('open');
+    const { select, panel, button } = open;
+    render(null, panel.querySelector('.dd-list'));
+    panel.remove();
+    button.classList.remove('open');
     open = null;
+    select.dispatchEvent(new CustomEvent('dropdown-closed'));
   }
+
+  WB.dropdown = { isOpen: (select) => open?.select === select };
 
   // Close when clicking elsewhere, scrolling the page or resizing; enhance every select, now and when added.
   document.addEventListener('mousedown', (event) => {
