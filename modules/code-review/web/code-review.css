@@ -36,7 +36,10 @@
 .file-name, .file-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .file-info { flex-wrap: wrap; padding-left: 26px; }
 .file-info .approved-box { margin-left: auto; }
-.approved-box { display: flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; user-select: none; white-space: nowrap; }
+/* Reviewed: a whole button to click, not just its tick box */
+.approved-box { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 14px 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+.approved-box:hover { background: var(--bg-strong); }
+.approved-box input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
 .outdated { padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--warn-soft); }
 .diff .num-col { width: 52px; }
 .diff td.num { position: relative; text-align: right; color: var(--muted); user-select: none; }
@@ -44,6 +47,8 @@
 .diff tr.del td.num { background: var(--del-num); }
 .diff td.num.add { background: var(--add-num); }
 .diff td.num.del { background: var(--del-num); }
+.diff .wd-add { background: var(--add-num); border-radius: 2px; }
+.diff .wd-del { background: var(--del-num); border-radius: 2px; }
 .diff tr.thread-row td { padding: 6px 10px; background: var(--bg-soft); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1.5; white-space: normal; }
 .eol { color: var(--bad); font-size: 11px; }
 .add-comment {
@@ -111,7 +116,7 @@
 .pill { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap; color: var(--layer); background: color-mix(in srgb, var(--layer) 12%, transparent); }
 .pill.ly-unc { --layer: var(--ly-unc); }
 .pill.ly-local { --layer: var(--ly-local); }
-.approved-box.on { color: var(--ok); font-weight: 600; }
+.approved-box.on { color: var(--ok); border-color: var(--ok); background: rgba(31, 136, 61, 0.15); }
 /* A reviewed file that changed since: what changed, and a switch to its whole change */
 .since-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--warn-soft); font-size: 12.5px; }
 .since-text { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
@@ -167,7 +172,6 @@
 .seg-count { padding: 0 6px; border-radius: 8px; background: var(--bg-strong); font-size: 11px; line-height: 16px; }
 .seg button.on .seg-count { background: color-mix(in srgb, var(--on-fill) 25%, transparent); }
 .review-filters .has-needs:not(.on) .seg-count { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
-.review-top, .review-top > div { display: contents; }
 .review-list { flex: 1; width: 100%; max-width: 1000px; padding: 14px 20px 8px; }
 .review-group { margin-bottom: 20px; }
 .review-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font: 600 12.5px var(--mono); }
@@ -203,6 +207,17 @@
 .thread-seen { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; }
 .thread-seen svg.icon { width: 12px; height: 12px; color: var(--ok); }
 
+/* A folder's row in the Changes tree: its ✓ (on hover, or always once every file in it is reviewed) marks them all */
+.tree .dir-row { display: flex; align-items: center; border-radius: 6px; }
+.tree .dir-row:hover { background: var(--bg-soft); }
+.tree .dir-row .dir { flex: 1; min-width: 0; }
+.tree .dir-row .dir:hover { background: none; }
+.dir-review { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 20px; margin-right: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--muted); cursor: pointer; visibility: hidden; }
+.dir-review svg.icon { width: 13px; height: 13px; }
+.dir-review:hover { color: var(--ok); border-color: var(--ok); }
+.tree .dir-row:hover .dir-review, .dir-review.on { visibility: visible; }
+.dir-review.on { color: var(--ok); border-color: var(--ok); background: rgba(31, 136, 61, 0.15); }
+
 /* A file you marked reviewed, in the Changes tree */
 .tree a.reviewed .name { color: var(--muted); }
 
@@ -225,3 +240,19 @@
 .legend { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
 .tree .dot.ly-unc { background: var(--ly-unc); }
 .tree .dot.ly-local { background: var(--ly-local); }
+
+/* What couldn't be read again sits in the toolbar's flow, not over its buttons; a folder being marked keeps its ✓ */
+.changes-toolbar .stale-note { position: static; }
+.dir-review[aria-busy="true"] { visibility: visible; }
+.compare-choice { display: inline-flex; align-items: center; min-width: 0; }
+
+/* Where you are: the Changes tree fits between the toolbar and the review bar (changes-scroll.js sets its height) and
+   never hands its scrolling on to the page; its rows are all one height; the file at the top of the diff is marked
+   (or the folded folder holding it). A file's header lands under the toolbar, not behind it. */
+#changes-tree { overscroll-behavior: contain; }
+.tree .dir, .tree a { min-height: 24px; }
+.tree a.tree-here { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.tree a.tree-here .name { color: var(--text); font-weight: 600; }
+.tree .dir.has-current .name { color: var(--accent); }
+.tree .dir:focus-visible, .tree a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#changes-files .file { scroll-margin-top: calc(var(--toolbar-height, 45px) + 8px); }

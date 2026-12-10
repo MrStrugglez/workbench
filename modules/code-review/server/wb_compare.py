@@ -102,12 +102,11 @@ def compare(workspace, review, view, start=None, end=None, fingerprint_only=Fals
     files = wb_git.diff(repo, base, now if end == 'now' else upto)
     if end == 'now':
         mark_layers(repo, files, now, last if folder else None, origin or target)
-        for file in files:
-            file['nowVersion'] = file['version']
-    else:
-        versions = wb_git.blob_ids(repo, now, [f['path'] for f in files])
-        for file in files:
-            file['nowVersion'] = versions.get(file['path'])
+    # From the tree rather than the diff: a deleted file has no version now, and a rename or mode change with no edits
+    # has no blob id in its diff (the diff's own version for it is a hash of the diff text, not a git object).
+    versions = wb_git.blob_ids(repo, now, [f['path'] for f in files])
+    for file in files:
+        file['nowVersion'] = versions.get(file['path'])
     add_since_review(repo, files, review.get('approved') or {}, end == 'now', head, target_label, target)
     end_label = upto_label if end != 'now' else 'on disk' if folder else 'the last commit'
     return {'files': files, 'fingerprint': fingerprint, 'view': view, 'from': start, 'to': end,
@@ -187,7 +186,10 @@ def base_at(repo, head, target_label, at_ms):
 def pin_review(repo, key, path, version):
     """Keeps the version of a file you reviewed, so its changes since can always be shown."""
     if wb_git.BLOB_ID.match(version or ''):
-        wb_git.pin(repo, review_pin(key, path), version)
+        try:
+            wb_git.pin(repo, review_pin(key, path), version)
+        except wb_git.GitError:
+            pass  # The mark still counts; only what changed since can't be shown once git prunes that version.
 
 
 def unpin_review(repo, key, path):

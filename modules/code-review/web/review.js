@@ -2,11 +2,13 @@
 // file, each with the code it's on, so you can read and answer them without hunting through the diff. Filters for
 // what waits on you, your private threads with Claude, and your colleagues' on GitLab; a new comment on the MR as a
 // whole; asking Claude for a self-review; and j/k, r, e, h and Enter to work through them from the keyboard (nothing
-// reaches GitLab from a single key). Under the toolbar, the review.top slot ({ id, order, render(element, ticket, ws) }).
+// reaches GitLab from a single key). The list is keyed by thread, so the card you're on keeps the focus; one that
+// leaves the list (resolved under Needs you) hands it to the card that takes its place.
 
 (() => {
   WB.fill('ticket.tabs', { id: 'review', label: 'Review', order: 20, paneClass: 'ws-review' });
 
+  const { html, useState, useRef, useEffect, useResource, useAction, ActButton, ErrorPanel, Skeleton, Icon } = WB.ui;
   const FILTERS = [
     { id: 'needs', label: 'Needs you', test: (t) => t.needsYou },
     { id: 'local', label: 'Private', test: (t) => t.channel === 'local' },
@@ -20,194 +22,173 @@
     all: ['No comments yet.', 'Hover a line on the Changes tab and press + to add one.'],
   };
 
-  const state = { key: null, filter: null, showResolved: false, writing: false, draft: '' };
-  const pane = () => WB.$('ws-review');
-  const ticketBody = (extra) => WB.ticketBody(WB.selectedTicket(), extra);
+  const counts = (threads) => Object.fromEntries(FILTERS.map((f) => [f.id, threads.filter((t) => f.test(t) && (f.id === 'needs' || !t.resolved)).length]));
 
-  function counts(threads) {
-    return Object.fromEntries(FILTERS.map((f) => [f.id, threads.filter((t) => f.test(t) && (f.id === 'needs' || !t.resolved)).length]));
+  function ReviewTab() {
+    const C = WB.changes;
+    const { key, ws, ready, changes, review } = C.useTicketData();
+    const everything = useResource(ready && C.isNarrow() && C.tab.value === 'review' ? C.everything.value : null);
+    if (!ws) return null;
+    if (!ws.repo) return html`<p class="empty">Start work to pick this project's local clone.</p>`;
+    if (!ready) return html`<p class="empty">No branch yet, so nothing to review.</p>`;
+    const diff = C.isNarrow() ? [everything, C.everything.value] : [changes, C.changes.value];
+    const failed = [[review, C.review.value, 'Couldn\'t read your review'], [...diff, 'Couldn\'t read the branch\'s changes']]
+      .find(([state]) => state.data === undefined && state.status === 'failed');
+    if (failed) return html`<${ErrorPanel} error=${failed[0].error} title=${failed[2]} retry=${() => failed[1].reload({ show: true })} />`;
+    const files = C.everythingFiles();
+    if (review.data === undefined || !files) return html`<div class="review-list"><${Skeleton} kind="cards" /></div>`;
+    return html`<${ReviewBody} key=${key} files=${files} />`;
   }
 
-  function render() {
-    const element = pane();
-    if (!element || element.hidden) return;
-    const ws = WB.state.workspace;
-    const view = WB.changes.view;
-    if (state.key !== ws?.key) Object.assign(state, { key: ws?.key, filter: null, showResolved: false, writing: false, draft: '' });
-    const typed = element.querySelector('[data-gitlab-new]');
-    if (typed && state.writing) state.draft = typed.value;
-    if (view.data?.failed && view.key === ws?.key) {
-      element.innerHTML = `<p class="empty"><span class="error-text">${WB.esc(view.data.note)}</span> <button type="button" class="button small" data-retry>Try again</button></p>`;
-      return;
-    }
-    if (!view.data || view.key !== ws?.key || !WB.changes.everythingFiles()) {
-      element.innerHTML = `<p class="empty">${ws && !ws.localBranch && !ws.remoteBranch ? 'No branch yet, so nothing to review.' : '<span class="spinner"></span> Reading the review…'}</p>`;
-      return;
-    }
-
+  function ReviewBody({ files }) {
+    const C = WB.changes;
+    const ws = C.ticket.value.ws;
     const threads = WB.threads.all();
     const count = counts(threads);
-    if (!state.filter) state.filter = count.needs ? 'needs' : 'all';
-    const filter = FILTERS.find((f) => f.id === state.filter);
-    const shown = threads.filter((t) => filter.test(t) && (state.showResolved || !t.resolved));
+    const [picked, setFilter] = useState(null);
+    const [showResolved, setShowResolved] = useState(false);
+    const [writing, setWriting] = useState(false);
+    const toolbar = useRef(null);
+    const lastIndex = useRef(null);
+    const threadsIn = !C.threads.value || C.threads.value.state.value.status !== 'waiting';
+    const filterId = picked || (count.needs ? 'needs' : 'all');
+    const filter = FILTERS.find((f) => f.id === filterId);
+    const shown = threads.filter((t) => filter.test(t) && (showResolved || !t.resolved));
     const hiddenResolved = threads.filter((t) => filter.test(t) && t.resolved).length;
-    const scrollTop = WB.$('workspace').scrollTop;
 
-    element.innerHTML = `
-      <div class="review-toolbar">
+    // The first filter is picked once everything's in, and stays until you pick another.
+    useEffect(() => {
+      if (!picked && threadsIn) setFilter(filterId);
+    }, [threadsIn]);
+    useEffect(() => {
+      const pane = toolbar.current.parentElement;
+      const onKey = (event) => keys(event, pane, lastIndex);
+      const byPointer = () => { lastIndex.current = null; };
+      pane.addEventListener('keydown', onKey);
+      pane.addEventListener('pointerdown', byPointer);
+      return () => {
+        pane.removeEventListener('keydown', onKey);
+        pane.removeEventListener('pointerdown', byPointer);
+      };
+    }, []);
+    // A card you were on from the keyboard that left the list: the focus goes to the one now in its place.
+    useEffect(() => {
+      if (lastIndex.current == null || C.tab.value !== 'review' || (document.activeElement && document.activeElement !== document.body)) return;
+      const cards = [...toolbar.current.parentElement.querySelectorAll('.review-list [data-thread-key]')];
+      cards[Math.min(lastIndex.current, cards.length - 1)]?.focus({ preventScroll: true });
+    });
+
+    const [title, hint] = EMPTY[filterId];
+    return html`
+      <div class="review-toolbar" ref=${toolbar}>
         <div class="seg review-filters" role="tablist" aria-label="Show">
-          ${FILTERS.map((f) => `<button type="button" role="tab" data-filter="${f.id}" class="${f.id === state.filter ? 'on' : ''}${f.id === 'needs' && count.needs ? ' has-needs' : ''}">
-            ${f.id === 'local' ? WB.icon('lock') : f.id === 'gitlab' ? WB.icon('globe') : ''}${f.label}${count[f.id] ? ` <span class="seg-count">${count[f.id]}</span>` : ''}</button>`).join('')}
+          ${FILTERS.map((f) => html`<button type="button" role="tab" key=${f.id} data-filter=${f.id} onClick=${() => setFilter(f.id)}
+              class=${`${f.id === filterId ? 'on' : ''}${f.id === 'needs' && count.needs ? ' has-needs' : ''}`}>
+            ${f.id === 'local' ? html`<${Icon} name="lock" />` : f.id === 'gitlab' ? html`<${Icon} name="globe" />` : null}${f.label}${count[f.id] ? html` <span class="seg-count">${count[f.id]}</span>` : null}</button>`)}
         </div>
-        <label class="small check-label${hiddenResolved ? '' : ' muted'}"><input type="checkbox" data-show-resolved${state.showResolved ? ' checked' : ''}${hiddenResolved ? '' : ' disabled'}> Show resolved (${hiddenResolved})</label>
+        <label class=${`small check-label${hiddenResolved ? '' : ' muted'}`}><input type="checkbox" data-show-resolved checked=${showResolved} disabled=${!hiddenResolved}
+          onChange=${(event) => setShowResolved(event.currentTarget.checked)} /> Show resolved (${hiddenResolved})</label>
         <div class="spacer"></div>
-        ${ws.mr ? `<button class="button small" data-new-gitlab title="A comment on !${ws.mr.iid} as a whole, as you">${WB.icon('globe')} Comment on !${ws.mr.iid}</button>` : ''}
-        ${ws.checkedOut && WB.changes.everythingFiles().length ? `<button class="button small" data-self-review title="Claude looks over the whole branch without editing; its findings come back here as Private suggestions">${WB.icon('sparkle')} Ask Claude to review</button>` : ''}
+        ${ws.mr ? html`<button type="button" class="button small" data-new-gitlab title=${`A comment on !${ws.mr.iid} as a whole, as you`}
+            onClick=${() => (writing ? toolbar.current.parentElement.querySelector('[data-gitlab-new]')?.focus() : setWriting(true))}><${Icon} name="globe" /> Comment on !${ws.mr.iid}</button>` : null}
+        ${ws.checkedOut && files.length ? html`<${ActButton} class="button small" icon="sparkle" task=${C.askSelfReview} busy="Asking…"
+            title="Claude looks over the whole branch without editing; its findings come back here as Private suggestions">Ask Claude to review<//>` : null}
       </div>
-      <div class="review-top" data-review-top></div>
-      ${state.writing ? newGitlabComment(ws.mr) : ''}
-      <div class="review-list">${shown.length ? groups(shown) : empty()}</div>
-      <div class="review-keys muted small">${shown.length ? '<kbd>j</kbd> <kbd>k</kbd> move · <kbd>r</kbd> reply · <kbd>e</kbd> resolve a private thread · <kbd>h</kbd> hand to Claude · <kbd>↵</kbd> show in the diff' : ''}</div>
-      <div class="review-bar" data-review-bar>${WB.threads.bar()}</div>
-    `;
-    WB.renderSlot('review.top', element.querySelector('[data-review-top]'), WB.selectedTicket(), ws);
-    WB.$('workspace').scrollTop = scrollTop;
-  }
-
-  function empty() {
-    const [title, hint] = EMPTY[state.filter];
-    return `<div class="review-empty">${state.filter === 'needs' ? WB.icon('check') : ''}<strong>${title}</strong><span class="muted">${hint}</span></div>`;
+      ${writing ? html`<${NewGitlabComment} mr=${ws.mr} close=${() => setWriting(false)} />` : null}
+      <div class="review-list">${shown.length ? html`<${Groups} threads=${shown} files=${files} />`
+        : html`<div class="review-empty">${filterId === 'needs' ? html`<${Icon} name="check" />` : null}<strong>${title}</strong><span class="muted">${hint}</span></div>`}</div>
+      <div class="review-keys muted small">${shown.length ? html`<kbd>j</kbd> <kbd>k</kbd> move · <kbd>r</kbd> reply · <kbd>e</kbd> resolve a private thread · <kbd>h</kbd> hand to Claude · <kbd>↵</kbd> show in the diff` : null}</div>
+      <div class="review-bar" data-review-bar><${WB.threads.ReviewBar} /></div>`;
   }
 
   // By file in the diff's order, the MR as a whole first; inside a file, by line.
-  function groups(threads) {
+  function Groups({ threads, files }) {
     const byPath = new Map();
     for (const thread of threads) {
       const key = thread.path || '';
       if (!byPath.has(key)) byPath.set(key, []);
       byPath.get(key).push(thread);
     }
-    const order = WB.changes.everythingFiles().map((f) => f.path);
+    const order = files.map((f) => f.path);
     const rank = (path) => (path === '' ? -1 : order.includes(path) ? order.indexOf(path) : order.length);
     return [...byPath.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((path) => {
       const list = byPath.get(path).sort((a, b) => (a.line || 0) - (b.line || 0) || String(a.at).localeCompare(String(b.at)));
       const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
-      return `<section class="review-group">
-        <h3 class="review-file">${path ? `${WB.icon('folder')}<span class="muted">${WB.esc(folder)}</span>${WB.esc(path.slice(folder.length))}` : `${WB.icon('chat')}On the merge request`}
-          ${path && !order.includes(path) ? '<span class="chip small">Not in the branch\'s changes now</span>' : ''}</h3>
-        ${list.map(card).join('')}
+      return html`<section class="review-group" key=${path || 'the MR'}>
+        <h3 class="review-file">${path ? html`<${Icon} name="folder" /><span class="muted">${folder}</span>${path.slice(folder.length)}` : html`<${Icon} name="chat" />On the merge request`}
+          ${path && !order.includes(path) ? html`<span class="chip small">Not in the branch's changes now</span>` : null}</h3>
+        ${list.map((thread) => html`<${Card} key=${thread.key} thread=${thread} />`)}
       </section>`;
-    }).join('');
+    });
   }
 
-  function card(thread) {
-    if (!thread.path) return WB.threads.render(thread);
-    const rows = WB.diffView.contextRows(thread);
-    const context = rows ? `<div class="code-context" data-jump role="button" title="Show it in the diff">${rows}</div>`
-      : thread.snippet.length ? `<div class="code-context outdated-context"><span class="muted small">Outdated: the code it was on has changed.</span><pre>${WB.esc(thread.snippet.join('\n'))}</pre></div>` : '';
-    return WB.threads.render(thread, { where: true, context });
+  function Card({ thread }) {
+    const { Thread } = WB.threads;
+    if (!thread.path) return html`<${Thread} thread=${thread} />`;
+    const D = WB.diffView;
+    const context = D.contextOf(thread);
+    const code = context ? html`<div class="code-context" data-jump role="button" title="Show it in the diff" onClick=${() => WB.changes.jumpTo(thread)}><${D.ContextRows} context=${context} thread=${thread} /></div>`
+      : thread.snippet.length ? html`<div class="code-context outdated-context"><span class="muted small">Outdated: the code it was on has changed.</span><pre>${thread.snippet.join('\n')}</pre></div>` : null;
+    return html`<${Thread} thread=${thread} where=${true} context=${code} />`;
   }
 
-  function newGitlabComment(mr) {
-    return `<div class="thread ch-gitlab composer-card">
-      <div class="thread-head">${WB.threads.channelTag('gitlab')}<strong>New comment on !${mr.iid}</strong><span class="muted small">as you: your colleagues will see it</span></div>
-      <textarea class="comment-input" data-gitlab-new rows="4" placeholder="Comment on the merge request as a whole">${WB.esc(state.draft)}</textarea>
+  function NewGitlabComment({ mr, close }) {
+    const C = WB.changes;
+    const { RunButton, ActError, ChannelTag } = WB.threads;
+    const input = useRef(null);
+    const key = C.ticket.value.key;
+    const post = useAction(async () => {
+      const body = input.current.value.trim();
+      if (!body) return input.current.focus();
+      await WB.api('/api/gitlab/comment', C.bodyFor(key, { body }));
+      WB.toast(`Posted on !${mr.iid}.`);
+      return true;
+    }, { then: [C.threads.value] });
+    useEffect(() => input.current.focus(), []);
+    return html`<div class="thread ch-gitlab composer-card">
+      <div class="thread-head"><${ChannelTag} channel="gitlab" /><strong>New comment on !${mr.iid}</strong><span class="muted small">as you: your colleagues will see it</span></div>
+      <textarea ref=${input} class="comment-input" data-gitlab-new rows="4" placeholder="Comment on the merge request as a whole"></textarea>
       <div class="form-actions"><div class="spacer"></div>
-        <button class="button small" data-cancel-new>Cancel</button>
-        <button class="button small primary post-gitlab" data-post-new>Post to GitLab</button>
+        <button type="button" class="button small" data-cancel-new onClick=${close}>Cancel</button>
+        <${RunButton} action=${{ ...post, run: async () => { if (await post.run()) close(); } }} class="button small primary post-gitlab" data-post-new busy="Posting…">Post to GitLab<//>
       </div>
+      <${ActError} action=${post} />
     </div>`;
   }
 
-  async function postNew(button) {
-    const input = pane().querySelector('[data-gitlab-new]');
-    const body = input.value.trim();
-    if (!body) return input.focus();
-    button.disabled = true;
-    button.textContent = 'Posting…';
-    try {
-      await WB.api('/api/gitlab/comment', ticketBody({ body }));
-      Object.assign(state, { writing: false, draft: '' });
-      WB.toast(`Posted on !${WB.state.workspace.mr.iid}.`);
-      await WB.changes.refreshGitlab();
-    } catch (error) {
-      WB.toast(WB.esc(error.message), 'error');
-      button.disabled = false;
-      button.textContent = 'Post to GitLab';
-    }
-  }
-
-  // Events
-
-  async function onClick(event) {
-    const target = event.target;
-    if (await WB.threads.onClick(event)) return;
-    const filter = target.closest('[data-filter]');
-    if (filter) {
-      state.filter = filter.dataset.filter;
-      return render();
-    }
-    if (target.closest('[data-new-gitlab]')) {
-      state.writing = true;
-      render();
-      return pane().querySelector('[data-gitlab-new]')?.focus();
-    }
-    if (target.closest('[data-cancel-new]')) {
-      Object.assign(state, { writing: false, draft: '' });
-      return render();
-    }
-    if (target.closest('[data-retry]')) return WB.changes.reload();
-    if (target.closest('[data-post-new]')) return postNew(target.closest('[data-post-new]'));
-    if (target.closest('[data-self-review]')) return WB.changes.askSelfReview(target.closest('[data-self-review]'));
-    const thread = target.closest('[data-thread-key]');
-    if (thread && !target.closest('button, a, input, textarea, label')) thread.focus({ preventScroll: true });
-  }
-
-  function onChange(event) {
-    if (event.target.matches('[data-show-resolved]')) {
-      state.showResolved = event.target.checked;
-      render();
-    }
-  }
-
   // Working through the list from the keyboard, whenever you're not typing.
-  function onKeyDown(event) {
-    if (WB.threads.onKeyDown(event)) return;
+  function keys(event, pane, lastIndex) {
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && event.target.matches('[data-gitlab-new]')) {
       event.preventDefault();
-      return pane().querySelector('[data-post-new]').focus();
+      pane.querySelector('[data-post-new]')?.focus();
+      return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest('textarea, input, select, .dd-button')) return;
-    const cards = [...pane().querySelectorAll('.review-list [data-thread-key]')];
+    const cards = [...pane.querySelectorAll('.review-list [data-thread-key]')];
     if (!cards.length) return;
     const current = event.target.closest('[data-thread-key]');
     const at = cards.indexOf(current);
     const press = (selector) => current?.querySelector(selector)?.click();
     if (event.key === 'j' || event.key === 'k') {
-      const next = cards[event.key === 'j' ? Math.min(cards.length - 1, at + 1) : Math.max(0, at < 0 ? 0 : at - 1)];
-      next.focus({ preventScroll: true });
-      next.scrollIntoView({ block: 'nearest' });
-    } else if (event.key === 'r') press('[data-reply]');
+      const index = event.key === 'j' ? Math.min(cards.length - 1, at + 1) : Math.max(0, at < 0 ? 0 : at - 1);
+      cards[index].focus({ preventScroll: true });
+      cards[index].scrollIntoView({ block: 'nearest' });
+      lastIndex.current = index;
+      event.preventDefault();
+      return;
+    }
+    if (event.key === 'r') press('[data-reply]');
     else if (event.key === 'e') press('[data-resolve], [data-keep]');
     else if (event.key === 'h') press('[data-hand]');
     else if (event.key === 'Enter' && current && !event.target.closest('button, a')) press('[data-jump]');
     else return;
+    if (at >= 0) lastIndex.current = at;
     event.preventDefault();
   }
 
-  WB.on('workspace-loaded', () => {
-    const element = pane();
-    if (element.dataset.wired) return;
-    element.dataset.wired = '1';
-    element.addEventListener('click', onClick);
-    element.addEventListener('change', onChange);
-    element.addEventListener('keydown', onKeyDown);
-    element.addEventListener('input', WB.threads.onInput);
-  });
-  WB.on('tab-shown', (tab) => tab === 'review' && render());
-  WB.on('changes-loaded', render);
-  // Redrawing while you write a reply would lose it; the list catches up when you're done.
-  WB.on('threads-changed', () => {
-    if (!pane()?.contains(document.activeElement) || !document.activeElement.matches('textarea, input')) render();
-  });
+  const placeWhenReady = () => {
+    if (WB.state.workspace && WB.state.workspace.key === WB.changes.ticket.value.key) WB.changes.place('ws-review', ReviewTab);
+  };
+  WB.on('workspace-loaded', placeWhenReady);
+  WB.on('tab-shown', placeWhenReady);
 })();

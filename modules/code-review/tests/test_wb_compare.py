@@ -99,6 +99,25 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(file['reviewedVersion'], reviewed)
         self.assertEqual((file['sinceReview']['additions'], file['sinceReview']['deletions']), (2, 2))
 
+    def test_deleted_and_renamed_files_get_versions_that_can_be_marked_reviewed(self):
+        write(self.repo, 'gone.txt', 'bye\n')
+        write(self.repo, 'old.txt', 'same\n')
+        commit(self.repo, 'two more files')
+        run_git(self.repo, 'branch', '-q', 'start')
+        os.remove(os.path.join(self.repo, 'gone.txt'))
+        run_git(self.repo, 'mv', 'old.txt', 'new.txt')
+        workspace = {**self.workspace, 'target': 'start', 'remoteBranch': False}
+        files = {f['path']: f for f in wb_compare.compare(workspace, self.review, 'all')['files']}
+        self.assertIsNone(files['gone.txt']['nowVersion'])
+        renamed = files['new.txt']['nowVersion']
+        self.assertEqual(run_git(self.repo, 'cat-file', '-t', renamed).strip(), 'blob')
+        for path, version in (('gone.txt', None), ('new.txt', renamed)):
+            wb_compare.pin_review(self.repo, '1-2', path, version)
+
+    def test_a_version_git_doesnt_have_is_not_an_error(self):
+        wb_compare.pin_review(self.repo, '1-2', 'x.txt', '921edbf9161dc89b76223f5ba3f0cbcf3816df56')
+        self.assertEqual(run_git(self.repo, 'for-each-ref', 'refs/workbench/').strip(), '')
+
 
 if __name__ == '__main__':
     unittest.main()
