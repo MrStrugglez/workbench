@@ -1,0 +1,408 @@
+/* Pipelines: one status system (ci-s-*), the Pipelines view's toolbar (one project at a time, like the Board), the
+   default branch's health, live and recent runs, one pipeline as a connected graph (pipeline-graph.js), the job drawer
+   and its log (job-drawer.js, job-log.js), the ticket's Pipeline tab and Environments.
+   Colour means something: red needs you, blue is working, amber waits on you / allowed to fail, green is quietly done,
+   grey is everything else. Only core tokens, except the log's own terminal palette. */
+
+/* ───────────── Status system ───────────── */
+.ci-s-success { --st: var(--ok); }
+.ci-s-failed { --st: var(--bad); }
+.ci-s-warning { --st: var(--warn); }
+.ci-s-running { --st: var(--accent); }
+.ci-s-manual { --st: var(--text); }
+.ci-s-pending, .ci-s-created, .ci-s-canceled, .ci-s-skipped, .ci-s-scheduled { --st: var(--muted); }
+
+/* The status icon: a filled disc once a job is settled (success, failed, warning), a ring while it's not. */
+.ci-ico { --ci-ink: var(--bg); flex: none; width: 16px; height: 16px; color: var(--st, var(--muted)); vertical-align: middle; }
+.ci-ico.ci-lg { width: 20px; height: 20px; }
+.ci-ico.ci-xl { width: 28px; height: 28px; }
+.ci-ico.ci-sm { width: 13px; height: 13px; }
+.ci-ico.ci-s-running { animation: ci-spin 1.1s linear infinite; }
+@keyframes ci-spin { to { transform: rotate(360deg); } }
+
+/* The status pill: icon + word on a tint of the status colour. */
+.ci-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 6px; border-radius: 12px;
+  background: color-mix(in srgb, var(--st) 14%, transparent); color: var(--st); font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+.ci-pill.ci-s-manual, .ci-pill.ci-s-pending, .ci-pill.ci-s-created, .ci-pill.ci-s-canceled, .ci-pill.ci-s-skipped, .ci-pill.ci-s-scheduled {
+  background: var(--bg-strong); }
+.ci-pill .ci-ico { --ci-ink: color-mix(in srgb, var(--st) 14%, var(--bg)); }
+
+/* Stages as a segmented bar: one segment per stage, 2px gaps; settled-green is softened so red stands out. */
+.ci-stagebar { display: flex; gap: 2px; width: 100%; height: 6px; }
+.ci-seg { flex: 1; min-width: 6px; border-radius: 3px; background: var(--bg-strong); }
+.ci-seg.ci-s-success { background: color-mix(in srgb, var(--ok) 50%, var(--bg-strong)); }
+.ci-seg.ci-s-failed { background: var(--bad); }
+.ci-seg.ci-s-warning { background: var(--warn); }
+.ci-seg.ci-s-manual { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent); }
+.ci-seg.ci-s-running { background: var(--accent) repeating-linear-gradient(-45deg, transparent 0 4px, rgba(255, 255, 255, 0.28) 4px 8px);
+  background-size: 11.3px 11.3px; animation: ci-march 0.8s linear infinite; }
+@keyframes ci-march { to { background-position: 11.3px 0; } }
+.ci-stagebar.ci-tall { height: 8px; gap: 3px; }
+
+/* Who ran it: initials, quiet; you get a ring in the app's green. */
+.ci-av { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--bg-strong); color: var(--muted); font-size: 9.5px; font-weight: 750; letter-spacing: 0.02em; }
+.ci-av.ci-me { box-shadow: 0 0 0 1.5px var(--accent-strong); color: var(--text); }
+.ci-av.ci-bot { border-radius: 6px; }
+.ci-av.ci-lg { width: 26px; height: 26px; font-size: 10.5px; }
+
+/* Where it ran: a branch, an MR, a tag; the ticket it belongs to; a commit. */
+.ci-ref { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; height: 20px; padding: 0 7px; border-radius: 6px;
+  background: var(--bg-strong); color: var(--text); font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-ref svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.ci-ref > span { overflow: hidden; text-overflow: ellipsis; }
+.ci-ref.ci-mr { background: color-mix(in srgb, var(--ch-gitlab) 14%, transparent); color: var(--ch-gitlab); font-weight: 600; }
+.ci-ref.ci-mr svg { stroke: currentColor; }
+.ci-tk { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--accent-soft);
+  color: var(--accent); font-size: 12px; font-weight: 650; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ci-tk:hover { text-decoration: underline; }
+.ci-sha { color: var(--muted); font: 12px var(--mono); }
+.ci-dot-sep { color: var(--muted); opacity: 0.6; }
+.ci-num { font-variant-numeric: tabular-nums; }
+
+/* A hover label on anything with data-tip (bars, segments). */
+[data-ci-tip] { position: relative; }
+[data-ci-tip]:hover::after { content: attr(data-ci-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5;
+  padding: 5px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); font: 500 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; white-space: pre; pointer-events: none; }
+
+.ci-k { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.ci-k-play { fill: currentColor; stroke: none; }
+
+/* ───────────── The Pipelines view: toolbar ───────────── */
+.view-pane[data-pane="pipelines"] { display: flex; flex-direction: column; overflow: hidden; background: var(--bg-soft); }
+.ci-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.ci-bar .dd-button { width: 230px; height: 30px; }
+.ci-bar .dd-button .ci-proj-ico { width: 18px; height: 18px; margin-right: 8px; border-radius: 5px; background: var(--bg-strong);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: var(--muted); }
+.ci-bar-note { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.ci-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 var(--accent); animation: ci-ping 1.8s ease-out infinite; }
+@keyframes ci-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+
+.ci-page { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.ci-wrap { display: flex; flex-direction: column; gap: 14px; max-width: 1240px; margin: 0 auto; padding: 16px 20px 40px; }
+.ci-h { display: flex; align-items: center; gap: 8px; margin: 6px 2px -4px; color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; }
+.ci-h .ci-h-n { color: var(--text); letter-spacing: 0; }
+.ci-h .spacer { flex: 1; }
+.ci-h .ci-filter { width: 240px; height: 28px; border-radius: 8px; background: var(--bg); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12.5px; }
+
+/* ───────────── What needs you: tiles, and the default branch's red banner ───────────── */
+.ci-pulse-wrap { display: flex; flex-direction: column; gap: 10px; }
+.ci-pulse { display: grid; grid-template-columns: minmax(220px, 1.3fr) repeat(3, minmax(150px, 1fr)); gap: 10px; }
+.ci-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--bg); box-shadow: inset 3px 0 0 var(--st), 0 1px 2px rgba(0, 0, 0, 0.06); color: var(--text); font: inherit;
+  text-align: left; cursor: pointer; }
+.ci-tile:hover:not(:disabled) { border-color: color-mix(in srgb, var(--st) 45%, var(--border)); }
+.ci-tile.on { border-color: var(--st); background: color-mix(in srgb, var(--st) 8%, var(--bg)); }
+.ci-tile:disabled { cursor: default; }
+.ci-tile.ci-empty { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.ci-tile-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.ci-tile-count { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--st); }
+.ci-s-manual .ci-tile-count { color: var(--text); }
+.ci-tile-sub, .ci-tile-none { color: var(--muted); font-size: 12px; }
+.ci-tile-none { margin-top: 6px; }
+.ci-branch .ci-tile-label { text-transform: none; letter-spacing: 0; }
+.ci-tile-state { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.ci-tile-state b { color: var(--text); font-weight: 600; }
+.ci-focus { margin-left: 4px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text);
+  font: inherit; font-size: 11px; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.ci-redbanner { --tone: var(--bad); display: flex; align-items: center; gap: 14px; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--border));
+  border-radius: 14px; background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 11%, var(--bg)), var(--bg) 85%); box-shadow: inset 4px 0 0 var(--tone); }
+.ci-redbanner .ci-verdict-text { flex: 1; }
+.ci-verdict-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ci-redbanner h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.ci-redbanner h2 .ci-ref { font-size: 14px; height: 22px; padding: 0 8px; }
+.ci-redbanner h2 em { font-style: normal; color: var(--tone); }
+.ci-redbanner p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.ci-redbanner p b { color: var(--text); font-weight: 600; }
+.ci-verdict-actions { display: flex; gap: 8px; }
+.ci-hope { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12.5px; color: var(--accent); }
+@media (max-width: 900px) { .ci-pulse { grid-template-columns: repeat(2, 1fr); } .ci-redbanner { flex-wrap: wrap; } }
+
+/* ───────────── Running now: live cards ───────────── */
+.ci-live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; }
+.ci-live { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 12px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); cursor: pointer; overflow: hidden; }
+.ci-live::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat; background-size: 40% 100%; animation: ci-sweep 1.8s ease-in-out infinite; }
+@keyframes ci-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.ci-live:hover { border-color: var(--accent); }
+.ci-live-top { display: flex; align-items: flex-start; gap: 10px; }
+.ci-live-title { flex: 1; min-width: 0; }
+.ci-live-title b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-meta { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 3px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ci-stage-names { display: flex; gap: 3px; margin-top: 5px; }
+.ci-stage-names span { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-stage-names span.on { color: var(--accent); font-weight: 650; }
+.ci-stage-names span.bad { color: var(--bad); font-weight: 650; }
+.ci-live-foot { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.ci-live-foot b { color: var(--text); font-weight: 600; }
+.ci-eta { flex: 1; height: 4px; border-radius: 2px; background: var(--bg-strong); overflow: hidden; }
+.ci-eta i { display: block; height: 100%; width: var(--p); border-radius: 2px; background: var(--accent); }
+
+/* ───────────── The list: one card, rows grouped by day ───────────── */
+.ci-list { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
+.ci-day { padding: 7px 16px; border-top: 1px solid var(--border); background: var(--bg-soft); color: var(--muted); font-size: 11px; font-weight: 750;
+  letter-spacing: 0.06em; text-transform: uppercase; }
+.ci-day:first-child { border-top: 0; }
+.ci-row { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) 140px 170px 64px 90px; align-items: center; gap: 16px;
+  padding: 11px 16px 11px 18px; border-top: 1px solid var(--border); cursor: pointer; }
+.ci-day + .ci-row { border-top-color: transparent; }
+.ci-row:hover { background: color-mix(in srgb, var(--bg-strong) 45%, transparent); }
+.ci-row.ci-s-failed { box-shadow: inset 3px 0 0 var(--bad); }
+.ci-row.ci-s-failed:not(:hover) { background: color-mix(in srgb, var(--bad) 4%, transparent); }
+.ci-row.ci-s-manual { box-shadow: inset 3px 0 0 var(--warn); }
+.ci-row-main { min-width: 0; }
+.ci-row-title { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-row.ci-s-success .ci-row-title, .ci-row.ci-s-canceled .ci-row-title { font-weight: 500; }
+.ci-row-why { color: var(--bad); font-weight: 600; }
+.ci-row-wait { color: var(--warn); font-weight: 600; }
+.ci-row-stages .ci-stagebar { margin-top: 1px; }
+.ci-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+.ci-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-dur { font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.ci-when { color: var(--muted); font-size: 12.5px; text-align: right; white-space: nowrap; }
+.ci-row-acts { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: none; gap: 4px; padding-left: 16px;
+  background: linear-gradient(90deg, transparent, var(--bg) 14px); }
+.ci-row:hover .ci-row-acts { display: flex; }
+.ci-row-acts .icon-button { width: 28px; min-width: 28px; height: 28px; border: 1px solid var(--border); background: var(--bg); }
+.ci-more { display: block; width: 100%; padding: 10px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--accent); font-size: 12.5px; cursor: pointer; }
+
+/* ───────────── One pipeline ───────────── */
+.ci-crumb { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.ci-crumb a { color: var(--muted); text-decoration: none; }
+.ci-crumb a:hover { color: var(--accent); }
+.ci-crumb svg.icon { width: 14px; height: 14px; }
+
+.ci-dhead { position: relative; display: flex; gap: 16px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg);
+  box-shadow: inset 0 3px 0 var(--st), 0 1px 2px rgba(0, 0, 0, 0.06); }
+.ci-dhead-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ci-dhead-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
+.ci-dhead h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+.ci-dhead-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 12.5px; }
+.ci-fact { display: inline-flex; align-items: center; gap: 6px; }
+.ci-fact b { color: var(--text); font-weight: 600; }
+.ci-fact svg.icon { width: 14px; height: 14px; }
+.ci-actions { display: flex; flex: none; align-items: flex-start; gap: 8px; }
+.ci-actions .button.ci-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.button.ci-danger:hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--border)); }
+
+/* A summary of what needs you in this run, under the header. */
+.ci-callout { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--st) 35%, var(--border));
+  border-radius: 12px; background: color-mix(in srgb, var(--st) 7%, var(--bg)); }
+.ci-callout-text { flex: 1; min-width: 0; font-size: 13px; }
+.ci-callout-text b { font-weight: 650; }
+.ci-callout-text code { font-size: 12px; }
+.ci-callout-text .muted { display: block; margin-top: 1px; font-size: 12px; }
+
+/* The graph: stage columns, each job a card, connected by 2px lines (stubs + a rail per column, drawn in CSS). */
+.ci-graph-card { border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
+.ci-graph-head { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.ci-graph-head h2 { margin: 0; font-size: 13px; font-weight: 700; }
+.ci-legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; }
+.ci-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.ci-graph { --job-h: 54px; --gap: 60px; --stub: 15px; display: flex; gap: var(--gap); padding: 18px 22px 24px; overflow-x: auto;
+  background: radial-gradient(circle, color-mix(in srgb, var(--muted) 18%, transparent) 1px, transparent 1.2px) 0 0 / 16px 16px, var(--bg-soft); }
+.ci-stage { flex: 0 0 214px; display: flex; flex-direction: column; gap: 10px; }
+.ci-stage-head { display: flex; align-items: center; gap: 7px; height: 22px; padding: 0 2px; font-size: 12px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; }
+.ci-stage-head .ci-stage-time { margin-left: auto; color: var(--muted); font-weight: 500; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.ci-jobs { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.ci-stage:not(:first-child) .ci-jobs::before, .ci-stage:not(:last-child) .ci-jobs::after { content: ''; position: absolute;
+  top: calc(var(--job-h) / 2 - 1px); bottom: calc(var(--job-h) / 2 - 1px); width: 2px; border-radius: 1px; background: var(--border); }
+.ci-stage:not(:first-child) .ci-jobs::before { left: calc(-1 * var(--stub) - 1px); }
+.ci-stage:not(:last-child) .ci-jobs::after { right: calc(-1 * var(--stub) - 1px); }
+
+.ci-job { position: relative; display: flex; align-items: center; gap: 10px; height: var(--job-h); padding: 0 10px 0 12px; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.07); cursor: pointer; transition: border-color 0.12s, transform 0.12s, box-shadow 0.12s; }
+.ci-stage:not(:first-child) .ci-job::before, .ci-stage:not(:last-child) .ci-job::after { content: ''; position: absolute; top: calc(50% - 1px);
+  width: var(--stub); height: 2px; background: var(--border); }
+.ci-stage:not(:first-child) .ci-job::before { right: 100%; margin-right: 1px; }
+.ci-stage:not(:first-child) .ci-job:first-child::before { width: calc(var(--gap) - var(--stub)); }
+.ci-stage:not(:last-child) .ci-job::after { left: 100%; margin-left: 1px; }
+.ci-job:hover { border-color: color-mix(in srgb, var(--st) 60%, var(--border)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); transform: translateY(-1px); }
+.ci-job.ci-open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ci-job-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ci-job-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-job-sub { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-job.ci-s-failed { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); background: color-mix(in srgb, var(--bad) 7%, var(--bg)); }
+.ci-job.ci-s-failed .ci-job-sub { color: var(--bad); }
+.ci-job.ci-s-failed .ci-ico { --ci-ink: color-mix(in srgb, var(--bad) 7%, var(--bg)); }
+.ci-job.ci-s-warning .ci-job-sub { color: var(--warn); }
+.ci-job.ci-s-running { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.ci-job.ci-s-running .ci-job-sub { color: var(--accent); }
+.ci-job-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 40%); border-radius: 0 2px 0 9px; background: var(--accent); }
+.ci-job.ci-s-manual { border-style: dashed; border-color: color-mix(in srgb, var(--text) 35%, var(--border)); }
+.ci-job.ci-s-created, .ci-job.ci-s-skipped, .ci-job.ci-s-canceled { background: transparent; box-shadow: none; }
+.ci-job.ci-s-created .ci-job-name, .ci-job.ci-s-skipped .ci-job-name, .ci-job.ci-s-canceled .ci-job-name { color: var(--muted); font-weight: 500; }
+.ci-job-act { flex: none; display: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg); color: var(--text); cursor: pointer; }
+.ci-job-act svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ci-job:hover .ci-job-act, .ci-job-act.ci-always { display: inline-flex; }
+.ci-job-act.ci-play { border-color: transparent; background: var(--accent-strong); color: var(--on-fill); border-radius: 50%; }
+.ci-job-act.ci-play svg { fill: currentColor; stroke: none; margin-left: 2px; }
+.ci-job-act:hover { border-color: var(--accent); }
+
+/* ───────────── The ticket's Pipeline tab ───────────── */
+.ci-tab { display: flex; flex-direction: column; gap: 14px; padding: 18px 24px 40px; }
+.ci-runs-strip { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.ci-runs-label { flex: none; margin-right: 4px; color: var(--muted); font-size: 12.5px; }
+.ci-runchip { flex: none; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px 0 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg); cursor: pointer; text-align: left; }
+.ci-runchip:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.ci-runchip.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ci-runchip b { display: block; font-size: 12.5px; font-weight: 650; }
+.ci-runchip small { display: block; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.ci-runchip .ci-stagebar { width: 54px; height: 4px; }
+
+/* ───────────── The job drawer ───────────── */
+.jd { position: fixed; inset: 0; z-index: 15; }
+.jd-scrim { position: absolute; inset: 0; background: rgba(1, 4, 9, 0.38); backdrop-filter: blur(1.5px); }
+.jd-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(940px, 72vw); display: flex; flex-direction: column; background: var(--bg);
+  border-left: 1px solid var(--border); box-shadow: -18px 0 48px rgba(0, 0, 0, 0.28); animation: jd-in 0.18s ease-out; }
+@keyframes jd-in { from { transform: translateX(32px); opacity: 0; } }
+.jd-head { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px 14px; box-shadow: inset 0 3px 0 var(--st); }
+.jd-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.jd-title h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 18px var(--mono); letter-spacing: -0.01em; }
+.jd-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--muted); font-size: 12.5px; }
+.jd-facts b { color: var(--text); font-weight: 600; }
+.jd-actions { display: flex; flex: none; gap: 8px; align-items: center; }
+.button.jd-ask { background: var(--accent-strong); color: var(--on-fill); border-color: transparent; font-weight: 650; }
+.button.jd-ask:hover { background: var(--accent-strong-hover); }
+.jd-spark { width: 14px; height: 14px; }
+.jd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.jd-extra { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; max-height: 42%; overflow: auto; }
+.jd-reason { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bad) 10%, transparent);
+  color: var(--text); font-size: 13px; }
+.jd-reason b { color: var(--bad); }
+.jd-reason .jd-exit { margin-left: auto; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); font: 600 11.5px var(--mono); }
+.jd-tests { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.jd-tests-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg-soft); font-size: 12.5px; font-weight: 650; }
+.jd-tests-head .muted { font-weight: 400; }
+.jd-test { border-top: 1px solid var(--border); }
+.jd-test-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; }
+.jd-test-row:hover { background: var(--bg-soft); }
+.jd-test-name { flex: 1; min-width: 0; font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jd-test-name span { color: var(--muted); }
+.jd-test-file { color: var(--muted); font: 11.5px var(--mono); white-space: nowrap; }
+.jd-test pre { margin: 0 12px 10px 38px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bad) 7%, var(--bg-soft));
+  border-left: 2px solid var(--bad); font: 12px/1.5 var(--mono); white-space: pre-wrap; color: var(--text); }
+.jd-logbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 18px; background: #161b22; border-bottom: 1px solid #262c36; color: #c9d1d9; }
+.jd-logbar .jd-logname { font-size: 12.5px; font-weight: 650; }
+.jd-logbar .jd-loginfo { color: #8b949e; font-size: 12px; }
+.jd-find { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 9px; border: 1px solid #30363d; border-radius: 7px; background: #0d1117; }
+.jd-find svg { width: 13px; height: 13px; fill: none; stroke: #8b949e; stroke-width: 2; stroke-linecap: round; }
+.jd-find input { width: 150px; padding: 0; border: 0; background: none; color: #e6edf3; font-size: 12.5px; outline: none; }
+.jd-find small { color: #8b949e; font-size: 11.5px; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.jd-logbtn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid #30363d; border-radius: 7px; background: #21262d;
+  color: #c9d1d9; font-size: 12px; cursor: pointer; }
+.jd-logbtn:hover { background: #30363d; }
+.jd-logbtn.jd-icon { width: 26px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+.jd-logbtn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.jd-logbtn.jd-err { border-color: rgba(248, 81, 73, 0.5); color: #ff7b72; background: rgba(248, 81, 73, 0.1); }
+.jd-log { flex: 1; min-height: 0; overflow: auto; }
+
+/* A job's log: a terminal, dark in both themes, as runners' colours expect. */
+.jl { background: #0d1117; color: #c9d1d9; font: 12px/1.65 var(--mono); }
+.jl-lines { padding: 6px 0 24px; }
+.jl-row { display: flex; gap: 14px; padding: 0 16px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jl-row:hover { background: rgba(255, 255, 255, 0.035); }
+.jl-n { flex: none; width: 56px; text-align: right; color: #484f58; user-select: none; }
+.jl-row:hover .jl-n { color: #8b949e; }
+.jl-text { flex: 1; min-width: 0; padding-left: calc(var(--d, 0) * 18px); }
+/* A section: a band you click to fold, its lines indented under it with a guide down to where it ends. */
+.jl-lines > .jl-row + .jl-section, .jl-lines > .jl-section + .jl-row { margin-top: 6px; }
+.jl-lines > .jl-section.closed + .jl-section > .jl-head { border-top-color: transparent; }
+.jl-head { padding-top: 3px; padding-bottom: 3px; background: #161b22; cursor: pointer; }
+.jl-lines > .jl-section > .jl-head { border-top: 1px solid #21262d; border-bottom: 1px solid #21262d; }
+.jl-head:hover { background: #1c2129; }
+.jl-head .jl-n { color: #6e7681; }
+.jl-head .jl-text { display: flex; align-items: center; gap: 7px; color: #e6edf3; font-weight: 600; }
+.jl-title { min-width: 0; overflow-wrap: anywhere; }
+.jl-count { flex: none; color: #6e7681; font-weight: 400; font-size: 11px; }
+.jl-caret { flex: none; width: 14px; height: 14px; fill: none; stroke: #8b949e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  transform: rotate(90deg); transition: transform 0.12s; }
+.jl-head:hover .jl-caret { stroke: #e6edf3; }
+.jl-section.closed > .jl-head .jl-caret { transform: none; }
+.jl-section.closed > .jl-body { display: none; }
+.jl-section:has(> .jl-head .jl-sec-bad) > .jl-head { background: rgba(248, 81, 73, 0.1); }
+.jl-body { position: relative; padding: 2px 0 6px; }
+.jl-body::before { content: ""; position: absolute; top: 0; bottom: 6px; left: calc(56px + 14px + 6px + (var(--d) - 1) * 18px); width: 1px; background: #30363d; pointer-events: none; }
+.jl-section:has(> .jl-head .jl-sec-bad) > .jl-body::before { background: rgba(248, 81, 73, 0.45); }
+.jl-cmd:not(:first-child) { margin-top: 8px; }
+.jl-time { flex: none; align-self: center; padding: 0 7px; border-radius: 9px; background: rgba(110, 118, 129, 0.18); color: #8b949e; font-size: 11px; line-height: 17px; }
+.jl-time.jl-slow { background: rgba(210, 153, 34, 0.16); color: #e3b341; }
+.jl-sec-ok { color: #3fb950; }
+.jl-sec-bad { color: #f85149; }
+.jl-err .jl-text { color: #ffa198; }
+.jl-error { position: relative; background: rgba(248, 81, 73, 0.14); box-shadow: inset 3px 0 0 #f85149; }
+.jl-error .jl-n { color: #f85149; }
+.jl-ask { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 5px; margin: 2px 0; padding: 0 9px; border: 0; border-radius: 6px;
+  background: #3fb950; color: #0d1117; font: 650 11.5px/22px -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; }
+.jl-ask:hover { background: #56d364; }
+.jl-ask { width: 26px; height: 22px; padding: 0; justify-content: center; }
+.jl-ask svg { width: 14px; height: 14px; }
+.jl-found { background: rgba(210, 153, 34, 0.22); border-radius: 2px; }
+.jl-here { background: rgba(210, 153, 34, 0.55); color: #fff; border-radius: 2px; }
+.jl-b { font-weight: 700; }
+.jl-fg30, .jl-fg90 { color: #8b949e; }
+.jl-fg31, .jl-fg91 { color: #ff7b72; }
+.jl-fg32, .jl-fg92 { color: #7ee787; }
+.jl-fg33, .jl-fg93 { color: #e3b341; }
+.jl-fg34, .jl-fg94 { color: #79c0ff; }
+.jl-fg35, .jl-fg95 { color: #d2a8ff; }
+.jl-fg36, .jl-fg96 { color: #56d4dd; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ci-ico.ci-s-running, .ci-seg.ci-s-running, .ci-live::before, .ci-live-dot { animation: none; }
+}
+
+/* The rail's count: your MRs whose pipeline failed. */
+.rail-badge.ci-failed-badge { min-width: 20px; height: 20px; padding: 0 6px; justify-content: center; border-radius: 10px; background: var(--bad); color: var(--on-fill); }
+
+/* Bits around them */
+.ci-pad { padding: 14px 16px; margin: 0; }
+.ci-calm { padding: 36px 16px; border: 1px dashed var(--border); border-radius: 14px; text-align: center; color: var(--muted); }
+.ci-calm p { margin: 4px 0; }
+.ci-calm b { color: var(--text); }
+.ci-yaml { margin: 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--bad) 10%, transparent);
+  color: var(--bad); font-size: 12.5px; white-space: pre-wrap; }
+.ci-down { color: var(--accent); text-decoration: none; }
+.ci-pill-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ci-row-acts .ci-play-row { height: 28px; }
+.ci-bar .ci-project { width: 230px; }
+.ci-bar .ci-project + .dd-button { width: 230px; height: 30px; }
+.ci-callout .ci-ico { --ci-ink: color-mix(in srgb, var(--st) 7%, var(--bg)); }
+.ci-ref.ci-mr .ci-k, .ci-ref .ci-k { width: 12px; height: 12px; }
+a.ci-ref, a.ci-tk { text-decoration: none; }
+.ci-redbanner .ci-ico { --ci-ink: var(--bg); }
+.ci-job .ci-down { flex: none; font-size: 12px; }
+.jd-cut { margin: 0; padding: 6px 18px; background: #161b22; color: #8b949e; font-size: 12px; }
+.jd-artifacts { display: flex; gap: 12px; align-items: center; font-size: 12.5px; }
+.jd-test-row .button.small { flex: none; }
+.jd-tests pre { max-height: 260px; overflow: auto; }
+.jl-i { font-style: italic; }
+.jl-u { text-decoration: underline; }
+.jl-fg37, .jl-fg97 { color: #f0f6fc; }
+.jl-bg41 { background: #8e1519; }
+.jl-bg42 { background: #0f5323; }
+.jl-bg43 { background: #6c4400; }
+.jl-bg44 { background: #0c2d6b; }
+
+/* Run pipeline and Run with variables */
+.ci-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.ci-vars p { margin: 0 0 4px; }
+.ci-var { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; margin-bottom: 6px; }
+.ci-var input[name="key"] { font-family: var(--mono); }
+.ci-wrap > div:empty { display: none; }
+.ci-detail { display: flex; flex-direction: column; gap: 12px; }
+.jd-facts a, .ci-callout a { color: var(--accent); text-decoration: none; }
+a.jd-logbtn { text-decoration: none; }
+
+/* Quick to answer: a pressed button spins in place of its glyph until it's done; a run being fetched dims what it
+   replaces (only if it's slow). The project picker sits alone in its wrapper, which takes no room of its own. */
+button[aria-busy="true"] > .ci-k { display: none; }
+.ci-project-wrap { display: contents; }
+.ci-tab-body { transition: opacity 0.15s 0.12s; }
+.ci-tab-body.ci-loading { opacity: 0.5; pointer-events: none; }
+.ci-runchip, .ci-row, .ci-live, [data-ci-section], [data-ci-who] { -webkit-tap-highlight-color: transparent; }
+.ci-runchip:active, .ci-row:active, .ci-live:active { transform: translateY(1px); }

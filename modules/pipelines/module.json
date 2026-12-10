@@ -1,0 +1,69 @@
+{
+  "name": "pipelines",
+  "title": "Pipelines",
+  "about": "Every pipeline in your projects (like the Board's: those with tickets of yours and your clones) with each default branch's health, and a Pipeline tab on each ticket: stages and jobs, live logs that open on the failing tests and the error, run, retry, cancel and play (with variables), Ask Claude beside each failure, and a notification when a watched or pushed pipeline ends.",
+  "needs": [
+    "repos"
+  ],
+  "fills": [
+    "tickets",
+    "general"
+  ],
+  "server": [
+    "server/wb_ci_gitlab.py",
+    "server/wb_ci_log.py",
+    "server/wb_ci_ask.py",
+    "server/wb_ci_watch.py",
+    "server/wb_pipelines.py"
+  ],
+  "scripts": [
+    "web/job-log.js",
+    "web/pipeline-parts.js",
+    "web/pipeline-store.js",
+    "web/job-head.js",
+    "web/job-drawer.js",
+    "web/pipeline-graph.js",
+    "web/pipeline-run.js",
+    "web/pipeline-tab.js",
+    "web/pipeline-health.js",
+    "web/pipeline-list.js",
+    "web/pipeline-watch.js",
+    "web/pipelines.js"
+  ],
+  "styles": [
+    "web/pipelines.css"
+  ],
+  "icons": "web/icons.svg",
+  "views": [
+    {
+      "id": "pipelines",
+      "label": "Pipelines",
+      "icon": "pipelines",
+      "group": "watch",
+      "order": 30,
+      "hash": [
+        "pipelines/"
+      ],
+      "title": "Pipelines: every pipeline in your projects, its jobs and their logs"
+    }
+  ],
+  "routes": [
+    "GET /api/pipelines",
+    "GET /api/pipelines/projects",
+    "GET /api/pipelines/one",
+    "GET /api/pipelines/branch",
+    "GET /api/pipelines/job",
+    "GET /api/pipelines/log",
+    "GET /api/pipelines/failed",
+    "GET /api/pipelines/watched",
+    "POST /api/pipelines/run",
+    "POST /api/pipelines/act",
+    "POST /api/pipelines/watch",
+    "POST /api/pipelines/ask"
+  ],
+  "offers": [],
+  "data": [
+    "modules/pipelines"
+  ],
+  "config": []
+}

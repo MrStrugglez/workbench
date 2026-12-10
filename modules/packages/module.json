@@ -1,0 +1,17 @@
+{
+  "name": "packages",
+  "title": "Packages",
+  "about": "A Packages view, one project at a time (the Pipelines view's projects): its package registry (versions, files, the pipeline that built them, a copy-ready install line) and container images (tags, sizes, docker pull), with careful deleting.",
+  "needs": ["repos", "pipelines"],
+  "fills": [],
+  "server": ["server/wb_packages.py"],
+  "scripts": ["web/packages.js"],
+  "styles": ["web/packages.css"],
+  "icons": "web/icons.svg",
+  "views": [{ "id": "packages", "label": "Packages", "icon": "packages", "group": "watch", "order": 35,
+    "title": "Packages: each project's package registry and container images" }],
+  "routes": ["GET /api/packages", "GET /api/packages/files", "GET /api/packages/tags", "POST /api/packages/delete"],
+  "offers": [],
+  "data": [],
+  "config": []
+}

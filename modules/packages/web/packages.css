@@ -1,0 +1,45 @@
+/* The Packages view (packages.js): packages and container images as rows with their install line, each opening on its
+   versions or tags. */
+.view-pane[data-pane="packages"] { display: flex; flex-direction: column; overflow: hidden; background: var(--bg-soft); }
+.pk-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
+.pk-item + .pk-item { border-top: 1px solid var(--border); }
+.pk-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(280px, 400px) 28px; align-items: center; gap: 16px; padding: 14px 16px; cursor: pointer; }
+.pk-row:hover { background: color-mix(in srgb, var(--bg-strong) 40%, transparent); }
+.pk-type { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--bg-strong);
+  color: var(--muted); font: 750 11px var(--mono); letter-spacing: 0.02em; }
+.pk-type svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pk-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pk-name { display: flex; align-items: center; gap: 8px; min-width: 0; font: 650 13.5px var(--mono); }
+.pk-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-ver { padding: 0 7px; border-radius: 6px; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font: 650 12px/20px var(--mono); }
+.pk-sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.pk-sub a { display: inline-flex; align-items: center; gap: 4px; color: var(--text); text-decoration: none; }
+.pk-sub a:hover { color: var(--accent); }
+.pk-snippet { display: flex; align-items: center; min-width: 0; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); overflow: hidden; }
+.pk-snippet code { flex: 1; min-width: 0; padding: 0 10px; background: none; color: var(--text); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-snippet code::before { content: '$ '; color: var(--muted); }
+.pk-copy { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 10px; border: 0; border-left: 1px solid var(--border);
+  background: var(--bg); color: var(--muted); font-size: 12px; cursor: pointer; }
+.pk-copy:hover { color: var(--text); background: var(--bg-strong); }
+.pk-copy svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pk-copy.pk-done { color: var(--ok); }
+.pk-caret { color: var(--muted); transition: transform 0.12s; justify-self: center; }
+.pk-caret svg { width: 14px; height: 14px; display: block; fill: none; stroke: currentColor; stroke-width: 2; }
+.pk-item.open .pk-caret { transform: rotate(90deg); }
+.pk-versions { margin: 0 16px 14px 72px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.pk-vrow { display: grid; grid-template-columns: minmax(90px, 160px) 110px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 8px 12px; font-size: 12.5px; }
+.pk-vrow + .pk-vrow { border-top: 1px solid var(--border); }
+.pk-vrow.pk-vhead { padding: 6px 12px; background: var(--bg-soft); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.pk-vrow .pk-v { font: 650 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-vrow .pk-acts { display: flex; gap: 6px; justify-content: flex-end; }
+.pk-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+.pk-tag { padding: 0 7px; border-radius: 6px; background: var(--bg-strong); color: var(--text); font: 12px/20px var(--mono); }
+.pk-tag.pk-latest { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.pk-item:not(.open) .pk-versions { display: none; }
+.pk-row .pk-snippet { cursor: text; }
+.pk-vrow .button.small { height: 26px; }
+.pk-files { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 3px; padding: 2px 0 4px; }
+.pk-file { display: flex; gap: 10px; align-items: baseline; font-size: 12px; }
+.pk-file a { font-family: var(--mono); }
+.pk-more { padding: 8px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.pk-sub a, .pk-vrow a { color: var(--accent); text-decoration: none; }
