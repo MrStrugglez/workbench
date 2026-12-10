@@ -1,11 +1,12 @@
 """Branch health for a ticket: how many commits its branch is behind (and ahead of) its target, and the files merging
 the target in would conflict in. It only reads git (merge-tree never touches a working tree), and fetches only when
-you ask."""
+you ask. Merging the target in, when that's clean, is a plain git merge where the branch is checked out (nothing is
+pushed); one that would conflict is refused, since someone has to choose how to resolve it."""
 
 import functools
 
 import wb_git
-from wb_shared import ticket_ids
+from wb_shared import Conflict, ticket_ids
 
 
 def routes(app):
@@ -15,7 +16,32 @@ def routes(app):
     return {
         'GET /api/branch-health': health_of,
         'POST /api/branch-health/fetch': lambda body: health_of(body, fetch=True),
+        'POST /api/branch-health/merge': lambda body: {'health': merge_target(app.service('tickets').locate(*ticket_ids(body)))},
     }
+
+
+def merge_target(workspace):
+    """Fetches the target and merges it into the branch where it's checked out, with git's own merge message. Refused
+    with uncommitted changes (they'd be mixed into the merge) and when it would conflict; the branch's health after."""
+    folder, target = workspace['folder'], workspace['target']
+    if not workspace['repo'] or not folder:
+        raise Conflict(f"{workspace['branch']} isn't checked out anywhere. Open its worktree first.")
+    if wb_git.uncommitted_files(folder, untracked=False):
+        raise Conflict(f'Commit your changes first, so the merge of {target} is a commit of its own.')
+    now = health(workspace, fetch=True)
+    if now.get('fetchError'):
+        raise Conflict(f"Couldn't fetch {target}: {now['fetchError']}")
+    if not now.get('behind'):
+        return now
+    if now['conflicts'] is None or now['conflicts']:
+        files = ', '.join(now['conflicts'] or []) or 'files git couldn\'t name'
+        raise Conflict(f"Merging {now['targetRef']} in would conflict in {files}. Resolve it with Claude instead.")
+    try:
+        wb_git.git(folder, 'merge', '--no-edit', '--quiet', now['targetRef'], timeout=120)
+    except wb_git.GitError as error:
+        wb_git.git(folder, 'merge', '--abort', check=False)
+        raise Conflict(f"git couldn't merge {now['targetRef']} in, so nothing changed: {error}")
+    return health(workspace, fetch=False)
 
 
 def health(workspace, fetch):

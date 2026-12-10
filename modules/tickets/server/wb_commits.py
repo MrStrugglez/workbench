@@ -78,14 +78,56 @@ def mr_create(app, body):
     wb_git.push(workspace['repo'], workspace['branch'])
     created = wb_gitlab.create_merge_request(workspace['repo'], ticket['project'], workspace['branch'], target, title, description)
     wb_gitlab.forget_tickets()
+    pushed(app, ticket['project'], workspace['branch'], created.get('iid'))
     return created
 
 
+def pushed(app, project, branch, mr_iid=None):
+    """Tells the ticket.pushed slot a branch went to GitLab (its pipeline is about to start)."""
+    app.slots.call('ticket.pushed', project, branch, mr_iid)
+
+
 def push(app, body):
+    """Pushes the branch; with pull, first rebases its commits onto origin's copy. When GitLab refuses because its copy
+    has commits this one doesn't, answers {rejected, incoming} (those commits) so you can choose to pull them in."""
     workspace = with_local_branch(app, int(body['projectId']), int(body['iid']))
-    wb_git.push(workspace['repo'], workspace['branch'])
+    project = the_tickets(app).ticket(int(body['projectId']), int(body['iid']))['project']
+    if body.get('pull'):
+        pull(workspace)
+    try:
+        wb_git.push(workspace['repo'], workspace['branch'])
+    except wb_git.PushRejected:
+        return {'rejected': True, 'incoming': incoming(workspace)}
     wb_gitlab.forget_tickets()
+    pushed(app, project, workspace['branch'], (workspace['mr'] or {}).get('iid'))
     return {'ok': True}
+
+
+def incoming(workspace):
+    """The commits on origin's copy of the branch that aren't here, fetched fresh."""
+    repo, branch = workspace['repo'], workspace['branch']
+    wb_git.fetch_quietly(repo, branch)
+    return wb_git.commits_between(repo, branch, f'origin/{branch}')
+
+
+def pull(workspace):
+    """Rebases the branch's own commits onto origin's copy where it's checked out, as git pull --rebase would: they
+    aren't on GitLab yet, so rewriting them is safe. Refused with uncommitted changes, and undone when it conflicts."""
+    folder, branch = workspace['folder'], workspace['branch']
+    if not folder:
+        raise Conflict(f"{branch} isn't checked out anywhere. Open its worktree first, so the commits can be pulled in.")
+    if wb_git.uncommitted_files(folder, untracked=False):
+        raise Conflict('Commit or put aside your uncommitted changes first, so pulling doesn\'t mix them in.')
+    try:
+        wb_git.fetch(workspace['repo'], branch)
+    except wb_git.GitError as error:
+        raise Conflict(f"Couldn't fetch {branch}: {error}")
+    try:
+        wb_git.git(folder, 'rebase', '--quiet', '--rebase-merges', f'origin/{branch}', timeout=120)
+    except wb_git.GitError:
+        wb_git.git(folder, 'rebase', '--abort', check=False)
+        raise Conflict(f"Your commits conflict with the ones on GitLab, so nothing changed. Ask Claude to pull "
+                       f"origin/{branch} in and resolve it.")
 
 
 def commit(app, body):
@@ -96,10 +138,12 @@ def commit(app, body):
         raise Conflict('Write a commit message.')
     if not wb_git.uncommitted_files(workspace['folder']):
         raise Conflict('There is nothing to commit.')
+    project = the_tickets(app).ticket(int(body['projectId']), int(body['iid']))['project'] if body.get('push') else None
     commit_hash, subject = wb_git.commit_all(workspace['folder'], message)
     if body.get('push'):
         wb_git.push(workspace['repo'], workspace['branch'])
         wb_gitlab.forget_tickets()
+        pushed(app, project, workspace['branch'], (workspace['mr'] or {}).get('iid'))
     return {'hash': commit_hash, 'subject': subject}
 
 

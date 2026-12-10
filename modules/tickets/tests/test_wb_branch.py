@@ -1,5 +1,6 @@
 """Branch health: how far a ticket's branch is behind and ahead of its target, and the files merging the target in would
-conflict in, read from a real clone with a bare origin."""
+conflict in, read from a real clone with a bare origin; and merging the target in, which git does when it's clean and
+which is refused (leaving the branch as it was) when it would conflict or there are uncommitted changes."""
 
 import os
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from types import SimpleNamespace
 
 import wb_branch
+from wb_shared import Conflict
 from tests.helpers import commit, make_repo, run_git, write
 
 
@@ -52,6 +54,27 @@ class BranchHealthTest(unittest.TestCase):
         commit(self.repo, 'clashing change')
         health = wb_branch.health(self.workspace(), fetch=False)
         self.assertEqual((health['behind'], health['ahead'], health['conflicts']), (1, 2, ['shared.txt']))
+
+    def test_merges_a_clean_target_in_without_pushing(self):
+        self.move_target('two\n')
+        health = wb_branch.merge_target(self.workspace(folder=self.repo))
+        self.assertEqual((health['behind'], health['ahead']), (0, 2))
+        self.assertEqual(run_git(self.repo, 'log', '-1', '--format=%s').strip(), "Merge remote-tracking branch 'origin/main' into feature")
+
+    def test_refuses_a_merge_that_would_conflict(self):
+        self.move_target('theirs\n')
+        write(self.repo, 'shared.txt', 'ours\n')
+        commit(self.repo, 'clashing change')
+        before = run_git(self.repo, 'rev-parse', 'HEAD')
+        with self.assertRaisesRegex(Conflict, 'shared.txt'):
+            wb_branch.merge_target(self.workspace(folder=self.repo))
+        self.assertEqual(run_git(self.repo, 'rev-parse', 'HEAD'), before)
+
+    def test_refuses_to_merge_over_uncommitted_changes(self):
+        self.move_target('two\n')
+        write(self.repo, 'feature.txt', 'half done\n')
+        with self.assertRaisesRegex(Conflict, 'Commit'):
+            wb_branch.merge_target(self.workspace(folder=self.repo))
 
     def test_missing_branch_gives_only_the_target(self):
         health = wb_branch.health(self.workspace(localBranch=False), fetch=False)

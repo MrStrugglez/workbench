@@ -1,4 +1,7 @@
-/* Branch health (branch.js): the chip on the ticket header when the branch is behind its target, and its dialog. */
+/* Branch health (branch.js): "14 behind" beside the target on the header's work line, and its dialog. */
+
+.branch-behind { font-size: 12px; color: var(--warn); }
+.branch-behind.bad { color: var(--bad); font-weight: 600; }
 
 .branch-health { display: grid; gap: 10px; min-width: 0; }
 .branch-health p { margin: 0; }

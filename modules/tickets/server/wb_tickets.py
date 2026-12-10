@@ -2,6 +2,7 @@
 the folder its branch is checked out in, starting work (a branch in its own worktree or in the clone), switching the
 clone to it, and a ticket's chats with what they're told from the start."""
 
+import os
 import re
 from urllib.parse import urlparse
 
@@ -220,7 +221,7 @@ class Tickets:
         chat = None
         prompt = (body.get('prompt') or '').strip()
         if prompt or self.app.images.clean(body.get('images')):
-            chat = self.app.chats.create(f'{project_id}-{iid}', folder, f"#{iid} {ticket['title']}", body.get('mode', 'default'),
+            chat = self.app.chats.create(f'{project_id}-{iid}', folder, f"#{iid} {ticket['title']}", body.get('mode', 'auto'),
                                          facts=ticket_context(self.app, ticket, {'branch': branch, 'place': where, 'repo': repo}))
         first_message = (lambda: self.app.deliver(chat, {'text': prompt, 'images': body.get('images'), 'refs': body.get('refs')}, 'start')) if chat else None
         if created:
@@ -249,7 +250,7 @@ class Tickets:
         ticket = self.ticket(project_id, iid)
         workspace = self.require_repo(project_id, iid)
         self.require_checked_out(workspace)
-        chat = self.app.chats.create(workspace['key'], workspace['folder'], f"#{iid} {ticket['title']}", body.get('mode', 'default'),
+        chat = self.app.chats.create(workspace['key'], workspace['folder'], f"#{iid} {ticket['title']}", body.get('mode', 'auto'),
                                      facts=ticket_context(self.app, ticket, workspace))
         self.app.deliver(chat, body)
         return {'chatId': chat.id}
@@ -290,6 +291,9 @@ def ticket_context(app, ticket, workspace):
             f"The ticket's description:\n{description}" + (f'\n\n{related}' if related else ''))
 
 
+# Skills only ticket chats have: /handle-ticket hands Claude the whole ticket.
+PLUGIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plugin')
+
 TICKET_TOLD = """Work on the branch that's checked out and stay on it. Don't commit or push unless asked: the user commits,
 pushes and opens the merge request from Workbench."""
 
@@ -307,19 +311,32 @@ def fills(app):
         'access': 'edits', 'accessNote': "Changes files in the ticket's worktree (or your clone), asking as the permission mode says.",
         'runsIn': "The ticket's worktree, or your clone", 'told': TICKET_TOLD,
         'facts': "the ticket's number, title, link, branch and description, and its related tickets and merge requests",
-        'check_send': check_send, 'gitlab': 'kept'}},
-        'dashboard.attention': failed_pipelines}
+        'check_send': check_send, 'gitlab': 'mrs', 'plugins': [PLUGIN]}},
+        'dashboard.attention': mr_attention}
 
 
-def failed_pipelines(tickets):
-    """For the Dashboard: each ticket whose open MR's pipeline failed."""
+# What on an open MR needs you on the Dashboard: (words, tone).
+MR_TROUBLE = {'conflict': ('has merge conflicts', 'bad'), 'need_rebase': ('needs a rebase', 'bad'),
+              'requested_changes': ('has changes requested', 'bad')}
+
+
+def mr_attention(tickets):
+    """For the Dashboard: each ticket whose open MR's pipeline failed, has conflicts, needs a rebase or has changes
+    requested."""
     found = []
     for ticket in tickets:
         mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
-        if mr and mr['pipeline'] == 'failed':
-            found.append({'kind': 'pipeline', 'ticket': f"{ticket['projectId']}-{ticket['iid']}", 'title': ticket['title'],
-                          'what': f"Pipeline failed on !{mr['iid']}", 'mark': '✕', 'tone': 'bad',
-                          'link': {'href': mr['webUrl'], 'label': f"Open !{mr['iid']}"}})
+        if not mr:
+            continue
+        trouble = MR_TROUBLE.get(mr.get('mergeStatus'))
+        if trouble:
+            what, kind = f"!{mr['iid']} {trouble[0]}", 'mr'
+        elif mr['pipeline'] == 'failed':
+            what, kind = f"Pipeline failed on !{mr['iid']}", 'pipeline'
+        else:
+            continue
+        found.append({'kind': kind, 'ticket': f"{ticket['projectId']}-{ticket['iid']}", 'title': ticket['title'],
+                      'what': what, 'mark': '✕', 'tone': 'bad', 'link': {'href': mr['webUrl'], 'label': f"Open !{mr['iid']}"}})
     return found
 
 

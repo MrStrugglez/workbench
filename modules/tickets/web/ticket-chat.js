@@ -33,14 +33,42 @@
              action: 'new-chat', label: 'New chat there' };
   }
 
+  // Handing the whole ticket over: the skill the ticket's chats load from the tickets module's plugin.
+  const HANDOFF = '/handle-ticket';
+
   function empty() {
     const ticket = WB.selectedTicket();
-    return `<div class="chat-empty">
-      <p><strong>No chat yet${ticket ? ` for #${ticket.iid}` : ''}.</strong></p>
-      <p class="muted small">Start work from the ticket, or write below: your first message starts a chat in the ticket's clone.
-      Reviews you send to Claude from the Changes or Review tab arrive here.</p>
+    if (!ticket) return '<div class="chat-empty"><p><strong>No chat yet.</strong></p></div>';
+    return `<div class="chat-empty handoff">
+      <div class="handoff-glow">${WB.gloop.html('ready', { size: 76 })}</div>
+      <p class="handoff-title">Let Claude handle this one <span class="handoff-hand" aria-hidden="true">✋</span></p>
+      <p class="muted small">Hand over #${ticket.iid} whole. Claude reads it, works it through on its branch, and comes back
+        to you when a call is yours to make.</p>
+      <button type="button" class="button primary handoff-button" data-handoff>Hand it over</button>
+      <p class="muted small">or write your own first message below</p>
     </div>`;
   }
+
+  // Without a branch the hand-off waits in Start work's message; with one it's the chat's first message.
+  async function handOver(button) {
+    const blocked = blocker(null);
+    if (blocked?.action === 'start') return WB.tickets.actions.start(WB.selectedTicket(), WB.state.workspace, { prompt: HANDOFF });
+    if (blocked) return WB.runWorkspaceAction(blocked.action);
+    WB.gloop.play(button.closest('.handoff').querySelector('.gloop'), 'celebrate');
+    button.disabled = true;
+    button.textContent = 'Handing it over…';
+    try {
+      await WB.sendToChat(HANDOFF);
+    } catch {
+      button.disabled = false;
+      button.textContent = 'Hand it over';
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-handoff]');
+    if (button) handOver(button);
+  });
 
   async function start(message) {
     const { chatId } = await WB.api('/api/chat/new', WB.ticketBody(WB.selectedTicket(), message));

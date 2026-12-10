@@ -1,6 +1,6 @@
 """Tickets' server side: where a ticket's work lives (no clone, the clone, nowhere) with worktrees off, what a ticket's
 chat is told from the start (with the ticket.context fills), a chat refused while its branch is elsewhere, opening a
-worktree refused while worktrees are off, failed pipelines for the Dashboard, and the routes it serves."""
+worktree refused while worktrees are off, what on an open MR needs you on the Dashboard, and the routes it serves."""
 
 import os
 import tempfile
@@ -91,12 +91,15 @@ class TicketsTest(unittest.TestCase):
 
 
 class PipelinesAndRoutesTest(unittest.TestCase):
-    def test_only_a_failed_pipeline_on_an_open_mr_needs_you(self):
-        mr = {'iid': 3, 'state': 'opened', 'pipeline': 'failed', 'webUrl': 'https://x/mr/3'}
-        found = wb_tickets.failed_pipelines([{**TICKET, 'mergeRequests': [mr]},
-                                             {**TICKET, 'iid': 8, 'mergeRequests': [{**mr, 'pipeline': 'success'}]},
-                                             {**TICKET, 'iid': 9, 'mergeRequests': [{**mr, 'state': 'merged'}]}])
-        self.assertEqual([(f['ticket'], f['what']) for f in found], [('101-7', 'Pipeline failed on !3')])
+    def test_only_a_failed_pipeline_or_a_blocked_open_mr_needs_you(self):
+        mr = {'iid': 3, 'state': 'opened', 'pipeline': 'failed', 'mergeStatus': 'ci_must_pass', 'webUrl': 'https://x/mr/3'}
+        found = wb_tickets.mr_attention([{**TICKET, 'mergeRequests': [mr]},
+                                         {**TICKET, 'iid': 8, 'mergeRequests': [{**mr, 'pipeline': 'success', 'mergeStatus': 'mergeable'}]},
+                                         {**TICKET, 'iid': 9, 'mergeRequests': [{**mr, 'state': 'merged'}]},
+                                         {**TICKET, 'iid': 10, 'mergeRequests': [{**mr, 'mergeStatus': 'conflict'}]},
+                                         {**TICKET, 'iid': 11, 'mergeRequests': [{**mr, 'pipeline': None, 'mergeStatus': 'not_approved'}]}])
+        self.assertEqual([(f['ticket'], f['what']) for f in found],
+                         [('101-7', 'Pipeline failed on !3'), ('101-10', '!3 has merge conflicts')])
 
     def test_serves_opening_and_lending_a_tickets_worktree_but_not_uploads(self):
         wb_tickets._made.clear()

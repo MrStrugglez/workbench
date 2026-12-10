@@ -57,6 +57,7 @@ body.resizing .ticket-page { pointer-events: none; }
 .ticket-card.st-awaiting { --state: var(--ok); border-color: rgba(46, 160, 67, 0.45); background: rgba(46, 160, 67, 0.08); }
 .ticket-card.st-awaiting:hover { background: rgba(46, 160, 67, 0.13); }
 .ticket-card.st-awaiting.on { border-color: var(--accent); background: var(--accent-soft); }
+.ticket-card.st-blocked { --state: var(--bad); }
 
 /* One line each, so every card is the same height; the whole title is in the tooltip. */
 .ticket-title { display: flex; align-items: center; gap: 8px; font-weight: 500; line-height: 20px; }
@@ -84,12 +85,6 @@ body.resizing .ticket-page { pointer-events: none; }
 }
 .ws-tabs button.on { color: var(--text); border-bottom-color: #fd8c73; }
 .ws-ticket { padding: 16px 24px 60px; max-width: 980px; }
-
-/* When your tickets can't be loaded: why, and what to do */
-.load-error { max-width: 560px; margin: 12vh auto 0; padding: 24px; text-align: center; }
-.load-error h2 { margin: 0 0 8px; font-size: 20px; }
-.load-error .load-command { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0 4px; }
-.load-error .load-command code { padding: 6px 10px; font-size: 13px; }
 
 /* Skills */
 .skills { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; margin-bottom: 12px; }
@@ -195,25 +190,29 @@ body.resizing .ticket-page { pointer-events: none; }
 
 /* The workspace never scrolls sideways; the Changes toolbar wraps instead of overflowing */
 .ticket-page { overflow-x: hidden; }
-.ws-actions { flex-wrap: wrap; }
 
 /* The ticket list's scrollbar keeps its own space, so the list only pads its left side */
 .ticket-list { padding: 4px 0 24px 8px; }
 
-/* Header: the title, then where the branch is, then how far its work has got and what to do next */
-.ws-head { padding: 14px 20px 12px; border-bottom: 1px solid var(--border); }
+/* Header, three rows: the title with what to do next; the project, labels and cost; and the work line, where the
+   branch is and how far its work has got (the stages, pushed to the end) */
+.ws-head { position: relative; padding: 14px 20px 12px; border-bottom: 1px solid var(--border); }
+.ws-state .stale-note { position: static; align-self: flex-start; }
 .ws-title-row { display: flex; align-items: flex-start; gap: 8px; }
 .ws-title-row h1 { flex: 1; min-width: 0; margin: 0; font-size: 19px; line-height: 1.35; }
-.ws-title-row .icon-button { flex: none; margin-top: -3px; }
+.ws-title-row .icon-button { flex: none; }
+.ws-title-row > .icon-button { margin-top: -1px; }
 .ws-iid { color: var(--muted); font-weight: 500; }
-.ws-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0 12px; }
+.ws-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0 10px; }
 .ws-project { color: var(--muted); font-size: 12px; margin-right: 4px; }
-.ws-state { display: flex; flex-direction: column; gap: 10px; }
-.ws-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.ws-meta-end { margin-left: auto; padding-left: 8px; }
+.ws-meta-end:empty { display: none; }
+.ws-state { display: flex; flex-direction: column; gap: 8px; }
+.ws-work { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .ws-fills, .ws-fills > [data-fill] { display: contents; }
-.ws-where .mr-link { display: inline-flex; text-decoration: none; margin-left: 4px; }
-.ws-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.ws-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.ws-work .mr-link { display: inline-flex; text-decoration: none; margin-left: 4px; }
+.ws-work .stages { margin-left: auto; }
+.ws-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .stages { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-soft); min-height: 34px; }
 .stages:empty { display: none; }
 .ws-stage { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
@@ -253,3 +252,25 @@ body.resizing .ticket-page { pointer-events: none; }
 .ticket-skill.on { border-color: var(--accent-strong); background: var(--accent-soft); }
 .ticket-skill:hover { border-color: var(--accent); }
 .ticket-commits { padding-left: 18px; font-size: 13px; }
+
+/* Handing a ticket over: Gloop in a soft green glow, a hand that waves when you're about to. */
+.handoff { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 340px; margin: auto; }
+.handoff p { margin: 0; }
+.handoff-glow {
+  display: grid; place-items: center; width: 132px; height: 132px; margin-bottom: 2px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(116, 208, 138, 0.28) 0%, rgba(116, 208, 138, 0.1) 45%, transparent 70%);
+}
+.handoff-title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.handoff-hand { display: inline-block; transform-origin: 70% 85%; }
+.handoff-button { margin: 10px 0 2px; padding: 7px 20px; border-radius: 999px; }
+.handoff:has(.handoff-button:hover:not(:disabled)) .handoff-hand { animation: handoff-wave 0.9s ease-in-out infinite; }
+.handoff:has(.handoff-button:hover:not(:disabled)) .handoff-glow { background: radial-gradient(circle, rgba(116, 208, 138, 0.4) 0%, rgba(116, 208, 138, 0.14) 45%, transparent 70%); }
+@keyframes handoff-wave {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(16deg); }
+  45% { transform: rotate(-10deg); }
+  70% { transform: rotate(12deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handoff-hand { animation: none !important; }
+}
