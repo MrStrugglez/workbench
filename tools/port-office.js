@@ -7,7 +7,7 @@ const path = require('path');
 const ts = require('/Applications/Visual Studio Code.app/Contents/Resources/app/extensions/node_modules/typescript/lib/typescript.js');
 
 const MOD = path.join(process.env.HOME, '.claude/mods/agent-office');
-const OUT = path.join(__dirname, '..', 'modules', 'office', 'web', 'office', 'engine');
+const OUT = path.join(__dirname, '..', 'modules', 'agents', 'web', 'office', 'engine');
 const FILES = ['office', 'draw'].flatMap((dir) => fs.readdirSync(path.join(MOD, 'hooks', dir))
   .filter((name) => name.endsWith('.ts')).map((name) => `${dir}/${name}`)).concat('site/sessions.ts');
 

@@ -1,0 +1,4 @@
+/* The Office mode of the Agents view: the agent office in its own frame. */
+.ag-body.ag-office { padding: 0; overflow: hidden; }
+.office-frame { display: block; width: 100%; height: 100%; border: 0; background: #0b0d12; }
+.ag.ag-in-office .ag-filter { display: none; }
