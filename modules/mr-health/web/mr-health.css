@@ -1,0 +1,41 @@
+/* MR health (mr-health.js, mr-checks.js): the band between a ticket's header and its tabs. Its left edge takes its
+   tone: red when you have to act, amber when it waits on others, blue while GitLab checks, green when it can merge,
+   purple once merged. */
+
+.mh-band { --mh-tone: var(--border); border-bottom: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--mh-tone); background: var(--bg); font-size: 13px; }
+.mh-band.mh-bad { --mh-tone: var(--bad); background: color-mix(in srgb, var(--bad) 5%, var(--bg)); }
+.mh-band.mh-warn, .mh-band.mh-draft { --mh-tone: var(--warn); background: color-mix(in srgb, var(--warn) 5%, var(--bg)); }
+.mh-band.mh-busy { --mh-tone: var(--accent); }
+.mh-band.mh-ok, .mh-band.mh-open { --mh-tone: var(--ok); }
+.mh-band.mh-merged { --mh-tone: #8250df; }
+
+.mh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 34px; padding: 4px 16px 4px 20px; cursor: pointer; }
+.mh-band.mh-none .mh-head { cursor: default; }
+.mh-mr { font-weight: 600; color: var(--text); text-decoration: none; }
+.mh-mr:hover { text-decoration: underline; }
+.mh-headline { font-weight: 600; }
+.mh-bad .mh-headline { color: var(--bad); }
+.mh-warn .mh-headline, .mh-draft .mh-headline { color: var(--warn); }
+.mh-ok .mh-headline, .mh-open .mh-headline { color: var(--ok); }
+.mh-merged .mh-headline { color: #8250df; }
+.mh-brief { color: var(--muted); }
+.mh-end { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.mh-end .stale-note { position: static; }
+.mh-end .link-button svg.icon { width: 12px; height: 12px; vertical-align: -1px; }
+.mh-fold svg.icon { transition: transform 0.15s; }
+.mh-band.is-open .mh-fold svg.icon { transform: rotate(180deg); }
+
+.mh-rows { display: grid; gap: 6px; padding: 2px 16px 12px 20px; }
+.mh-row { display: flex; align-items: flex-start; gap: 8px; line-height: 26px; }
+.mh-mark { flex: none; width: 14px; text-align: center; font-weight: 700; color: var(--muted); }
+.mh-row.bad .mh-mark { color: var(--bad); }
+.mh-row.warn .mh-mark { color: var(--warn); }
+.mh-row.ok .mh-mark { color: var(--ok); }
+.mh-row.busy .mh-mark { color: var(--accent); }
+.mh-row.bad .mh-what { font-weight: 600; }
+.mh-what { flex: 1; min-width: 0; }
+.mh-info { color: var(--muted); }
+.mh-actions { flex: none; display: inline-flex; gap: 6px; margin-left: auto; }
+.mh-files { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 400; line-height: 20px; }
+.mh-files span, .mh-files code { font-size: 12px; color: var(--muted); }
+.mh-passed { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 22px; color: var(--ok); font-size: 12px; }

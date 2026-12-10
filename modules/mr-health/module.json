@@ -1,0 +1,15 @@
+{
+  "name": "mr-health",
+  "title": "MR health",
+  "about": "A band on each ticket's page, seen from every tab: whether its MR can merge, and when it can't, each thing that stops it (conflicts, approvals, changes requested, open threads, the pipeline…) with what to do about it, who reviewed and approved it, and the checks it passes.",
+  "needs": ["tickets"],
+  "fills": [],
+  "server": ["server/wb_mr_health.py"],
+  "scripts": ["web/mr-checks.js", "web/mr-health.js"],
+  "styles": ["web/mr-health.css"],
+  "views": [],
+  "routes": ["GET /api/mr-health"],
+  "offers": [],
+  "data": [],
+  "config": []
+}
