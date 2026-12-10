@@ -1,65 +1,34 @@
 // The Loose ends view: your unfinished work (uncommitted changes, commits not pushed, draft MRs), open MRs waiting
-// for your review, and, folded away, worktrees of finished tickets and each clone's leftover branches to clean up. The
-// first two parts count towards the sidebar badge, asked again every few minutes while the view is closed.
+// for your review, and, folded away, worktrees of finished tickets, each clone's leftover branches and old chats to clean up. The
+// first two parts count towards the sidebar badge, asked again every few minutes (the badge watches it always).
 
 (() => {
+  const { html, useState, useAction, useResource, Loaded, ActButton, Ago } = WB.ui;
   const BADGE_EVERY_MS = 5 * 60 * 1000;
-  const MARKS = { uncommitted: '●', unpushed: '↑', draft: '✎', review: '◎', finished: '✓', branches: '⑂' };
+  const MARKS = { uncommitted: '●', unpushed: '↑', draft: '✎', review: '◎', finished: '✓', branches: '⑂', chats: '◷' };
 
-  const state = { element: null, data: null, cleanupOpen: false };
+  // "Check again" asks the server to look at every clone and GitLab afresh, not from its cache.
+  let thorough = false;
+  const loose = WB.resource('loose ends', {
+    every: BADGE_EVERY_MS,
+    load(signal) {
+      const url = `/api/loose${thorough ? '?refresh=1' : ''}`;
+      thorough = false;
+      return WB.api(url, undefined, { signal });
+    },
+  });
+  const checkAgain = () => {
+    thorough = true;
+    return loose.reload({ show: true }).catch((error) => WB.quiet(error, 'checking loose ends again'));
+  };
+
+  let cleanupOpen = false;
 
   const shortProject = (project) => (project || '').split('/').pop();
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-  async function load(refresh) {
-    try {
-      state.data = await WB.api(`/api/loose${refresh ? '?refresh=1' : ''}`);
-      const { count } = state.data;
-      WB.rail.count('loose', count, 'quiet', `${count} loose end${count === 1 ? '' : 's'}: unfinished work and reviews waiting for you`);
-      render();
-    } catch (error) {
-      if (state.element) WB.$('loose-body').innerHTML = `<section class="loose-card"><p class="error-text">${WB.esc(error.message)}</p></section>`;
-    }
-  }
-
-  function render() {
-    if (!state.element || !state.data) return;
-    const { mine, review, cleanup, clones, gitlabError, staleDays } = state.data;
-    WB.$('loose-sub').textContent = `across ${clones} clone${clones === 1 ? '' : 's'}`;
-    WB.$('loose-body').innerHTML = (gitlabError ? `<p class="loose-note">Couldn't ask GitLab, so some MRs and closed tickets may be missing: ${WB.esc(gitlabError)}</p>` : '')
-      + card('Your unfinished work', mine, 'Everything is committed and pushed, and no MR of yours is a draft.')
-      + card('Waiting for your review', review, 'Nobody is waiting on your review.')
-      + (cleanup.length ? `<details class="loose-card loose-cleanup"${state.cleanupOpen ? ' open' : ''}>
-          <summary>Clean up <span class="loose-sub">worktrees of finished tickets, and branches merged, deleted on GitLab,
-          or untouched for ${staleDays} days</span></summary>
-          ${cleanup.map(rowHtml).join('')}</details>` : '');
-  }
-
-  function card(title, rows, calm) {
-    return `<section class="loose-card"><h2>${title}<span class="loose-sub">${rows.length || ''}</span></h2>
-      ${rows.length ? rows.map(rowHtml).join('') : `<p class="loose-calm">${calm}</p>`}</section>`;
-  }
-
-  function rowHtml(row) {
-    const ticket = row.ticket;
-    const where = [WB.esc(shortProject(row.project)),
-      row.branch ? `<span class="branch">${WB.esc(row.branch)}</span>` : '',
-      row.author ? `by ${WB.esc(row.author)}` : '',
-      ticket ? `#${ticket.iid} ${WB.esc(ticket.title)}` : '',
-      row.at ? WB.esc(WB.timeAgo(row.at)) : ''].filter(Boolean).join(' · ');
-    const tags = (row.draft ? ' <span class="badge draft">Draft</span>' : '') + (row.hint ? ` <span class="badge working">${WB.esc(row.hint)}</span>` : '');
-    const actions = [
-      ticket ? `<button class="button small" data-ticket="${ticket.projectId}-${ticket.iid}">Open ticket</button>` : '',
-      row.removable ? `<button class="button small" data-remove="${WB.esc(row.folder)}">Remove worktree</button>` : '',
-      row.kind === 'branches' ? `<button class="button small" data-delete-branches="${WB.esc(row.repo)}">Delete them</button>` : '',
-      row.kind === 'uncommitted' ? `<button class="button small" data-folder="${WB.esc(row.folder)}" data-app="vscode">VS Code</button>` : '',
-      row.folder ? `<button class="button small" data-folder="${WB.esc(row.folder)}" data-app="finder" title="${WB.esc(row.folder)}">Show folder</button>` : '',
-      row.webUrl ? `<a class="button small" href="${WB.esc(row.webUrl)}" target="_blank" rel="noopener">${row.kind === 'review' ? 'Open on GitLab' : 'GitLab'}</a>` : '',
-    ].join('');
-    return `<div class="loose-row kind-${row.kind}">
-      <span class="loose-mark" aria-hidden="true">${MARKS[row.kind]}</span>
-      <div class="loose-text"><div class="loose-what">${WB.esc(row.what)}${tags}</div><div class="loose-where">${where}</div></div>
-      <div class="loose-actions">${actions}</div>
-    </div>`;
+  function openFolder(folder, app) {
+    return WB.api('/api/folder/open', { path: folder, app });
   }
 
   function removeWorktree(path) {
@@ -75,15 +44,14 @@
           await WB.api('/api/worktree/remove', { path });
           WB.toast('Removed the worktree.');
           WB.emit('folders-changed');
-          await load(true);
+          await checkAgain();
         },
       }],
     });
   }
 
   // Only branches whose work is safe on GitLab are offered, and the server checks each again before deleting it.
-  function deleteBranches(repo) {
-    const row = state.data.cleanup.find((r) => r.kind === 'branches' && r.repo === repo);
+  function deleteBranches(row) {
     WB.dialog({
       title: `Delete ${row.what} in ${shortProject(row.project)}?`,
       body: `<p class="muted small">Local branches only. Each one's work is on GitLab (pushed, or in its merged MR) and none is checked out.</p>
@@ -93,59 +61,119 @@
         busyLabel: 'Deleting…',
         primary: true,
         run: async () => {
-          const { deleted, kept } = await WB.api('/api/loose/delete-branches', { repo, branches: row.branches });
+          const { deleted, kept } = await WB.api('/api/loose/delete-branches', { repo: row.repo, branches: row.branches });
           WB.toast(`Deleted ${deleted} branch${deleted === 1 ? '' : 'es'}${kept ? `; kept ${kept} that changed since` : ''}.`);
-          await load(true);
+          await checkAgain();
         },
       }],
     });
   }
 
-  function onClick(event) {
-    const target = event.target;
-    if (target.closest('summary')) {
-      state.cleanupOpen = !target.closest('details').open;
-      return;
-    }
-    if (target.closest('a')) return;
-    const ticket = target.closest('[data-ticket]');
-    const folder = target.closest('[data-folder]');
-    const remove = target.closest('[data-remove]');
-    const branches = target.closest('[data-delete-branches]');
-    if (target.closest('#loose-refresh')) {
-      load(true);
-    } else if (branches) {
-      deleteBranches(branches.dataset.deleteBranches);
-    } else if (remove) {
-      removeWorktree(remove.dataset.remove);
-    } else if (folder) {
-      WB.api('/api/folder/open', { path: folder.dataset.folder, app: folder.dataset.app }).catch((error) => WB.toast(WB.esc(error.message), 'error'));
-    } else if (ticket) {
-      const [projectId, iid] = ticket.dataset.ticket.split('-');
-      WB.openTicket(projectId, iid);
-    }
+  // The server clears only chats still old and quiet, so one picked up again since this list was drawn stays.
+  function clearChats(row) {
+    const lines = row.chats.map((chat) => `${WB.timeAgo(chat.at)} · ${chat.title}`);
+    WB.dialog({
+      title: `Clear ${row.what.split(' untouched')[0]}?`,
+      body: `<p class="muted small">Gone from Workbench for good, with Claude Code's own logs of them. Chats of your open tickets stay.</p>
+        <pre class="code loose-branch-list">${lines.map(WB.esc).join('\n')}</pre>`,
+      actions: [{
+        label: 'Clear',
+        busyLabel: 'Clearing…',
+        primary: true,
+        run: async () => {
+          const { cleared, kept } = await WB.api('/api/loose/clear-chats', { ids: row.chats.map((chat) => chat.id) });
+          WB.toast(`Cleared ${plural(cleared, 'chat')}${kept ? `; kept ${kept} picked up since` : ''}.`);
+          WB.emit('chats-changed');
+          await checkAgain();
+        },
+      }],
+    });
   }
 
-  WB.registerView('loose', {
-    mount(element) {
-      state.element = element;
-      element.innerHTML = `<div class="loose">
-        <div class="loose-head"><span class="loose-sub" id="loose-sub"></span>
-          <button class="button small" id="loose-refresh" title="Look at every clone and GitLab again">Check again</button></div>
-        <div id="loose-body"><p class="loose-calm"><span class="spinner"></span> Looking through your clones…</p></div>
-      </div>`;
-      element.addEventListener('click', onClick);
-      render();
-      load(false);
-    },
-    unmount(element) {
-      element.removeEventListener('click', onClick);
-      state.element = null;
-    },
-  });
+  const rowKey = (row) => `${row.kind} ${row.folder || row.repo || row.webUrl || row.what}`;
 
+  function Where({ row }) {
+    const parts = [
+      shortProject(row.project),
+      row.branch && html`<span class="branch">${row.branch}</span>`,
+      row.author && `by ${row.author}`,
+      row.ticket && `#${row.ticket.iid} ${row.ticket.title}`,
+      row.at && html`<${Ago} at=${row.at} />`,
+    ].filter(Boolean);
+    return html`<div class="loose-where">${parts.map((part, index) => html`${index ? ' · ' : ''}${part}`)}</div>`;
+  }
+
+  function Actions({ row }) {
+    const { ticket } = row;
+    const button = (label, run, title) => html`<button class="button small" title=${title} onClick=${run}>${label}</button>`;
+    return html`<div class="loose-actions">
+      ${ticket && button('Open ticket', () => WB.openTicket(ticket.projectId, ticket.iid))}
+      ${row.removable && button('Remove worktree', () => removeWorktree(row.folder))}
+      ${row.kind === 'branches' && button('Delete them', () => deleteBranches(row))}
+      ${row.kind === 'chats' && button('Clear them', () => clearChats(row))}
+      ${row.kind === 'uncommitted' && html`<${ActButton} class="button small" task=${() => openFolder(row.folder, 'vscode')}>VS Code<//>`}
+      ${row.folder && html`<${ActButton} class="button small" title=${row.folder} task=${() => openFolder(row.folder, 'finder')}>Show folder<//>`}
+      ${row.webUrl && html`<a class="button small" href=${row.webUrl} target="_blank" rel="noopener">${row.kind === 'review' ? 'Open on GitLab' : 'GitLab'}</a>`}
+    </div>`;
+  }
+
+  function Row({ row }) {
+    return html`<div class=${`loose-row kind-${row.kind}`}>
+      <span class="loose-mark" aria-hidden="true">${MARKS[row.kind]}</span>
+      <div class="loose-text">
+        <div class="loose-what">${row.what}${row.draft ? html` <span class="badge draft">Draft</span>` : null}${
+          row.hint ? html` <span class="badge working">${row.hint}</span>` : null}</div>
+        <${Where} row=${row} />
+      </div>
+      <${Actions} row=${row} />
+    </div>`;
+  }
+
+  function Card({ title, rows, calm }) {
+    return html`<section class="loose-card"><h2>${title}<span class="loose-sub">${rows.length || ''}</span></h2>
+      ${rows.length ? rows.map((row) => html`<${Row} key=${rowKey(row)} row=${row} />`) : html`<p class="loose-calm">${calm}</p>`}</section>`;
+  }
+
+  function Cleanup({ data }) {
+    const [open, setOpen] = useState(cleanupOpen);
+    const toggle = (event) => {
+      cleanupOpen = event.currentTarget.open;
+      setOpen(cleanupOpen);
+    };
+    return html`<details class="loose-card loose-cleanup" open=${open} onToggle=${toggle}>
+      <summary>Clean up <span class="loose-sub">worktrees of finished tickets, and branches merged, deleted on GitLab,
+        or untouched for ${data.staleDays} days, and chats untouched for ${data.staleChatDays}</span></summary>
+      ${data.cleanup.map((row) => html`<${Row} key=${rowKey(row)} row=${row} />`)}</details>`;
+  }
+
+  function Body({ data }) {
+    return html`<div id="loose-body">
+      ${data.gitlabError ? html`<p class="loose-note">Couldn't ask GitLab, so some MRs and closed tickets may be missing: ${data.gitlabError}</p>` : null}
+      <${Card} title="Your unfinished work" rows=${data.mine} calm="Everything is committed and pushed, and no MR of yours is a draft." />
+      <${Card} title="Waiting for your review" rows=${data.review} calm="Nobody is waiting on your review." />
+      ${data.cleanup.length ? html`<${Cleanup} data=${data} />` : null}
+    </div>`;
+  }
+
+  function LooseView() {
+    const { data } = useResource(loose);
+    const check = useAction(checkAgain);
+    return html`<div class="loose">
+      <div class="loose-head"><span class="loose-sub" id="loose-sub">${data ? `across ${plural(data.clones, 'clone')}` : ''}</span>
+        <button class="button small" id="loose-refresh" title="Look at every clone and GitLab again" aria-busy=${check.busy ? 'true' : null}
+          disabled=${check.busy} onClick=${() => check.run()}>${check.busy ? html`<span class="spinner"></span>Checking…` : 'Check again'}</button></div>
+      <${Loaded} resource=${loose} skeleton="cards" failed="Couldn't look through your clones">${(found) => html`<${Body} data=${found} />`}<//>
+    </div>`;
+  }
+
+  WB.registerView('loose', { component: LooseView });
+
+  // The sidebar badge: watched from the start, so it's asked again every few minutes, the view open or not.
   WB.on('ready', () => {
-    load(false);
-    setInterval(() => { if (!state.element) load(false); }, BADGE_EVERY_MS);
+    loose.watch(({ data }) => {
+      if (!data) return;
+      const { count } = data;
+      WB.rail.count('loose', count, 'quiet', `${count} loose end${count === 1 ? '' : 's'}: unfinished work and reviews waiting for you`);
+    });
   });
 })();

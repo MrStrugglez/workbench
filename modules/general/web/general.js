@@ -4,16 +4,11 @@
 // general chat folder to Settings → Chats.
 
 (() => {
+  const { html, useEffect, useRef, useResource, ErrorPanel, StaleNote } = WB.ui;
   const INFO_EVERY_MS = 3000;
-  let timer = null;
 
-  async function loadInfo() {
-    try {
-      const info = await WB.api('/api/general');
-      WB.emit('place-loaded', { scope: 'general', info });
-    } catch {
-    }
-  }
+  // The place's chats, asked again every few seconds while the view is open.
+  const info = WB.resource('general info', { url: '/api/general', every: INFO_EVERY_MS });
 
   // The welcome before the first message: a greeting and a few ways in, each filling the message box to edit.
   const STARTERS = [
@@ -28,6 +23,7 @@
     return hour < 5 ? 'Still up?' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   }
 
+  // Drawn by the chat panel (a chat.places `empty`), so it's HTML.
   const welcome = () => `<div class="chat-empty general-welcome">
       <div class="general-welcome-gloop">${WB.gloop.html('ready', { size: 104 })}</div>
       <h1 class="general-welcome-title">${greeting()}</h1>
@@ -36,7 +32,7 @@
         <span class="general-starter-label">${WB.esc(s.label)}</span><span class="general-starter-text">${WB.esc(s.text.trim())}…</span></button>`).join('')}</div>
     </div>`;
 
-  function useStarter(event) {
+  function pickStarter(event) {
     const starter = event.target.closest('[data-starter]');
     if (!starter) return;
     const input = WB.$('chat-input');
@@ -81,13 +77,14 @@
       },
       click(button) {
         if (button.hasAttribute('data-general-auto')) {
-          kit.save({ generalFolder: '' });
+          WB.act(button, () => kit.save({ generalFolder: '' }));
           return true;
         }
         if (!button.hasAttribute('data-pick-general')) return false;
-        kit.pick('Choose where general chats start (the folder that holds your clones)').then((folder) => {
+        WB.act(button, async () => {
+          const folder = await kit.pick('Choose where general chats start (the folder that holds your clones)');
           const { home } = kit.config();
-          if (folder) kit.save({ generalFolder: home && folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder });
+          if (folder) await kit.save({ generalFolder: home && folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder });
         });
         return true;
       },
@@ -105,28 +102,59 @@
 
   WB.on('chats-loaded', showWorking);
   WB.on('place-chat-started', (scope) => {
-    if (scope === 'general') loadInfo();
+    if (scope === 'general') info.reload().catch((error) => WB.quiet(error, 'the Chat view\'s list'));
   });
 
-  WB.registerView('general', {
-    mount(element) {
-      element.innerHTML = '<div class="general-room"><div class="general-slot" id="general-chat-slot"></div></div>';
-      element.addEventListener('click', useStarter);
+  // The chat panel's picker reads a place's chats from WB.state[its id], and redraws on 'place-loaded': only when
+  // they changed (the resource's data is a new object only then), and once when the view opens.
+  function useTellChatPanel(data) {
+    useEffect(() => {
+      if (data === undefined) return;
+      WB.state.general = data;
+      WB.emit('place-loaded', { scope: 'general', info: data });
+    }, [data]);
+  }
+
+  // Borrows the chat panel into its slot while open; its starters and Gloop answer what happens inside it.
+  function useBorrowedChat(room, slot) {
+    useEffect(() => {
+      const element = room.current;
+      element.addEventListener('click', pickStarter);
       element.addEventListener('focusin', attend);
       element.addEventListener('focusout', attend);
       element.addEventListener('input', nod);
-      WB.borrowChat(WB.$('general-chat-slot'), 'general');
-      loadInfo();
-      timer = setInterval(loadInfo, INFO_EVERY_MS);
-    },
-    unmount(element) {
-      element.removeEventListener('click', useStarter);
-      element.removeEventListener('focusin', attend);
-      element.removeEventListener('focusout', attend);
-      element.removeEventListener('input', nod);
-      clearInterval(timer);
-      timer = null;
-      WB.returnChat();
-    },
-  });
+      WB.borrowChat(slot.current, 'general');
+      return () => {
+        element.removeEventListener('click', pickStarter);
+        element.removeEventListener('focusin', attend);
+        element.removeEventListener('focusout', attend);
+        element.removeEventListener('input', nod);
+        WB.returnChat();
+      };
+    }, []);
+  }
+
+  function Trouble({ state }) {
+    const retry = () => info.reload({ show: true });
+    if (state.status === 'failed') {
+      return html`<div class="general-trouble"><${ErrorPanel} error=${state.error} title="Couldn't load your chats" retry=${retry} /></div>`;
+    }
+    if (state.stale) return html`<div class="general-trouble"><${StaleNote} at=${state.at} error=${state.error} retry=${retry} /></div>`;
+    return null;
+  }
+
+  function GeneralView() {
+    const state = useResource(info);
+    const room = useRef(null);
+    const slot = useRef(null);
+    useTellChatPanel(state.data);
+    useBorrowedChat(room, slot);
+    // The slot's only child is the chat panel, moved in by borrowChat: nothing here draws into it.
+    return html`<div class="general-room" ref=${room}>
+      <${Trouble} state=${state} />
+      <div class="general-slot" id="general-chat-slot" ref=${slot}></div>
+    </div>`;
+  }
+
+  WB.registerView('general', { component: GeneralView });
 })();

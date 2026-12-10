@@ -1,10 +1,12 @@
 """The Loose ends page's server side, in three parts across every clone and worktree Workbench knows: your unfinished
 work (uncommitted changes, commits not pushed, your draft MRs), open MRs waiting for your review, and things to clean
-up (worktrees whose ticket closed or MR merged, and per clone its leftover local branches, which it can delete).
+up (worktrees whose ticket closed or MR merged, per clone its leftover local branches, which it can delete, and chats
+untouched for a week, which it can clear).
 
 Git runs one thread per clone and its answer is kept for half a minute; GitLab's part is a few list calls and one
-GraphQL query kept for five minutes, with at most a handful of single ticket lookups. The only thing it changes is
-deleting leftover branches when you ask, and then only branches whose work is safe on GitLab. Clones come from the
+GraphQL query kept for five minutes, with at most a handful of single ticket lookups. The only things it changes are
+deleting leftover branches when you ask, and then only branches whose work is safe on GitLab, and clearing old chats
+when you ask, and then only ones still old and quiet. Clones come from the
 repos module, the worktrees folder from the worktrees module; your tickets straight from GitLab (wb_gitlab's list)."""
 
 import os
@@ -21,6 +23,7 @@ from wb_gitlab import GitLabError
 GIT_SECONDS = 30
 GITLAB_SECONDS = 300
 STALE_DAYS = 30
+STALE_CHAT_DAYS = 7
 RECENT_DAYS = 90
 MAX_LOOKUPS = 8
 MAX_FILES_DATED = 50
@@ -179,8 +182,13 @@ class LooseEnds:
                 facts = facts.result()
             root = self.app.service('worktrees').root()
             mine, cleanup = self.sections(scans, facts, root)
+            chats = stale_chats(self.app.chats, facts, int(time.time() * 1000))
+            if chats:
+                cleanup.append({'kind': 'chats', 'project': None, 'branch': None, 'ticket': None,
+                                'what': f"{_plural(len(chats), 'chat')} untouched for a week or more", 'at': None,
+                                'folder': None, 'chats': chats})
             value = {'mine': mine, 'review': facts.reviews, 'cleanup': cleanup, 'count': len(mine) + len(facts.reviews),
-                     'staleDays': STALE_DAYS, 'clones': len(repos), 'gitlabError': facts.error}
+                     'staleDays': STALE_DAYS, 'staleChatDays': STALE_CHAT_DAYS, 'clones': len(repos), 'gitlabError': facts.error}
             self.cache.update(at=time.time(), value=value)
             return value
 
@@ -297,6 +305,32 @@ class LooseEnds:
             self.cache['value'] = None
         return {'deleted': len(names), 'kept': len(body.get('branches') or []) - len(names)}
 
+    def clear_chats(self, body):
+        """Clears the chats asked for, after checking again that each is still old and quiet."""
+        with self.lock:
+            stale = {chat['id'] for chat in stale_chats(self.app.chats, self.gitlab_facts(False), int(time.time() * 1000))}
+            asked = body.get('ids') or []
+            cleared = sum(1 for chat_id in asked if chat_id in stale and self.app.chats.remove(chat_id))
+            self.cache['value'] = None
+        return {'cleared': cleared, 'kept': len(asked) - cleared}
+
+
+def stale_chats(chats, facts, now):
+    """Chats nothing has happened in for a week, not busy and not waiting on you. A ticket's chat stays while its
+    ticket is open and yours (all of them, when the tickets couldn't be loaded)."""
+    open_keys = {f"{t['projectId']}-{t['iid']}" for t in facts.tickets}
+    found = []
+    for chat in list(chats.chats.values()):
+        summary = chat.summary()
+        ticket = summary.get('ticket')
+        if (summary['state'] in ('working', 'starting') or summary['waiting']
+                or (ticket and (not open_keys or ticket in open_keys))):
+            continue
+        at = chat.last_at()
+        if now - at >= STALE_CHAT_DAYS * DAY_MS:
+            found.append({'id': chat.id, 'title': summary.get('title') or 'Chat', 'scope': summary.get('scope'), 'at': at})
+    return sorted(found, key=lambda chat: chat['at'])
+
 
 def leftover_branches(scan, facts, now):
     """Local branches nothing needs any more (MR merged, deleted on GitLab, or no ticket and untouched for a month) that
@@ -316,4 +350,5 @@ def leftover_branches(scan, facts, now):
 
 def routes(app):
     loose = LooseEnds(app)
-    return {'GET /api/loose': loose.page, 'POST /api/loose/delete-branches': loose.delete_branches}
+    return {'GET /api/loose': loose.page, 'POST /api/loose/delete-branches': loose.delete_branches,
+            'POST /api/loose/clear-chats': loose.clear_chats}

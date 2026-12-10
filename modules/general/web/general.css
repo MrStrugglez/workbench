@@ -84,3 +84,12 @@
 .general-room .composer-button.send:hover:not(:disabled) { background: var(--accent-strong-hover); }
 .general-room .composer-button:disabled { background: var(--bg-strong); color: var(--muted); }
 .general-room .markdown code { background: color-mix(in srgb, var(--tint) 10%, var(--card)); }
+
+/* A failed load of the room's chats: over the chat, at the top, without moving it. */
+.general-trouble { position: absolute; top: 66px; left: 50%; z-index: 2; width: min(var(--col), calc(100% - 48px)); transform: translateX(-50%); }
+.general-trouble .stale-note { position: static; margin-left: auto; width: max-content; }
+
+/* The chat tabs and the "to" line keep to the reading column, under the floating header and over the composer */
+.general-room .chat-tabs { width: min(var(--col), calc(100% - 48px)); margin: 6px auto 0; border-bottom: 0; background: transparent; }
+.general-room .chat-tab-strip { padding: 0 4px; }
+.general-room .chat-to { padding: 0 18px 6px; }

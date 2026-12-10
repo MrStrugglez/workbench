@@ -21,9 +21,7 @@ def move(body):
 
 def projects(app):
     """The projects the Board view can show: those with tickets assigned to you and those with a clone here."""
-    with_tickets = {t['project'] for t in wb_gitlab.tickets()}
-    cloned = wb_gitlab.projects_that_exist(sorted(set(app.service('repos').by_project()) - with_tickets))
-    return sorted(with_tickets | set(cloned), key=str.lower)
+    return wb_gitlab.projects_for_you(app.service('repos').by_project())
 
 
 def routes(app):

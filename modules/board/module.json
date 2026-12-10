@@ -5,7 +5,7 @@
   "needs": ["tickets", "repos"],
   "fills": [],
   "server": ["server/wb_board.py", "server/wb_board_ages.py"],
-  "scripts": ["web/board-ages.js", "web/boards.js"],
+  "scripts": ["web/board-ages.js", "web/board-cards.js", "web/boards.js"],
   "styles": ["web/board.css"],
   "icons": "web/icons.svg",
   "views": [{ "id": "board", "label": "Board", "icon": "board", "group": "work", "order": 30,

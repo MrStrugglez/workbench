@@ -109,7 +109,7 @@ class Worktrees:
                      if any(w['path'] == path for w in wb_worktrees.listing(repo))), None)
         if not repo or not path.startswith(root + os.sep):
             raise NotFound("That isn't one of Workbench's worktrees.")
-        self.app.require_quiet(path, 'the worktree')
+        self.app.require_quiet(path, 'the worktree', untracked=True)
         detached = next(w for w in wb_worktrees.listing(repo) if w['path'] == path)['branch'] is None
         if detached and not wb_git.git(path, 'branch', '--all', '--contains', 'HEAD', check=False).strip():
             raise Conflict('The worktree is on commits no branch has. Put them on a branch first, or they\'d be lost.')

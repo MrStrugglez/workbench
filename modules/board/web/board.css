@@ -7,7 +7,11 @@
 .bv-filter { width: 200px; height: 30px; border-radius: 8px; }
 .bv-bar .spacer { flex: 1; }
 .bv-columns { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-height: 0; padding: 14px 16px 20px; overflow: auto; }
-.bv-columns > .empty { margin: 40px auto; }
+.bv-pick { display: contents; }
+/* What's under the bar: the columns, or while there are none yet a skeleton, the error panel or why it's empty. */
+.bv-main, .bv-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.bv-main > .empty, .bv-main > .error-panel, .bv-body > .empty, .bv-body > .error-panel { margin: 40px auto; }
+.bv-main > .skeletons, .bv-body > .skeletons { padding: 14px 16px; }
 .bv-col {
   --col: var(--muted);
   display: flex; flex-direction: column; flex: none; width: 280px; max-height: 100%;

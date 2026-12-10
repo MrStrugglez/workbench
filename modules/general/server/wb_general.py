@@ -52,7 +52,7 @@ class General:
 
     def new_chat(self, body):
         text = (body.get('text') or '').strip()
-        chat = self.app.chats.create(None, self.folder(), text[:60] or 'Chat', body.get('mode', 'default'),
+        chat = self.app.chats.create(None, self.folder(), text[:60] or 'Chat', body.get('mode', 'auto'),
                                      facts=facts(self.repos.by_project(), ROOT), scope='general')
         self.app.deliver(chat, body)
         return {'chatId': chat.id}

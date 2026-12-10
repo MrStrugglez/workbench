@@ -40,8 +40,8 @@ class FakeApp:
     def config(self):
         return {'worktreeSetup': {'group/app': {'copy': ['config/*.env'], 'setup': ''}}}
 
-    def require_quiet(self, folder, name):
-        if run_git(folder, 'status', '--porcelain'):
+    def require_quiet(self, folder, name, untracked=False):
+        if run_git(folder, 'status', '--porcelain', f"--untracked-files={'all' if untracked else 'no'}"):
             raise Conflict(f'{name} has uncommitted changes.')
 
     def _load(self, name):

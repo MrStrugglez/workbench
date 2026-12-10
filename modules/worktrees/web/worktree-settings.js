@@ -1,33 +1,33 @@
 // Settings → Repos, rows for the clones found: each clone, folded, with Workbench's worktrees of it and the one setup
-// every ticket's new worktree in it gets (slot settings.rows.repos).
+// every ticket's new worktree in it gets (slot settings.rows.repos). Settings draws its parts as HTML (kit), so this
+// answers HTML; the list is a resource, asked again when Settings opens and after every save, and kept on show
+// meanwhile.
 
 (() => {
-  function open(kit) {
-    let listed = null;
-    let loading = false;
+  const worktrees = WB.resource('worktrees list', { url: '/api/worktrees' });
 
-    async function load() {
-      if (loading) return;
-      loading = true;
-      try {
-        listed = await WB.api('/api/worktrees');
-      } catch (error) {
-        listed = { root: '', always: [], projects: [] };
-        kit.showError(error);
-      }
-      loading = false;
-      kit.render();
-    }
+  function open(kit) {
+    const drawn = () => Boolean(kit.page?.isConnected);
+
+    // Asks for the list again and draws the page when it's in (if Settings is still open).
+    const refresh = () => worktrees.reload()
+      .catch((error) => WB.quiet(error, 'listing worktrees for Settings'))
+      .finally(() => { if (drawn()) kit.render(); });
 
     function html() {
-      if (!listed) {
-        load();
-        return kit.loading;
+      const { data, status, stale, error } = worktrees.get();
+      if (data === undefined) {
+        if (status !== 'failed') return kit.loading;
+        return `<h5 class="set-head">Clones found</h5>
+          <div class="set-group">${kit.row("Couldn't list your clones", WB.esc(error?.message || 'No answer from the server.'),
+            '<button class="button small" data-worktrees-retry>Try again</button>')}</div>`;
       }
-      const { root, always, projects } = listed;
+      const { root, always, projects } = data;
       return `
         <h5 class="set-head">Clones found <span class="muted">${projects.length}</span></h5>
         <p class="set-note">Each ticket gets its own worktree in <code>${kit.short(root)}</code>, so your clone stays yours.</p>
+        ${stale ? `<p class="set-note error-text">Couldn't list them again (${WB.esc(error?.message || 'no answer')}), so this is from before.
+          <button class="link-button small" data-worktrees-retry>Retry</button></p>` : ''}
         <div class="set-group">
           ${projects.map((p) => repo(p, always)).join('') || `<div class="set-row muted small">None yet. Clones of ${WB.esc(kit.config().gitlabHostNow)} projects show here once their folder is added.</div>`}
         </div>`;
@@ -60,11 +60,14 @@
          <button class="button small" data-remove-worktree="${WB.esc(w.path)}">Remove</button>`);
     }
 
-    async function saveSetup(form) {
+    // Busy while it saves (Settings draws the page again once it has, and the list follows through saved()).
+    function saveSetup(form) {
       const setup = { copy: form.elements.copy.value.split('\n'), setup: form.elements.setup.value };
-      if (await kit.save({ worktreeSetup: { ...kit.config().worktreeSetup, [form.dataset.worktreeSetup]: setup } })) {
-        WB.toast('Saved. New worktrees in this repo get it from now on.');
-      }
+      WB.act(form.querySelector('button'), async () => {
+        if (await kit.save({ worktreeSetup: { ...kit.config().worktreeSetup, [form.dataset.worktreeSetup]: setup } })) {
+          WB.toast('Saved. New worktrees in this repo get it from now on.');
+        }
+      });
     }
 
     function removeWorktree(path) {
@@ -78,8 +81,8 @@
           primary: true,
           run: async () => {
             await WB.api('/api/worktree/remove', { path });
-            await load();
             WB.emit('folders-changed');
+            await refresh();
           },
         }],
       });
@@ -94,17 +97,20 @@
     function click(button) {
       const { openFolder, removeWorktree: path } = button.dataset;
       if (openFolder) {
-        WB.api('/api/folder/open', { path: openFolder, app: 'vscode' }).catch((error) => kit.showError(error));
+        WB.act(button, () => WB.api('/api/folder/open', { path: openFolder, app: 'vscode' }), { errorIn: { showError: kit.showError } });
       } else if (path) {
         removeWorktree(path);
+      } else if (button.hasAttribute('data-worktrees-retry')) {
+        WB.act(button, refresh);
       } else {
         return false;
       }
       return true;
     }
 
-    // Any change (folders, the server, a setup) can change the list, so it's asked for again.
-    return { html, submit, click, saved: () => { listed = null; } };
+    refresh();
+    // Any change (folders, the server, a setup) can change the list, so it's asked for again, the old one kept on show.
+    return { html, submit, click, saved: refresh };
   }
 
   WB.fill('settings.rows.repos', { id: 'worktrees', order: 10, open });

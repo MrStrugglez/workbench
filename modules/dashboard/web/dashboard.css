@@ -41,7 +41,9 @@
 .dash-agent + .dash-agent { border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; }
 .dash-agent.is-traced { cursor: pointer; }
 .dash-agent.is-traced:hover { background: var(--bg-soft); }
-.agent-main > .gloop { margin-right: 2px; }
+/* Each Gloop sits in two wrappers that keep it drawn once (dashboard-agents.js); they take no room of their own. */
+.dash-gloop, .dash-gloop > span { display: contents; }
+.agent-main .gloop { margin-right: 2px; }
 .agent-main { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .dash-agent .state-dot { margin: 0; }
 .dash .state-dot.busy { background: var(--accent-strong); }
@@ -96,6 +98,7 @@
 .ticket-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Ticket lines: what the dashboard.ticketRow fills add, in one row */
+.dash-fills { display: contents; }
 .ticket-line .badge, .ticket-line .ticket-pipeline { flex: none; }
 .ticket-line .ticket-when { flex: none; margin-left: 0; min-width: 52px; text-align: right; font-size: 12px; }
 .ticket-line .ticket-done { width: 18px; height: 18px; }

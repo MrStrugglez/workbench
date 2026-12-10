@@ -20,9 +20,10 @@
 .loose-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; color: var(--muted); font-size: 12px; }
 .loose-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .loose-actions a.button { text-decoration: none; color: inherit; }
+.loose-row.kind-uncommitted .loose-mark, .loose-row.kind-unpushed .loose-mark { background: var(--warn-soft); color: var(--warn); }
 .loose-row.kind-review .loose-mark { background: var(--accent-soft); color: var(--accent); }
 .loose-row.kind-finished .loose-mark { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
-.loose-row.kind-draft .loose-mark { background: var(--bg-strong); color: var(--muted); }
+.loose-row.kind-draft .loose-mark, .loose-row.kind-stale .loose-mark, .loose-row.kind-chats .loose-mark { background: var(--bg-strong); color: var(--muted); }
 
 .loose-cleanup summary { cursor: pointer; font-size: 13px; font-weight: 700; }
 .loose-cleanup summary .loose-sub { margin-left: 4px; }

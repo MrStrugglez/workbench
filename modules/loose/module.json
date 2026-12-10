@@ -1,7 +1,7 @@
 {
   "name": "loose",
   "title": "Loose ends",
-  "about": "Your unfinished work across every clone and worktree (uncommitted changes, commits not pushed, draft MRs), MRs waiting for your review, and finished worktrees and leftover branches to clean up.",
+  "about": "Your unfinished work across every clone and worktree (uncommitted changes, commits not pushed, draft MRs), MRs waiting for your review, and finished worktrees, leftover branches and week-old chats to clean up.",
   "needs": ["repos", "worktrees"],
   "fills": [],
   "server": ["server/wb_loose.py"],
@@ -10,7 +10,7 @@
   "icons": "web/icons.svg",
   "views": [{ "id": "loose", "label": "Loose ends", "icon": "pulse", "group": "top", "order": 20,
               "title": "Loose ends: unfinished work, MRs waiting for your review, and old branches and worktrees to clean up" }],
-  "routes": ["GET /api/loose", "POST /api/loose/delete-branches"],
+  "routes": ["GET /api/loose", "POST /api/loose/delete-branches", "POST /api/loose/clear-chats"],
   "offers": [],
   "data": [],
   "config": []
