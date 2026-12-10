@@ -6,6 +6,7 @@
 // The colouring is a copy of the text drawn under the box, whose own text is see-through, so it stays a plain textarea.
 
 (() => {
+  const { html, render } = WB.ui;
   const GROUP_LIMIT = 6;
   const ASK_DELAY_MS = 150;
   const MENU_GAP = 6;
@@ -20,8 +21,9 @@
   // again (or put back after a send that failed) still counts.
   const boxes = new WeakMap();
   let menu = null;
-  let found = { query: null, repos: [], files: [] };
+  let found = { query: null, repos: [], files: [], failed: null };
   let askTimer = null;
+  let asked = 0;
 
   const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chat';
@@ -86,8 +88,8 @@
     Object.assign(box.mirror.style, { left: `${textarea.offsetLeft}px`, top: `${textarea.offsetTop}px`,
                                       width: `${textarea.offsetWidth}px`, height: `${textarea.offsetHeight}px` });
     // The zero-width space keeps a last empty line as tall as the box's.
-    box.mirror.innerHTML = `${pieces(textarea.value, [...box.refs.keys()])
-      .map((piece) => (piece.label ? `<mark>${WB.esc(piece.text)}</mark>` : WB.esc(piece.text))).join('')}​`;
+    render(html`${pieces(textarea.value, [...box.refs.keys()])
+      .map((piece) => (piece.label ? html`<mark>${piece.text}</mark>` : piece.text))}​`, box.mirror);
     box.mirror.scrollTop = textarea.scrollTop;
   }
 
@@ -134,42 +136,38 @@
       menu.active = 0;
       askSoon(typed.query);
     }
-    render();
+    drawMenu();
   }
 
   function openMenu(textarea) {
     closeMenu();
     const element = document.createElement('div');
     element.className = 'palette mention-menu';
-    element.innerHTML = `<div class="palette-list" role="listbox"></div>
-      <div class="palette-keys"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to mention</span>
-        <span><kbd>Tab</kbd> into a repo</span><span><kbd>Esc</kbd> to close</span></div>`;
     element.addEventListener('mousedown', (event) => event.preventDefault());
-    element.addEventListener('click', (event) => {
-      const row = event.target.closest('[data-index]');
-      if (row) choose(Number(row.dataset.index), false);
-    });
     document.body.append(element);
-    menu = { textarea, element, list: element.querySelector('.palette-list'), start: 0, query: null, rows: [], active: 0 };
+    menu = { textarea, element, start: 0, query: null, rows: [], active: 0 };
   }
 
   function closeMenu() {
     clearTimeout(askTimer);
-    menu?.element.remove();
+    if (!menu) return;
+    render(null, menu.element);
+    menu.element.remove();
     menu = null;
   }
 
-  // Repos and files come from the server; what's shown stays until the next answer, so the list doesn't blink.
+  // Repos and files come from the server; what's shown stays until the next answer, so the list doesn't blink. Only
+  // the answer to the latest ask is taken; one that fails shows no files rather than the last query's.
   function askSoon(query) {
     clearTimeout(askTimer);
+    const mine = ++asked;
     if (found.query === query) return;
-    askTimer = setTimeout(async () => {
-      try {
-        found = { query, ...await WB.api(`/api/mentions?q=${encodeURIComponent(query)}`) };
-      } catch {
-        found = { ...found, query, failed: true };
-      }
-      if (menu) render(true);
+    askTimer = setTimeout(() => {
+      const mentions = WB.resource(`palette mentions ${query}`, { url: `/api/mentions?q=${encodeURIComponent(query)}` });
+      mentions.load().then(
+        (answer) => { if (mine === asked) found = { query, repos: [], files: [], ...answer, failed: null }; },
+        (error) => { if (mine === asked) found = { query, repos: found.repos, files: [], failed: error }; },
+      ).then(() => { if (menu && mine === asked) drawMenu(true); });
     }, ASK_DELAY_MS);
   }
 
@@ -207,31 +205,37 @@
   function emptyNote() {
     if (menu.rows.length) return '';
     if (found.query !== menu.query) return 'Looking…';
-    if (found.failed) return 'Couldn’t look just now';
+    if (found.failed) return `Couldn’t look just now: ${found.failed.message}`;
     return menu.query ? `Nothing matches “${menu.query}”` : 'Nothing to mention yet';
   }
 
-  function render(keepSelection) {
+  function Menu({ rows, active, query, note }) {
+    return html`<div class="palette-list" role="listbox">
+        <${WB.palette.Rows} rows=${rows} active=${active} typed=${query} note=${note} onPick=${(index) => choose(index, false)} />
+      </div>
+      <div class="palette-keys"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to mention</span>
+        <span><kbd>Tab</kbd> into a repo</span><span><kbd>Esc</kbd> to close</span></div>`;
+  }
+
+  function drawMenu(keepSelection) {
     const was = keepSelection ? menu.rows[menu.active]?.id : null;
     menu.rows = choices(menu.query);
     const kept = was ? menu.rows.findIndex((item) => item.id === was) : -1;
     menu.active = kept >= 0 ? kept : Math.max(0, Math.min(menu.active, menu.rows.length - 1));
-    const note = emptyNote();
-    menu.list.innerHTML = WB.palette.rowsHtml(menu.rows, menu.active, menu.query.replace(/^.*\//, ''))
-      + (note ? `<div class="dd-empty palette-empty">${WB.esc(note)}</div>` : '');
-    menu.list.querySelector('.palette-item.active')?.scrollIntoView({ block: 'nearest' });
+    render(html`<${Menu} rows=${menu.rows} active=${menu.active} query=${menu.query.replace(/^.*\//, '')} note=${emptyNote()} />`, menu.element);
+    menu.element.querySelector('.palette-item.active')?.scrollIntoView({ block: 'nearest' });
     place();
   }
 
   function move(step) {
     menu.active = (menu.active + step + menu.rows.length) % menu.rows.length;
-    render(false);
+    drawMenu(false);
   }
 
   // Under the @ when the box is near the top of the window, else over it.
   function place() {
     const { mirror } = boxes.get(menu.textarea);
-    mirror.innerHTML = `${WB.esc(menu.textarea.value.slice(0, menu.start))}<span>​</span>`;
+    render(html`${menu.textarea.value.slice(0, menu.start)}<span>​</span>`, mirror);
     mirror.scrollTop = menu.textarea.scrollTop;
     const at = mirror.lastElementChild.getBoundingClientRect();
     draw(menu.textarea);
