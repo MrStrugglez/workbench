@@ -3,12 +3,12 @@
 Read this first; `plan.md` says what else. Keep it short: replace what's out of date instead of adding to it.
 
 **Now:** the user said go on 2026-12-10, for phases 0 to 2. Then they try the diff.
-**Next:** phase 1.
+**Next:** phase 2.
 
 | Phase | State |
 |---|---|
 | 0 Clear the ground | done |
-| 1 Foundations | not started |
+| 1 Foundations | done: needs a Restart |
 | 2 The diff, right | not started |
 | 3 The new page (a, b, c, d) | not started |
 | 4 Ticket, merge request, starting | not started |

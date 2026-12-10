@@ -328,7 +328,7 @@ New, by layer:
   cut off by a restart. It knows nothing of tasks or Flutter.
 - `domain/`: steps and locks, groups, affected tasks, changes in words, questions, again from a step, times, plain lines and errors.
 - `data/`: the files, `git check-ignore`, the reader that keeps positions and the edits on it, saved runs.
-- `api.py`: list, run, stop, output of a step, preview of a save, save, hand over; a service that says what runs in a folder.
+- top of `server/`: list, run, stop, output of a step, preview of a save, save, hand over; a service that says what runs in a folder.
 - `web/`: three screens and the side panel. The preview comes from the server, so the page never writes JSON.
 
 Tests that matter most: the real files of both repos, saved unchanged, give the same bytes; each change in rule 18 on a file with comments; a rename

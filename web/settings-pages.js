@@ -93,11 +93,11 @@
       <details class="set-fold" data-fold="told" open=${open}><summary>Advanced: what chats are told</summary>${open ? html`<${Told} view=${view} />` : null}</details>`;
   }
 
-  // Modules → one module: its switch, what it does, why it isn't running, and what it keeps.
+  // Modules → one module (a part sits under its parent, whose name its own starts with): its switch, what it does, why it isn't running, and what it keeps.
   function ModuleRow({ module: m }) {
     const trouble = m.state === 'failed' ? html`<span class="set-tag bad">Didn't load</span>`
       : m.state === 'blocked' ? html`<span class="set-tag">Waiting on another</span>` : null;
-    return html`<label class="set-row">
+    return html`<label class=${`set-row${m.parent ? ' set-part' : ''}`}>
       <span class="set-text"><strong>${m.title} ${trouble}</strong><span>${m.about}</span>
         ${m.why ? html`<span class=${m.state === 'failed' ? 'error-text' : ''}>${m.why}</span>` : null}
         ${m.keeps.length ? html`<span class="set-keeps">Keeps ${m.keeps.map((k, index) => html`${index ? ', ' : ''}<code>${k.path}</code> (${sizeText(k.size)})`)}</span>` : null}</span>

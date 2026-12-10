@@ -1,8 +1,8 @@
 {
-  "name": "code-review",
+  "name": "tickets-review",
   "title": "Review",
   "about": "A ticket's Changes and Review tabs: the diff, private comments for Claude and your colleagues' GitLab threads, files marked reviewed, review rounds and Claude's replies, self-reviews, and your review's badge on each ticket.",
-  "needs": ["tickets"],
+  "needs": [],
   "fills": ["dashboard"],
   "server": ["server/wb_reviews.py", "server/wb_compare.py", "server/wb_review_tabs.py"],
   "scripts": ["web/compare.js", "web/changes-store.js", "web/threads.js", "web/thread-card.js", "web/review-bar.js",
@@ -16,5 +16,6 @@
              "POST /api/gitlab/reply", "POST /api/gitlab/resolve", "POST /api/gitlab/comment", "POST /api/gitlab/draft-reply"],
   "offers": [],
   "data": ["reviews"],
-  "config": []
+  "config": [],
+  "was": ["code-review"]
 }

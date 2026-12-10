@@ -1,8 +1,8 @@
 {
-  "name": "app-run",
+  "name": "tickets-run",
   "title": "Run the app",
   "about": "A Run tab on a ticket's page for a Flutter app: runs one of the folder's .vscode/launch.json configurations on any device the app can be built for here (an Android phone or emulator, an iOS simulator or iPhone, this Mac), and its .vscode/tasks.json tasks, from the ticket's worktree or your clone. Each run has its own steps and log, coloured and grouped the way VS Code's debug console shows it, with hot reload, hot restart and stop; a slim bar above the title while something runs. Ticket chats run the app through it too, so every run Claude starts can be watched.",
-  "needs": ["repos", "tickets"],
+  "needs": ["repos"],
   "fills": [],
   "server": ["server/wb_launch.py", "server/wb_tasks.py", "server/wb_android.py", "server/wb_devices.py", "server/wb_app_run.py", "server/wb_run_agent.py"],
   "scripts": ["web/app-run.js", "web/ar-parse.js", "web/ar-log.js", "web/ar-tasks.js", "web/ar-devices.js", "web/ar-pick.js",
@@ -14,5 +14,6 @@
              "POST /api/app-run/send", "POST /api/app-run/ask", "POST /api/app-run/clear", "POST /api/app-run/task", "POST /api/app-run/stop", "POST /api/app-run/agent"],
   "offers": [],
   "data": ["modules/app-run"],
-  "config": []
+  "config": [],
+  "was": ["app-run"]
 }

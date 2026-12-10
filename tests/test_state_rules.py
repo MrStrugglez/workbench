@@ -1,5 +1,5 @@
-"""The parts of docs/state.md a test can see, in every page script (core's web/*.js and each module's web/*.js; a
-module's subfolders, like the Office's generated engine, are its own business):
+"""The parts of docs/state.md a test can see, in every page script (core's web/*.js, and each script a module's
+module.json lists; other files in its web/, like the Office's generated engine, are its own business):
 
 - no innerHTML (or insertAdjacentHTML): components draw, and WB.ui.Html takes HTML made by core's escaping drawers;
 - no setInterval: resources poll, components use WB.ui.useEvery (core's clock, connection banner and useEvery aside);
@@ -15,6 +15,7 @@ import os
 import re
 import unittest
 
+import wb_modules
 from tests.boot import ROOT
 
 LONGEST = 400
@@ -37,7 +38,10 @@ ALLOWED = {
 
 
 def page_scripts():
-    paths = glob.glob(os.path.join(ROOT, 'web', '*.js')) + glob.glob(os.path.join(ROOT, 'modules', '*', 'web', '*.js'))
+    modules = os.path.join(ROOT, 'modules')
+    places, (manifests, _) = wb_modules.find(modules), wb_modules.read(modules)
+    paths = glob.glob(os.path.join(ROOT, 'web', '*.js'))
+    paths += [os.path.join(places[name][0], script) for name, manifest in manifests.items() for script in manifest.get('scripts', [])]
     return sorted(os.path.relpath(path, ROOT) for path in paths)
 
 

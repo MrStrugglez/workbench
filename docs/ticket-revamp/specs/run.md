@@ -360,7 +360,7 @@ Today in `modules/app-run/`:
 | `KEEP_RUNS` 12 for everything | 10 per ticket |
 
 **New, by layer.** `domain/`: which configurations, the choice, what's in the way, steps, states from lines, .NET's environment and address, what
-Claude may do. `data/`: `launch.json`, `launchSettings.json`, who has a port, screenshots on disk, clipboard. `api.py`: routes, Claude's route, the slots of `devices`, and a
+Claude may do. `data/`: `launch.json`, `launchSettings.json`, who has a port, screenshots on disk, clipboard. top of `server/`: routes, Claude's route, the slots of `devices`, and a
 service that says what runs in a folder (Tasks and worktrees ask it). `web/`: the card, screenshots, the log, the tab.
 
 **Does the split in `architecture.md` work?** Yes, with three additions:

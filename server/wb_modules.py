@@ -1,6 +1,9 @@
 """Modules: features in modules/<name>/, each described by its module.json, that can be turned off (Settings →
 Modules, saved as `modulesOff` in config.json, used from the next start) or removed while the rest keeps working.
 
+A module can have parts: modules/<parent>/parts/<folder>/ is the module `<parent>-<folder>`, like any other but always
+needing its parent.
+
 At start-up every manifest is read and checked; the ones turned off are dropped, then any whose `needs` aren't on.
 The rest are loaded after what they need. A module whose manifest is malformed, whose needs form a cycle, whose
 Python fails to import, or that claims a route already taken is marked failed with why, its dependents are dropped,
@@ -15,7 +18,8 @@ import each other by their plain names. Each file may define, all optional:
 `app` there is a Handle: the core App, plus service() for the modules named in `needs` and `fills`.
 
 Data is never deleted with a module. Core keeps a record (data/modules.json) of the data each module declared, so
-what a module that's off or gone left behind can be listed, and moved to the Trash when asked."""
+what a module that's off or gone left behind can be listed, and moved to the Trash when asked. A module that was
+renamed says so (`was`): it stays off if it was off, and what it keeps is never taken for something left behind."""""
 
 import importlib.util
 import json
@@ -31,31 +35,47 @@ FOLDER = os.environ.get('WORKBENCH_MODULES') or os.path.join(ROOT, 'modules')
 RECORD = 'modules.json'
 NAME = re.compile(r'^[a-z][a-z0-9-]*$')
 ROUTE = re.compile(r'^(GET|POST) /\S+$')
-LISTS = ('needs', 'fills', 'server', 'scripts', 'styles', 'views', 'routes', 'offers', 'data', 'config')
+LISTS = ('needs', 'fills', 'server', 'scripts', 'styles', 'views', 'routes', 'offers', 'data', 'config', 'was')
 KEYS = {'name', 'title', 'about', 'icons', *LISTS}
+PARTS = 'parts'
 # Data left by features that were cut before modules existed, listed with what modules leave behind.
 RETIRED = {'inbox': {'title': 'Inbox', 'data': ['inbox.json'], 'config': []}}
 
 
-def read(folder):
-    """{name: manifest or None, …} for every folder in modules/ with a module.json, and {name: problem} for those
-    that can't be read."""
-    manifests, problems = {}, {}
+def find(folder):
+    """{name: (its folder, its parent's name or None)} for every module in modules/ and every part of one."""
+    found = {}
+    for name in with_manifest(folder):
+        found[name] = (os.path.join(folder, name), None)
+    for parent in list(found):
+        parts = os.path.join(folder, parent, PARTS)
+        for part in with_manifest(parts):
+            found.setdefault(f'{parent}-{part}', (os.path.join(parts, part), parent))
+    return found
+
+
+def with_manifest(folder):
     names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
-    for name in names:
-        path = os.path.join(folder, name, 'module.json')
-        if not os.path.isfile(path):
-            continue
+    return [name for name in names if os.path.isfile(os.path.join(folder, name, 'module.json'))]
+
+
+def read(folder):
+    """{name: manifest, …} for every module and part, and {name: problem} for those that can't be used. A part's needs
+    start with its parent."""
+    manifests, problems = {}, {}
+    for name, (place, parent) in find(folder).items():
         try:
-            with open(path, encoding='utf-8') as file:
+            with open(os.path.join(place, 'module.json'), encoding='utf-8') as file:
                 manifest = json.load(file)
         except (OSError, ValueError) as error:
-            problems[name] = f"module.json can't be read: {error}"
+            manifests[name], problems[name] = {}, f"module.json can't be read: {error}"
             continue
-        found = check(manifest, name, os.path.join(folder, name))
+        found = check(manifest, name, place)
         if found:
             problems[name] = found
         manifests[name] = manifest if isinstance(manifest, dict) else {}
+        if parent and not found:
+            manifest['needs'] = [parent, *(need for need in manifest.get('needs', []) if need != parent)]
     return manifests, problems
 
 
@@ -65,7 +85,7 @@ def check(manifest, name, folder):
         return 'module.json must be an object.'
     wrong = []
     if manifest.get('name') != name or not NAME.match(name):
-        wrong.append(f'its name must be its folder\'s ("{name}"), in lower case')
+        wrong.append(f'its name must be "{name}", after its folder, in lower case')
     wrong += [f'"{key}" must be some text' for key in ('title', 'about') if not isinstance(manifest.get(key), str) or not manifest[key].strip()]
     wrong += [f'"{key}" must be a list' for key in LISTS if not isinstance(manifest.get(key, []), list)]
     wrong += [f'"{key}" isn\'t a module.json key' for key in sorted(set(manifest) - KEYS)]
@@ -81,6 +101,8 @@ def check(manifest, name, folder):
             wrong.append(f'"{path}" must be a {extension} file in {under}/')
         elif not os.path.isfile(os.path.join(folder, path)):
             wrong.append(f'"{path}" is missing')
+    stems = [os.path.basename(path) for path in manifest.get('server', []) if isinstance(path, str)]
+    wrong += [f'two server files are called {stem}' for stem in sorted({s for s in stems if stems.count(s) > 1})]
     return f"module.json: {'; '.join(wrong)}." if wrong else ''
 
 
@@ -166,6 +188,18 @@ def switched(manifests, off, name, on):
     return sorted(off)
 
 
+def renamed(manifests, names):
+    """`names` with each module that isn't installed any more given the name it has now."""
+    now = {old: name for name, manifest in manifests.items() for old in manifest.get('was') or [] if old not in manifests}
+    return sorted({now.get(name, name) for name in names})
+
+
+def overlap(a, b):
+    """Whether one of two paths inside data/ is the other, or holds it."""
+    a, b = (os.path.normpath(path).split(os.sep) for path in (a, b))
+    return a[:len(b)] == b or b[:len(a)] == a
+
+
 def size_of(path):
     if os.path.isfile(path):
         return os.path.getsize(path)
@@ -194,9 +228,10 @@ class Handle:
 class Modules:
     def __init__(self, app, folder=FOLDER, off=(), data=None):
         self.app, self.folder, self.data = app, folder, data
-        self.off_at_start = sorted(off)
+        self.places = find(folder)
         self.manifests, self.problems = read(folder)
-        self.states = plan(self.manifests, self.problems, set(off))
+        self.off_at_start = renamed(self.manifests, off)
+        self.states = plan(self.manifests, self.problems, set(self.off_at_start))
         self.loaded, self.services, self.stops = [], {}, []
         if data:
             self.remember()
@@ -244,11 +279,14 @@ class Modules:
         self.stops += stops
         self.loaded.append(name)
 
+    def place(self, name):
+        return self.places[name][0]
+
     def import_file(self, name, path, siblings):
         """Imports one server file under a unique name; files of the same module it imports must come before it."""
         stem = os.path.splitext(os.path.basename(path))[0]
         unique = f"wbmod_{name.replace('-', '_')}_{stem}"
-        spec = importlib.util.spec_from_file_location(unique, os.path.join(self.folder, name, path))
+        spec = importlib.util.spec_from_file_location(unique, os.path.join(self.place(name), path))
         module = importlib.util.module_from_spec(spec)
         sys.modules[unique] = module
         kept = {}
@@ -304,7 +342,7 @@ class Modules:
 
     def icons(self, name):
         try:
-            with open(os.path.join(self.folder, name, self.manifests[name]['icons']), encoding='utf-8') as file:
+            with open(os.path.join(self.place(name), self.manifests[name]['icons']), encoding='utf-8') as file:
                 return ''.join(f'      {symbol}\n' for symbol in re.findall(r'<symbol\b.*?</symbol>', file.read(), re.S))
         except OSError:
             return ''
@@ -313,38 +351,41 @@ class Modules:
         """The full path of a page file of a module that's on, or None."""
         if name not in self.on() or not path.startswith('web/'):
             return None
-        folder = os.path.realpath(os.path.join(self.folder, name, 'web'))
-        full = os.path.realpath(os.path.join(self.folder, name, path))
+        folder = os.path.realpath(os.path.join(self.place(name), 'web'))
+        full = os.path.realpath(os.path.join(self.place(name), path))
         return full if os.path.commonpath([full, folder]) == folder and os.path.isfile(full) else None
 
     # Settings → Modules
 
     def describe(self, off_now):
-        data = self.data or ''
+        data, off_now = self.data or '', renamed(self.manifests, off_now)
         modules = [{'name': name, 'title': manifest.get('title') or name, 'about': manifest.get('about') or '',
-                    'needs': manifest.get('needs', []),
+                    'needs': manifest.get('needs', []), 'parent': self.places[name][1],
                     'state': self.states[name][0], 'why': self.states[name][1], 'savedOn': name not in off_now,
                     'keeps': [{'path': path, 'size': size_of(os.path.join(data, path))} for path in manifest.get('data', [])
                               if data and os.path.exists(os.path.join(data, path))]}
                    for name, manifest in sorted(self.manifests.items())]
-        return {'modules': modules, 'restartNeeded': sorted(off_now) != self.off_at_start, 'leftBehind': self.left_behind()}
+        return {'modules': modules, 'restartNeeded': off_now != self.off_at_start, 'leftBehind': self.left_behind()}
 
     def health(self, off_now):
         """For the Workbench view: how many modules are on, the ones that aren't on though not turned off (failed or
         blocked) with why, and whether a switch in Settings waits for a restart."""
-        return {'on': len(self.on()), 'restartNeeded': sorted(off_now) != self.off_at_start,
+        return {'on': len(self.on()), 'restartNeeded': renamed(self.manifests, off_now) != self.off_at_start,
                 'trouble': [{'name': name, 'title': self.manifests[name].get('title') or name, 'state': state, 'why': why}
                             for name, (state, why) in sorted(self.states.items()) if state in ('failed', 'blocked')]}
 
     def switch(self, name, on, off_now):
         if name not in self.manifests:
             raise LookupError(f'No module called {name}.')
-        return switched(self.manifests, off_now, name, on)
+        return switched(self.manifests, renamed(self.manifests, off_now), name, on)
 
     def remember(self):
-        """Adds what each installed module declares to the record of data and config modules keep."""
+        """Adds what each installed module declares to the record of data and config modules keep. One whose module.json
+        can't be used keeps what it declared before."""
         record = self.record()
         for name, manifest in self.manifests.items():
+            if name in self.problems:
+                continue
             record[name] = {'title': manifest.get('title') or name, 'data': list(manifest.get('data', [])),
                             'config': list(manifest.get('config', []))}
         try:
@@ -362,17 +403,21 @@ class Modules:
         return {**RETIRED, **(found if isinstance(found, dict) else {})}
 
     def left_behind(self):
-        """Data of modules that are off or gone: [{module, title, path, size, installed}]."""
+        """Data of modules that are off or gone: [{module, title, path, size, installed}]. Never what another installed
+        module keeps (it may have been renamed, or have taken a feature over), nor of one that only failed to load; and
+        nothing of modules that are gone while an installed one can't say what it keeps."""
         if not self.data:
             return []
-        found = []
-        for name, declared in sorted(self.record().items()):
+        record, found = self.record(), []
+        silent = any(name not in record for name in self.manifests)
+        for name, declared in sorted(record.items()):
             installed = name in self.manifests
-            if installed and self.states[name][0] == 'on':
+            if self.states[name][0] != 'off' if installed else silent:
                 continue
+            kept = [path for other in self.manifests if other != name for path in record.get(other, {}).get('data', [])]
             for path in declared.get('data', []):
                 full = os.path.join(self.data, path)
-                if self.inside_data(full) and os.path.exists(full):
+                if self.inside_data(full) and os.path.exists(full) and not any(overlap(path, other) for other in kept):
                     found.append({'module': name, 'title': declared.get('title') or name, 'path': path,
                                   'size': size_of(full), 'installed': installed})
         return found

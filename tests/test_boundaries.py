@@ -18,6 +18,7 @@ import wb_modules
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULES = os.path.join(ROOT, 'modules')
+PLACES = wb_modules.find(MODULES)
 LIB = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'server', 'lib', '*.py'))}
 # Slots core offers (docs/modules.md).
 CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications', 'settings.rows.chats', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
@@ -50,7 +51,7 @@ class Module:
 
     def __init__(self, name, manifest):
         self.name, self.manifest = name, manifest
-        self.folder = os.path.join(MODULES, name)
+        self.folder = PLACES[name][0]
         self.scripts = {path: read(os.path.join(self.folder, path)) for path in manifest.get('scripts', [])}
         self.server = {path: read(os.path.join(self.folder, path)) for path in manifest.get('server', [])}
         self.stems = {os.path.splitext(os.path.basename(path))[0] for path in self.server}

@@ -45,7 +45,7 @@ CONTEXT = f"""This chat changes Workbench itself, the app the user is talking to
 repo with no remote (commit only when the user asks):
 - Workbench is a small core plus modules. Core is the frame, the rail, the chat panel, Settings and the Workbench view;
   every feature is a module that can be turned off (Settings → Modules) or removed. docs/modules.md says how to write
-  one, lists the slots, and has the rules; tests/test_modules.py and tests/test_boundaries.py enforce them.
+  one, lists the slots, and has the rules; tests/test_modules.py, test_boundaries.py and test_layers.py enforce them.
 - server/: Python 3.9, standard library only. workbench.py starts the server and holds the route table, wb_app.py is
   the core App, wb_modules.py loads modules, wb_slots.py joins their fills; lib/ holds shared libraries (git, GitLab,
   Claude's logs). Each wb_*.py owns one job, described in its docstring.
@@ -54,8 +54,9 @@ repo with no remote (commit only when the user asks):
   loading, errors, empty states and actions. app.js, views.js and slots.js are shared; each panel has its own file.
   workbench.css holds tokens, shared components and core's parts only.
 - modules/<name>/: one folder per module (module.json, server/, web/, tests/). Core never names a module; a module
-  reaches only core, lib/ and the modules in its "needs" (and those in "fills", which may be off).
-  modules/office/web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the port
+  reaches only core, lib/ and the modules in its "needs" (and those in "fills", which may be off). A module's parts
+  are modules in its parts/ folder. New code is in layers (domain/, data/, state/, ui/): tests/test_layers.py.
+  modules/agents/web/office/engine/ is generated from the agent-office mod by tools/port-office.js: re-run the port
   rather than editing it.
 - tests/: `python3 -I -m unittest discover -s tests -t .` runs them all, modules' own tests too (several minutes:
   each module is booted off once, with a page check).
@@ -74,10 +75,11 @@ def files_changed_since(started_at):
         times = [os.path.getmtime(path) for path in glob.glob(os.path.join(ROOT, pattern), recursive=True)]
         return max(times) if times else 0
 
+    places = ('modules/*', f'modules/*/{wb_modules.PARTS}/*')
     app_built = app_built_at()
     return {
-        'server': max(newest('server/**/*.py'), newest('modules/*/server/**/*.py'), newest('modules/*/module.json')) > started_at,
-        'web': max(newest('web/**/*'), newest('modules/*/web/**/*')) * 1000,
+        'server': max(newest('server/**/*.py'), *(newest(f'{place}/{what}') for place in places for what in ('server/**/*.py', 'module.json'))) > started_at,
+        'web': max(newest('web/**/*'), *(newest(f'{place}/web/**/*') for place in places)) * 1000,
         'app': newest('mac/*') > app_built,
     }
 
@@ -122,18 +124,25 @@ def mtime(root, path):
         return 0
 
 
-def part_of(path):
+def in_module(path):
+    """(the module a file is in, its path there), or (None, the path as it is) for core's."""
     parts = path.split('/')
-    return parts[1] if parts[0] == 'modules' and len(parts) > 2 else 'core'
+    if parts[0] != 'modules' or len(parts) < 3:
+        return None, parts
+    if parts[2] == wb_modules.PARTS and len(parts) > 4:
+        return f'{parts[1]}-{parts[3]}', parts[4:]
+    return parts[1], parts[2:]
+
+
+def part_of(path):
+    return in_module(path)[0] or 'core'
 
 
 def apply_for(path):
     """What makes a change to the file take effect: 'restart', 'reload', 'rebuild', or None (docs, tests, tools)."""
-    parts = path.split('/')
-    if parts[0] == 'modules' and len(parts) > 2:
-        parts = parts[2:]
-        if parts == ['module.json']:
-            return 'restart'
+    module, parts = in_module(path)
+    if module and parts == ['module.json']:
+        return 'restart'
     if parts[0] == 'server':
         return 'restart' if path.endswith('.py') else None
     return {'web': 'reload', 'mac': 'rebuild'}.get(parts[0]) if len(parts) > 1 else None
@@ -187,9 +196,9 @@ def test_summary(returncode, output):
 def check_page(folder=WEB, modules=wb_modules.FOLDER):
     """Syntax-checks the scripts the page loads: core's (the folder's top level) and the ones each module's module.json
     lists. Files in a module's subfolders (the Office's frame, generated from a mod) are its own business."""
-    manifests, _ = wb_modules.read(modules)
+    manifests, places = wb_modules.read(modules)[0], wb_modules.find(modules)
     paths = sorted(glob.glob(os.path.join(folder, '*.js'))) + [
-        os.path.join(modules, name, script) for name, manifest in sorted(manifests.items())
+        os.path.join(places[name][0], script) for name, manifest in sorted(manifests.items())
         for script in manifest.get('scripts', []) if isinstance(script, str)]
     if not shutil.which('osascript'):
         return page_failure("osascript isn't on this Mac, so the page can't be checked.")

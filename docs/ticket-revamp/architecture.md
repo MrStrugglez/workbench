@@ -1,7 +1,7 @@
 # Ticket revamp: the architecture
 
 Clean Architecture, cut to what pays off here. The names match the user's Flutter app (domain, data, presentation), so one way of
-thinking covers both. Phase 1 builds this and moves it into `docs/modules.md`, which is then the one place it's written.
+thinking covers both. **Built in phase 1. How parts and layers work is now in `docs/modules.md`**, with `tests/test_layers.py`; this file keeps what is particular to the ticket.
 
 ## Three decisions
 
@@ -60,38 +60,6 @@ Slots of others that the parts use:
 
 `ticket.top`, `ticket.header`, `ticket.band` and `ticket.tabs` go with the old page.
 
-## Layers
-
-```
-modules/tickets/parts/git/
-  module.json
-  server/
-    domain/    rules and use cases: what may happen, in what order, what it means
-    data/      git, GitLab, files on disk, processes
-    api.py     routes, slots, the service: passes data/ into domain/ and answers
-  web/
-    domain/    page-only logic: diff rows, word diff, reading a log line
-    state/     resources, shared signals, actions: the only place that calls the server
-    ui/        components: draw state, call actions
-  tests/
-```
-
-| Layer | May use | Never |
-|---|---|---|
-| `server/domain` | its own domain, plain Python | git, GitLab, files, subprocess, `app`, its own `data/` |
-| `server/data` | `server/lib`, its domain's plain values | `app`, deciding anything the user would call a rule |
-| `server/api.py` | both | rules of its own |
-| `web/domain` | plain JavaScript | the DOM, `WB.api`, components |
-| `web/state` | `WB.resource`, `WB.api`, web/domain | components, HTML |
-| `web/ui` | web/state, web/domain, `WB.ui`, shared components | `WB.api`, `WB.resource` |
-
-- **A use case is a function that is handed what it uses**: `push(git, gitlab, branch)`. Tests hand it fakes; nothing is patched.
-- **A rule is written once, on the server.** The page shows the state, the next step and what blocks a merge; it never works them out.
-- An empty layer has no folder. One job per file, about 300 lines at most.
-- Other modules keep their shape until someone has a reason to work in them.
-
-`tests/test_layers.py` reads the code and fails on a broken rule, as `test_boundaries.py` does for modules.
-
 ## Does this mean fewer UI bugs?
 
 Fewer, and different ones for each piece:
@@ -103,13 +71,3 @@ Fewer, and different ones for each piece:
 | Wrong diff, state or next step | domain tests on plain values: fast, and no GitLab needed |
 | One broken screen taking the page down | parts and their error boundaries |
 | Cut-off text, wrong sizes, awkward clicks | **nothing above.** Page checks at 1280 and 1512, and the user trying each phase |
-
-## What the loader needs (phase 1)
-
-- Find `modules/*/parts/*/module.json`. The name must be `<parent>-<folder>`; the parent is an implied need.
-- Look a module's folder up instead of joining it from its name (`wb_modules.py`, the boundary, module and state tests, `wb_control.py`).
-- Check that files in the layer folders are listed in module.json, not only the top level.
-- **Renaming a module must not endanger its data.** Today `left_behind()` would list `data/reviews` under the old name
-  `code-review`, with Move to Trash beside it. A path claimed by any installed module is never left behind. Test this first.
-- A renamed module keeps its old data folder: `tickets-run` goes on using `data/modules/app-run/`. Nothing in `data/` is moved.
-- A module the user turned off stays off under its new name (`modulesOff`).

@@ -6,7 +6,8 @@ plumbing below. Every feature is a module in `modules/<name>/` that can be turne
 the next restart) or removed, and the rest keeps working. With every module off, core alone still boots: the
 Workbench view and its chat work.
 
-The rules below are enforced by `tests/test_modules.py` (the manifests) and `tests/test_boundaries.py` (the code);
+The rules below are enforced by `tests/test_modules.py` (the manifests), `tests/test_boundaries.py` (between modules) and
+`tests/test_layers.py` (inside one);
 `tests/test_boot.py` and `tests/test_page.py` boot the real server once per module with it (and what needs it) off,
 and once with all of them off.
 
@@ -23,6 +24,44 @@ modules/<name>/
 Its page files are served from `/m/<name>/web/…`. Its server files are imported under unique names
 (`wbmod_<name>_<file>`), so two modules can both have a `wb_store.py`; while one module's files load they import each
 other by plain name, in the order module.json lists them.
+
+## Parts
+
+A feature that only exists inside another module's is a **part** of it: an ordinary module in its parent's folder, with its
+own switch, tests and failures. `modules/tickets/parts/review/` is the module `tickets-review`. It always needs its
+parent (no need to say so), and Settings shows it under it.
+
+- The parent never names its parts; it offers slots. A part reaches a sibling only through `needs` or `fills`.
+- What two parts both need goes down, never sideways: to `server/lib/`, or to core's shared page parts.
+- What something other than the parent uses isn't a part (pipelines, worktrees).
+
+## Layers
+
+New code is written in layers, so a rule can be tested without git, GitLab or a page. Older modules keep their shape until
+someone has a reason to work in them; an empty layer has no folder.
+
+```
+server/domain/   rules and use cases: what may happen, in what order, what it means
+server/data/     git, GitLab, files on disk, processes
+server/*.py      routes, fills and the service: passes data/ into domain/ and answers
+web/domain/      page-only logic: diff rows, word diff, reading a log line
+web/state/       resources, shared signals, actions: the only place that calls the server
+web/ui/          components: draw state, call actions
+```
+
+| Layer | May use | Never |
+|---|---|---|
+| `server/domain` | its own domain, plain Python | git, GitLab, files, processes, `app`, `wb_shared`, its `data/` |
+| `server/data` | `server/lib`, its domain's plain values | `app`, deciding anything the user would call a rule |
+| top of `server/` | both | rules of its own |
+| `web/domain` | plain JavaScript | the DOM, the server, components |
+| `web/state` | `WB.resource`, `WB.api`, signals, web/domain | components, the DOM |
+| `web/ui` | web/state, web/domain, `WB.ui`, shared components | `WB.api`, `WB.resource` |
+
+- **A use case is a function that is handed what it uses**: `push(git, gitlab, branch)`. Tests hand it fakes; nothing is patched.
+- **A rule is written once, on the server.** The page shows its answer and never works it out again.
+- A refusal in `domain/` is a plain value or a `ValueError`; the top of `server/` turns it into a `Conflict`.
+- One job per file, about 300 lines at most. Server files of one module have different names, whatever their folder.
 
 ## module.json
 
@@ -45,11 +84,11 @@ other by plain name, in the order module.json lists them.
 }
 ```
 
-- `name`: the folder's name, lower case with dashes. Pick one that isn't a plain word core already says (`branch`,
+- `name`: the folder's name, lower case with dashes (a part's: `<parent>-<folder>`). Pick one that isn't a plain word core already says (`branch`,
   `review`, `context` were taken: the boundary test counts any quoted mention in core as naming the module).
 - `needs`: modules that must be on; it's turned off with them, and loads after them. No cycles.
 - `fills`: modules whose slots it fills or whose service it uses **if they're on**; never required.
-- `server`, `scripts`, `styles`, `icons`: every file of the top of `server/` and `web/`, in load order.
+- `server`, `scripts`, `styles`, `icons`: every file of the top of `server/` and `web/` and of their layers' folders, in load order.
 - `views`: rail entries, each `{ id, label, icon, group (top, work, watch), order, title }`, optionally `hash`
   (other address prefixes it answers, like `["t/"]`), `heading`, `home`, `keepAlive`. A view's script registers it
   with `WB.registerView(id, { mount(element), unmount(element) })`.
@@ -58,6 +97,8 @@ other by plain name, in the order module.json lists them.
 - `data`: paths inside `data/` it keeps. They're never deleted with the module: Settings lists them as "left behind"
   once it's off or gone, with Move to Trash. A new module uses `data/modules/<name>/`.
 - `config`: the config.json keys it owns (no two modules may claim one).
+- `was`: names it had before. It stays off if it was off under one of them. A renamed module goes on using its old data
+  folder, and what an installed module declares in `data` is never offered for the Trash.
 
 ## Server files
 
@@ -130,9 +171,9 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 | `chat.sending` | page | `{ id, order, refs(textarea) → [ref] }`: what a message carries besides text and images | palette (@ mentions) |
 | `chat.userText` | page | `{ id, order, html(text, refs) → string }`: how a sent message is drawn; first answer wins | palette (@ mentions) |
 | `chat.scopes` | server | `() → {name: spec}`: kinds of chat (label, purpose, folder, told, GitLab access; see wb_scopes) | general, tickets |
-| `chat.told` | server | `() → {scope: words}`: more words for a kind of chat's prompt | code-review, app-run |
+| `chat.told` | server | `() → {scope: words}`: more words for a kind of chat's prompt | tickets-review, tickets-run |
 | `chat.incoming` | server | `(body) → {…}`: what a message carries along | palette (@ mentions) |
-| `chat.replied` | server | `(chat, text)`: hears Claude's reply | code-review |
+| `chat.replied` | server | `(chat, text)`: hears Claude's reply | tickets-review |
 | `files.roots` | server | `() → [folder]`: folders a chat's file links may read | repos |
 | `folders.shown` | server | `() → [folder]`: folders Settings may show in Finder | repos, general |
 | `settings.values` | server | `() → {…}`: what Settings shows besides config.json | repos, general |
@@ -143,14 +184,14 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 
 | Owner | Slot | A fill gives | Filled by |
 |---|---|---|---|
-| tickets | `ticket.top` | `{ id, order, component({ ticket, ws }) }`: a bar above the ticket's title, seen from every tab | app-run |
+| tickets | `ticket.top` | `{ id, order, component({ ticket, ws }) }`: a bar above the ticket's title, seen from every tab | tickets-run |
 | tickets | `ticket.header` | `{ id, order, component({ ticket, ws }) }` or `render(element, ticket, ws)` | pipelines |
-| tickets | `ticket.band` | `{ id, order, component({ ticket, ws }) }`: a band between the header and the tabs, seen from every tab | mr-health |
-| tickets | `ticket.tabs` | `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | code-review, app-run |
+| tickets | `ticket.band` | `{ id, order, component({ ticket, ws }) }`: a band between the header and the tabs, seen from every tab | tickets-merge-request |
+| tickets | `ticket.tabs` | `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | tickets-review, tickets-run |
 | tickets | `ticket.context` (server) | `(ticket, workspace) → text` for a ticket chat's first message | tickets (related context) |
 | tickets | `ticket.pushed` (server) | `(project path, branch, MR iid or None)`: hears a branch pushed from Workbench | pipelines |
-| dashboard | `dashboard.ticketRow` | `{ id, order, load?(), html?(ticketKey, { stage }) }` | tickets, code-review |
-| dashboard | `dashboard.attention` (server) | `(tickets) → [item]`: what needs you besides chats' prompts | tickets, code-review |
+| dashboard | `dashboard.ticketRow` | `{ id, order, load?(), html?(ticketKey, { stage }) }` | tickets, tickets-review |
+| dashboard | `dashboard.attention` (server) | `(tickets) → [item]`: what needs you besides chats' prompts | tickets, tickets-review |
 | palette | `palette.sources` | `{ id, order, items() → [item] }` (palette.js says what an item is) | tickets |
 | palette | `palette.actions` | `{ id, order, items() → [{ id, label, hint, icon, run(palette) }] }` | tickets |
 | board | `board.writes` | `{ id, newTicket(…), closeTicket(…) }` | tickets |

@@ -240,7 +240,7 @@ Today in `modules/app-run/`:
 
 New: create, delete, Wi-Fi, "asks", screenshots, clipboard, the panel, the slots and the service.
 
-The module is new, so it starts in the layers: `domain/` (states, groups, search, order, ids, names, which versions fit), `data/` (adb and emulator, avdmanager, simctl, devicectl, clipboard), `api.py`,
+The module is new, so it starts in the layers: `domain/` (states, groups, search, order, ids, names, which versions fit), `data/` (adb and emulator, avdmanager, simctl, devicectl, clipboard), top of `server/`,
 `web/`. Tests hand `domain/` the tools' real output as text.
 
 **Being a module of its own works.** The one knot is that devices must know who uses a device, and Run must reach one. The slots in rule 27 untie it.

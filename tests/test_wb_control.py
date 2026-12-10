@@ -99,13 +99,15 @@ class ChangedFilesTest(unittest.TestCase):
     def test_what_applies_each_kind_of_file(self):
         cases = {'server/wb_app.py': 'restart', 'server/lib/wb_git.py': 'restart', 'web/app.js': 'reload',
                  'mac/App.swift': 'rebuild', 'modules/m/module.json': 'restart', 'modules/m/server/wb_m.py': 'restart',
-                 'modules/m/web/m.css': 'reload', 'modules/m/tests/test_m.py': None, 'docs/modules.md': None,
+                 'modules/m/web/m.css': 'reload', 'modules/m/parts/p/module.json': 'restart',
+                 'modules/m/parts/p/server/domain/wb_p.py': 'restart', 'modules/m/parts/p/web/ui/p.js': 'reload',
+                 'modules/m/parts/p/tests/test_p.py': None, 'modules/m/tests/test_m.py': None, 'docs/modules.md': None,
                  'tests/test_boot.py': None, 'README.md': None}
         self.assertEqual({path: wb_control.apply_for(path) for path in cases}, cases)
 
     def test_files_belong_to_core_or_their_module(self):
-        self.assertEqual([wb_control.part_of(p) for p in ['web/app.js', 'modules/m/web/m.js', 'modules/README.md']],
-                         ['core', 'm', 'core'])
+        self.assertEqual([wb_control.part_of(p) for p in ['web/app.js', 'modules/m/web/m.js', 'modules/README.md', 'modules/m/parts/p/web/p.js']],
+                         ['core', 'm', 'core', 'm-p'])
 
     def test_lists_uncommitted_and_recent_files(self):
         found = wb_control.changed_files(0)

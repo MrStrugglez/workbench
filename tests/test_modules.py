@@ -51,20 +51,32 @@ FAKES = {
                  {'server/wb_unlisted.py': "def routes(app):\n    return {'GET /api/unlisted': lambda query: {}}\n"}),
     'sloppy': ({'name': 'sloppy', 'title': 'Sloppy', 'script': []}, {}),
     'resting': (manifest('resting', data=['resting/']), {}),
+    'garbled': ('{"name": ', {}),
+    # Parts, in their parent's parts/ folder.
+    'good-half': (manifest('good-half', server=['server/domain/wb_half_rules.py', 'server/wb_half.py'], scripts=['web/ui/half.js'],
+                           routes=['GET /api/half'], data=['halves'], was=['old-half']),
+                  {'server/domain/wb_half_rules.py': "def half(n):\n    return n / 2\n",
+                   'server/wb_half.py': "import wb_half_rules\n\n\ndef routes(app):\n    word = app.service('good')['word']\n"
+                                        "    return {'GET /api/half': lambda query: [word, wb_half_rules.half(8)]}\n",
+                   'web/ui/half.js': 'WB.half = true;\n'}),
+    'good-bad': (manifest('good-bad', server=['server/wb_bad.py']), {'server/wb_bad.py': "raise RuntimeError('a bad part')\n"}),
+    'broken-piece': (manifest('broken-piece'), {}),
+    'resting-rest': (manifest('resting-rest', was=['sleeping']), {}),
 }
+PARTS = ('good-half', 'good-bad', 'broken-piece', 'resting-rest')
 EXPECTED = {'good': 'on', 'user': 'on', 'nosy': 'failed', 'broken': 'failed', 'after-broken': 'blocked',
             'needy': 'blocked', 'ping': 'failed', 'pong': 'failed', 'clash': 'failed', 'twin': 'failed',
-            'unlisted': 'failed', 'sloppy': 'failed', 'resting': 'off'}
+            'unlisted': 'failed', 'sloppy': 'failed', 'resting': 'off', 'garbled': 'failed', 'good-half': 'on', 'good-bad': 'failed',
+            'broken-piece': 'blocked', 'resting-rest': 'off'}
 
 
 def write_fakes(folder):
     for name, (found, files) in FAKES.items():
-        os.makedirs(os.path.join(folder, name))
-        with open(os.path.join(folder, name, 'module.json'), 'w', encoding='utf-8') as file:
-            json.dump(found, file)
+        place = os.path.join(folder, *(name.replace('-', '/parts/').split('/') if name in PARTS else [name]))
+        files = {'module.json': found if isinstance(found, str) else json.dumps(found), **files}
         for path, text in files.items():
-            os.makedirs(os.path.dirname(os.path.join(folder, name, path)), exist_ok=True)
-            with open(os.path.join(folder, name, path), 'w', encoding='utf-8') as file:
+            os.makedirs(os.path.dirname(os.path.join(place, path)), exist_ok=True)
+            with open(os.path.join(place, path), 'w', encoding='utf-8') as file:
                 file.write(text)
 
 
@@ -83,18 +95,27 @@ class RealManifestsTest(unittest.TestCase):
                 self.assertEqual(sorted(claimed), sorted(set(claimed)))
 
     def test_every_file_a_module_has_is_listed(self):
-        """Its server files and the top level of web/ are listed in module.json; tests/ and web/'s subfolders (files
-        its own page parts load, like the Office's frame) are its own."""
+        """Its server files, the top level of web/ and the files in their layers' folders are listed in module.json;
+        tests/ and other subfolders (files its own page parts load, like the Office's frame) are its own."""
         manifests, _ = wb_modules.read(os.path.join(ROOT, 'modules'))
+        places = wb_modules.find(os.path.join(ROOT, 'modules'))
         for name, found in manifests.items():
-            folder = os.path.join(ROOT, 'modules', name)
+            folder = places[name][0]
             listed = {*found.get('server', []), *found.get('scripts', []), *found.get('styles', []),
                       *([found['icons']] if found.get('icons') else [])}
-            present = {os.path.relpath(path, folder) for pattern in ('server/*', 'web/*')
+            present = {os.path.relpath(path, folder) for pattern in ('server/*', 'server/domain/*', 'server/data/*', 'web/*', 'web/domain/*', 'web/state/*', 'web/ui/*')
                        for path in glob.glob(os.path.join(folder, pattern)) if os.path.isfile(path)}
             with self.subTest(module=name):
                 self.assertEqual(sorted(present - listed), [])
-                self.assertEqual(sorted(os.listdir(folder)), sorted({'module.json', 'server', 'web', 'tests'} & set(os.listdir(folder))))
+                self.assertEqual(sorted(os.listdir(folder)), sorted({'module.json', 'server', 'web', 'tests', wb_modules.PARTS} & set(os.listdir(folder))))
+
+
+    def test_a_module_never_names_its_parts(self):
+        manifests, _ = wb_modules.read(os.path.join(ROOT, 'modules'))
+        for name, (_, parent) in wb_modules.find(os.path.join(ROOT, 'modules')).items():
+            if parent:
+                with self.subTest(part=name):
+                    self.assertNotIn(name, manifests[parent].get('fills', []))
 
 
 class LoadingTest(unittest.TestCase):
@@ -106,7 +127,7 @@ class LoadingTest(unittest.TestCase):
         cls.leave_data()
         cls.app = mock.MagicMock()
         cls.app.slots = wb_slots.Slots()
-        cls.modules = wb_modules.Modules(cls.app, cls.folder.name, off=['resting'], data=cls.data.name)
+        cls.modules = wb_modules.Modules(cls.app, cls.folder.name, off=['resting', 'sleeping'], data=cls.data.name)
         cls.table = {'GET /api/version': 'core'}
         with contextlib.redirect_stderr(io.StringIO()):  # the broken modules' tracebacks
             cls.modules.load(cls.table)
@@ -127,13 +148,27 @@ class LoadingTest(unittest.TestCase):
         self.assertEqual({name: state for name, (state, _) in self.modules.states.items()}, EXPECTED)
 
     def test_the_good_modules_routes_are_added_and_no_others(self):
-        self.assertEqual(sorted(self.table), ['GET /api/good', 'GET /api/user', 'GET /api/version'])
+        self.assertEqual(sorted(self.table), ['GET /api/good', 'GET /api/half', 'GET /api/user', 'GET /api/version'])
         self.assertEqual(self.table['GET /api/version'], 'core')
         self.assertEqual(self.table['GET /api/good']({}), {'word': 'fine'})
 
     def test_a_module_reaches_what_it_needs_through_its_service(self):
         self.assertEqual(self.table['GET /api/user']({}), {'word': 'fine'})
         self.assertIn('only reach the modules in its "needs" and "fills"', self.modules.states['nosy'][1])
+
+    def test_a_part_is_a_module_that_needs_its_parent(self):
+        self.assertEqual(self.table['GET /api/half']({}), ['fine', 4])
+        self.assertEqual(self.modules.manifests['good-half']['needs'], ['good'])
+        self.assertIn("broken, which didn't load", self.modules.states['broken-piece'][1])
+        self.assertTrue(self.modules.file('good-half', 'web/ui/half.js'))
+        self.assertIsNone(self.modules.file('good', 'parts/half/web/ui/half.js'))
+        self.assertEqual({m['name']: m['parent'] for m in self.modules.describe([])['modules'] if m['parent']},
+                         {'good-half': 'good', 'good-bad': 'good', 'broken-piece': 'broken', 'resting-rest': 'resting'})
+
+    def test_a_renamed_module_stays_off(self):
+        self.assertEqual(self.modules.off_at_start, ['resting', 'resting-rest'])
+        self.assertFalse(self.modules.describe(['resting', 'sleeping'])['restartNeeded'])
+        self.assertEqual(self.modules.switch('resting-rest', True, ['resting', 'sleeping']), [])
 
     def test_why_each_failed(self):
         why = {name: text for name, (_, text) in self.modules.states.items()}
@@ -145,6 +180,8 @@ class LoadingTest(unittest.TestCase):
         self.assertIn('claimed twice', why['twin'])
         self.assertIn('not listed', why['unlisted'])
         self.assertIn('"about" must be some text', why['sloppy'])
+        self.assertIn("can't be read", why['garbled'])
+        self.assertIn('a bad part', why['good-bad'])
         self.assertIn('"script" isn\'t a module.json key', why['sloppy'])
 
     def test_fills_are_registered_under_the_module(self):
@@ -166,7 +203,7 @@ class LoadingTest(unittest.TestCase):
         self.assertIsNone(self.modules.file('broken', 'web/broken.js'))
 
     def test_settings_lists_every_module_and_what_is_left_behind(self):
-        found = self.modules.describe(['resting'])
+        found = self.modules.describe(['resting', 'sleeping'])
         self.assertEqual(len(found['modules']), len(FAKES))
         self.assertFalse(found['restartNeeded'])
         self.assertEqual([(item['module'], item['path'], item['size']) for item in found['leftBehind']], [('resting', 'resting/', 5)])
@@ -192,6 +229,45 @@ class LoadingTest(unittest.TestCase):
                 self.leave_data()
 
 
+class LeftBehindTest(unittest.TestCase):
+    """Data an installed module keeps is never offered for the Trash, whatever it was called when it was first recorded."""
+
+    def left(self, modules, record, off=()):
+        """The paths listed as left behind, with `modules` installed, after a start that had written `record`."""
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as data:
+            for name, found in modules.items():
+                os.makedirs(os.path.join(folder, name))
+                with open(os.path.join(folder, name, 'module.json'), 'w', encoding='utf-8') as file:
+                    file.write(found if isinstance(found, str) else json.dumps(found))
+            with open(os.path.join(data, wb_modules.RECORD), 'w', encoding='utf-8') as file:
+                json.dump({name: {'title': name, 'data': paths} for name, paths in record.items()}, file)
+            for path in {path for paths in record.values() for path in paths}:
+                os.makedirs(os.path.join(data, path), exist_ok=True)
+            return [item['path'] for item in wb_modules.Modules(mock.MagicMock(), folder, off=off, data=data).left_behind()]
+
+    def test_a_removed_modules_data_is_listed(self):
+        self.assertEqual(self.left({'other': manifest('other')}, {'gone': ['things']}), ['things'])
+
+    def test_a_renamed_modules_data_is_not(self):
+        self.assertEqual(self.left({'new': manifest('new', data=['reviews'])}, {'old': ['reviews']}), [])
+
+    def test_nor_when_it_is_written_another_way_or_holds_it(self):
+        for old in ('reviews/', './reviews', 'reviews/rounds'):
+            with self.subTest(old=old):
+                self.assertEqual(self.left({'new': manifest('new', data=['reviews'])}, {'old': [old]}), [])
+        self.assertEqual(self.left({'new': manifest('new', data=['modules/new'])}, {'old': ['modules']}), [])
+        self.assertEqual(self.left({'new': manifest('new', data=['reviews'])}, {'old': ['reviews-2']}), ['reviews-2'])
+
+    def test_a_renamed_module_that_is_off_lists_it_once_under_its_own_name(self):
+        self.assertEqual(self.left({'new': manifest('new', data=['reviews'], was=['old'])}, {'old': ['reviews']}, off=['old']), ['reviews'])
+
+    def test_a_module_that_cannot_be_read_keeps_what_it_declared_before(self):
+        self.assertEqual(self.left({'new': '{'}, {'old': ['reviews'], 'new': ['reviews']}), [])
+
+    def test_nothing_is_listed_for_gone_modules_while_one_cannot_say_what_it_keeps(self):
+        self.assertEqual(self.left({'new': '{'}, {'old': ['reviews']}), [])
+
+
 class SwitchingTest(unittest.TestCase):
     MANIFESTS = {'a': {}, 'b': {'needs': ['a']}, 'c': {'needs': ['b']}, 'd': {}}
 
@@ -209,7 +285,7 @@ class BootWithModulesTest(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.TemporaryDirectory()
         write_fakes(cls.folder.name)
-        cls.server = BootedServer({'modulesOff': ['resting']}, {'WORKBENCH_MODULES': cls.folder.name}).__enter__()
+        cls.server = BootedServer({'modulesOff': ['resting', 'sleeping']}, {'WORKBENCH_MODULES': cls.folder.name}).__enter__()
 
     @classmethod
     def tearDownClass(cls):

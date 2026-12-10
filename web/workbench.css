@@ -1083,6 +1083,7 @@ body.rail-collapsed .rail a.has-changes::after { top: 6px; right: 8px; margin-to
 /* A module's rows in one of core's groups come in a part of their own */
 .set-part > * + * { border-top: 1px solid var(--border); }
 label.set-row { cursor: pointer; }
+.set-row.set-part { padding-left: 34px; }
 .set-text { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
 .set-text strong { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .set-text > span { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
