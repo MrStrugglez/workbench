@@ -4,7 +4,7 @@
   "about": "Your GitLab tickets: the list, each ticket's page and chat, starting work, committing, pushing and opening MRs, new tickets, closing them and testing steps; how far the branch is behind its target, what Claude has cost on each ticket, and the related issues, MRs and earlier merges a ticket's chat is told about.",
   "needs": ["repos"],
   "fills": ["worktrees", "palette", "dashboard", "board"],
-  "server": ["server/wb_skills.py", "server/wb_testing.py", "server/wb_ticket_folders.py", "server/wb_tickets.py",
+  "server": ["server/wb_testing.py", "server/wb_ticket_folders.py", "server/wb_tickets.py",
              "server/wb_commits.py", "server/wb_ticket_writes.py", "server/wb_branch.py", "server/wb_ticket_cost.py",
              "server/wb_context.py"],
   "scripts": ["web/tickets.js", "web/ticket-list.js", "web/workspace.js", "web/ws-header.js", "web/ws-actions.js",

@@ -8,7 +8,6 @@ from urllib.parse import urlparse
 
 import wb_git
 import wb_gitlab
-import wb_skills
 from wb_gitlab import GitLabError
 from wb_shared import Conflict, NotFound, same_folder, ticket_ids
 from wb_ticket_folders import folders
@@ -78,8 +77,8 @@ class Tickets:
         return result
 
     def workspace(self, project_id, iid):
-        """Everything the ticket's panel shows: where its work lives, plus uncommitted files, unpushed commits, its
-        chats and the repo's skills."""
+        """Everything the ticket's panel shows: where its work lives, plus uncommitted files, unpushed commits and
+        its chats."""
         result = self.locate(project_id, iid)
         key, repo, branch = result['key'], result['repo'], result['branch']
         folder = result['folder'] or repo
@@ -91,7 +90,6 @@ class Tickets:
             uncommitted=wb_git.uncommitted_files(folder)[:200],
             unpushedCommits=wb_git.commits_between(repo, since, branch) if result['localBranch'] else [],
             aheadOfTarget=wb_git.count_between(repo, wb_git.target_ref(repo, result['target']), branch) if result['localBranch'] else 0,
-            skills=wb_skills.skills_for(folder),
         )
         return result
 

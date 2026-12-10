@@ -1,9 +1,9 @@
 // What the ticket page's buttons and menu do (WB.runWorkspaceAction(id), WB.tickets.run(id)): moving the branch
-// between its worktree and your clone, switching to it, pushing, where it's worked on, the worktree's setup log and
-// skills. Committing, the MR (ws-commit.js) and Start work (ws-start.js) add theirs to WB.tickets.actions.
+// between its worktree and your clone, switching to it, pushing, where it's worked on and the worktree's setup log.
+// Committing, the MR (ws-commit.js) and Start work (ws-start.js) add theirs to WB.tickets.actions.
 
 (() => {
-  const { html, signal, useState, useEffect, useRef } = WB.ui;
+  const { signal } = WB.ui;
   const T = WB.tickets;
   T.moving = signal({});  // ticket key -> true while its branch is being moved
 
@@ -39,8 +39,6 @@
     where: openWhereDialog,
     'setup-log': openSetupLog,
     push: openPushDialog,
-    skills: (ticket, ws) => openSkillsDialog(ws, null),
-    tackle: (ticket, ws) => openSkillsDialog(ws, 'tackle'),
     testing: (ticket) => WB.testingSteps(ticket),
     close: (ticket) => WB.closeTicket(ticket, () => WB.reloadTickets()),
   };
@@ -204,42 +202,5 @@
         run: () => push(ticket, ws, true),
       }],
     });
-  }
-
-  // Runs one of the repo's skills (or your personal ones) in the ticket's chat as /<name> <arguments>. The list is
-  // read from the repo each time the ticket loads, so new skills show up by themselves.
-  function openSkillsDialog(ws, preselected) {
-    const skills = ws.skills || [];
-    const chosen = signal(skills.find((s) => s.name === preselected) || skills[0]);
-    T.dialog({
-      title: preselected ? `Run /${preselected}` : 'Run a skill',
-      wide: true,
-      body: '<div data-part></div>',
-      actions: [{
-        label: 'Run',
-        primary: true,
-        run: async (handle) => {
-          const args = handle.element.querySelector('[name="args"]').value.trim();
-          await WB.sendToChat(`/${chosen.value.name}${args ? ` ${args}` : ''}`);
-        },
-      }],
-    }, Skills, { skills, chosen, preselected });
-  }
-
-  function Skills({ skills, chosen, preselected, dialog }) {
-    const [args, setArgs] = useState('');
-    const input = useRef(null);
-    useEffect(() => input.current.focus(), []);
-    const skill = chosen.value;
-    return html`
-      ${preselected ? html`<p class="muted small">${skill.description}</p>` : html`<div class="skills">${skills.map((s) => html`
-        <button type="button" key=${s.name} class=${`ticket-skill${s === skill ? ' on' : ''}`} data-skill=${s.name} onClick=${() => { chosen.value = s; }}>
-          <span class="skill-name">/${s.name}${s.source === 'personal' ? html` <span class="chip small">personal</span>` : null}</span>
-          <span class="skill-description muted small">${s.description}</span></button>`)}</div>`}
-      <label class="field"><span>Arguments <em class="muted">(optional)</em></span>
-        <input ref=${input} name="args" placeholder=${skill.argumentHint || 'Leave empty to let the skill ask'} spellcheck="false"
-          onInput=${(event) => setArgs(event.target.value.trim())}
-          onKeyDown=${(event) => { if (event.key === 'Enter') dialog.element.querySelector('.button.primary').click(); }} /></label>
-      <p class="muted small">Sends <code data-preview>/${skill.name}${args ? ` ${args}` : ''}</code> to this ticket's chat.</p>`;
   }
 })();

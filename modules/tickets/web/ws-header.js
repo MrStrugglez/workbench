@@ -95,10 +95,8 @@
       WB.menu(event.currentTarget, menuItems(now, nextStep(now)));
     };
     return html`<div class="ws-actions">
-      ${ws.checkedOut && ws.skills?.some((s) => s.name === 'tackle')
-        ? html`<${StepButton} id="tackle" class="button" title="Run /tackle in this ticket's chat">Tackle<//>` : null}
       ${step ? html`<${Step} step=${step} />` : null}
-      ${hasMore ? html`<button class="icon-button" data-more title="More: testing steps, close the ticket, move the branch, skills, open elsewhere"
+      ${hasMore ? html`<button class="icon-button" data-more title="More: testing steps, close the ticket, move the branch, open elsewhere"
         aria-haspopup="menu" onClick=${more}><${Icon} name="more" /></button>` : null}
       <button class="icon-button" data-action="reload" title="Check the branch and GitLab again" aria-busy=${reload.busy ? 'true' : null}
         disabled=${reload.busy} onClick=${() => reload.run()}>${reload.busy ? html`<span class="spinner"></span>` : html`<${Icon} name="refresh" />`}</button>
@@ -168,7 +166,6 @@
     const isStep = (id) => step?.id === id;
     if (canPush(ws) && !isStep('push')) add('push', 'Push', `Send ${ws.unpushedCommits.length === 1 ? 'your commit' : `${ws.unpushedCommits.length} commits`} to GitLab`, 'arrow-up');
     if (canCreateMr(ws) && !isStep('mr')) add('mr', 'Merge request', 'Push and open one on GitLab', 'plus');
-    if (ws.checkedOut && ws.skills?.length) add('skills', 'Skills', 'Run one in this ticket\'s chat', 'wrench');
     if (items.length) items.push('-');
     const before = items.length;
     if (ws.place === 'worktree') add('lend', 'Lend to clone', 'Move the branch into your clone to build and run it', 'branch');
