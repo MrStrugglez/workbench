@@ -1,0 +1,410 @@
+/* The slim bar above the ticket's title (ar-band.js) and the Run tab's head (ar-tab.js): 13px text, a 42px head,
+   tinted with the run's tone and edged with it on the left (the accent when idle or starting, green while running,
+   red when it failed). */
+
+:is(.ar-band, .ar-launch) { --ar-tone: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--ar-tone) 28%, var(--border));
+  box-shadow: inset 3px 0 0 var(--ar-tone); background: color-mix(in srgb, var(--ar-tone) 8%, var(--bg)); font-size: 13px; }
+:is(.ar-band, .ar-launch).ar-running { --ar-tone: var(--ok); }
+:is(.ar-band, .ar-launch).ar-failed { --ar-tone: var(--bad); }
+.ar-launch.ar-idle { background: var(--bg-soft); box-shadow: none; border-bottom-color: var(--border); }
+.ar-tab :is(button, input, [tabindex]):focus-visible, .ar-band :is(button, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ar-band .ar-head { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
+.ar-band-end { display: inline-flex; align-items: center; gap: 6px; }
+.ar-band .ar-log-toggle[aria-expanded="true"], .ar-launch .ar-log-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.ar-band-x { width: 24px; min-width: 24px; height: 24px; }
+.ar-band-x svg.icon { width: 13px; height: 13px; }
+.ar-by { font-size: 11px; }
+
+.ar-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 42px; padding: 6px 16px 6px 20px; }
+.ar-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-left: auto; min-width: 0; }
+.ar-word, .ar-what, .ar-dim { color: var(--muted); }
+.ar-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-headline { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.ar-starting .ar-headline { color: var(--accent); }
+.ar-running .ar-headline { color: var(--ok); }
+.ar-headline .spinner { opacity: 1; }
+.ar-device-name { font-weight: 600; }
+
+/* The picker: Run, then the configuration and device as quiet dropdowns that only look like fields when touched. */
+:is(.ar-band, .ar-launch) .ar-run { min-width: 72px; font-weight: 600; }
+:is(.ar-band, .ar-launch) .ar-run svg.icon { width: 11px; height: 11px; color: inherit; }
+.ar-fixed { font-weight: 500; white-space: nowrap; }
+.ar-select { display: inline-flex; min-width: 0; }
+.ar-config { width: 210px; }
+.ar-launch .ar-select .dd-button { height: 26px; padding-left: 8px; border-color: transparent; background: transparent; font-weight: 500; }
+.ar-launch .ar-select .dd-button:hover:not(:disabled), .ar-launch .ar-select .dd-button.open { border-color: var(--border); background: var(--bg); }
+.ar-launch .ar-select .dd-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ar-launch .ar-look { width: 26px; min-width: 26px; height: 26px; }
+.ar-launch .ar-look svg.icon { width: 14px; height: 14px; }
+.ar-borrowed { cursor: help; }
+.ar-status { white-space: nowrap; }
+.ar-elsewhere { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 5px; }
+.ar-elsewhere .state-dot { margin-right: 0; }
+
+/* Starting: five marks for the steps, the clock beside them. */
+.ar-track { display: inline-flex; gap: 3px; }
+.ar-track > span { width: 14px; height: 4px; border-radius: 2px; background: var(--bg-strong); }
+.ar-track > .is-done { background: var(--accent); }
+.ar-track > .is-now { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.ar-clock { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ar-slow { font-style: italic; }
+
+/* Running */
+.ar-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.ar-group { display: inline-flex; gap: 4px; }
+.ar-group .button svg.icon { width: 13px; height: 13px; }
+.ar-tab .ar-stop svg.icon, .ar-band .ar-stop svg.icon { width: 11px; height: 11px; color: var(--bad); }
+.ar-note { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-note .spinner { width: 8px; height: 8px; }
+
+/* A failure, under the head */
+.ar-detail { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; padding: 0 16px 9px 20px; overflow-wrap: anywhere; }
+.ar-failure strong { color: var(--bad); }
+
+/* The Run tab: the head, then Tasks | console | device, filling the window under the tabs. */
+.ar-tab { display: flex; flex-direction: column; height: max(560px, calc(100vh - 150px)); }
+.ar-tab-note { padding: 16px 24px; }
+.ar-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+.ar-col-head { flex: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 14px; color: var(--muted);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.ar-col-count { font-weight: 500; font-variant-numeric: tabular-nums; }
+.ar-bad { color: var(--bad); }
+
+/* The log's drawer (ar-drawer.js), from the right over the page, edged at the top with the shown run's tone: a tab
+   per run, the run's facts and steps, then its log. */
+.ar-drawer { position: fixed; inset: 0; z-index: 15; }
+.ar-scrim { position: absolute; inset: 0; background: rgba(1, 4, 9, 0.38); backdrop-filter: blur(1.5px); }
+.ar-panel { --ar-tone: var(--accent); position: absolute; top: 0; right: 0; bottom: 0; width: min(960px, 74vw); display: flex; flex-direction: column;
+  background: var(--bg); border-left: 1px solid var(--border); box-shadow: -18px 0 48px rgba(0, 0, 0, 0.28); animation: ar-in 0.18s ease-out; }
+.ar-panel.ar-running { --ar-tone: var(--ok); }
+.ar-panel.ar-failed { --ar-tone: var(--bad); }
+.ar-panel.ar-idle { --ar-tone: var(--muted); }
+@keyframes ar-in { from { transform: translateX(32px); opacity: 0; } }
+.ar-panel :is(button, input, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ar-panel-head { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px 0 10px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.ar-panel-head .icon-button { flex: none; width: 28px; min-width: 28px; height: 28px; margin-bottom: 4px; }
+.ar-panel .ar-stop svg.icon { width: 11px; height: 11px; color: var(--bad); }
+.ar-panel > .empty, .ar-panel > p { padding: 24px; }
+.ar-runs { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.ar-rt { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; height: 30px; padding: 0 10px; border: 1px solid transparent;
+  border-bottom: 0; border-radius: 7px 7px 0 0; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.ar-rt:hover { color: var(--text); }
+.ar-rt.on { margin-bottom: -1px; border-color: var(--border); background: var(--bg); color: var(--text); }
+.ar-rt-kind { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+.ar-rt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.ar-rt svg.icon { flex: none; width: 12px; height: 12px; color: var(--accent); }
+.ar-rt .spinner { width: 9px; height: 9px; }
+.ar-rt .ar-live-dot { width: 7px; height: 7px; }
+.ar-rt-mark { width: 10px; font-size: 11px; text-align: center; }
+.ar-rt-mark.is-done { color: var(--ok); }
+.ar-rt-mark.is-failed { color: var(--bad); }
+.ar-rt-mark.is-stopped { color: var(--muted); font-size: 8px; }
+
+.ar-facts { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 12px 18px; box-shadow: inset 0 3px 0 var(--ar-tone); font-size: 13px; }
+.ar-facts-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ar-facts-line .ar-group .button svg.icon { width: 13px; height: 13px; }
+.ar-facts-line b { font-weight: 600; }
+.ar-facts-error { color: var(--text); overflow-wrap: anywhere; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--bad) 9%, var(--bg)); }
+.ar-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+.ar-step { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ar-step + .ar-step::before { content: ''; width: 22px; height: 1px; margin: 0 8px; background: var(--border); }
+.ar-step-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--border); box-sizing: border-box; }
+.ar-step.is-done { color: var(--text); }
+.ar-step.is-done .ar-step-dot { border-color: var(--ok); background: var(--ok); }
+.ar-step.is-now { color: var(--accent); font-weight: 600; }
+.ar-step.is-now .ar-step-dot { border-color: var(--accent); background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.ar-step.is-failed { color: var(--bad); font-weight: 600; }
+.ar-step.is-failed .ar-step-dot { border-color: var(--bad); background: var(--bad); }
+.ar-step.is-live { color: var(--ok); font-weight: 600; }
+.ar-step.is-live .ar-step-dot { border-color: var(--ok); background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.ar-logwrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.ar-logbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 12px 7px 18px; background: var(--bg-soft);
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 12px; }
+.ar-filter { flex: 1 1 140px; max-width: 260px; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+.ar-filter:focus-within { border-color: var(--accent); }
+.ar-filter svg.icon { width: 13px; height: 13px; color: var(--muted); }
+.ar-filter input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font-size: 12.5px; outline: none; }
+.ar-logbtn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--bg); color: var(--text); font-size: 12px; cursor: pointer; }
+.ar-logbtn:hover:not(:disabled), .ar-logbtn.open { background: var(--bg-strong); }
+.ar-logbtn:disabled { opacity: 0.5; cursor: default; }
+.ar-logbtn svg.icon { width: 13px; height: 13px; }
+.ar-logbtn small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ar-logbtn.on { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--accent-soft); color: var(--accent); }
+.ar-logbtn-err { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); color: var(--bad); }
+.ar-logbtn-err:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 10%, var(--bg)); }
+.ar-loginfo { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ar-log-end { position: absolute; right: 22px; bottom: 18px; z-index: 1; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+
+/* The log itself (ar-log.js), on the page's background like VS Code's debug console: the colours are the app's. */
+.ar-log { flex: 1; min-height: 0; overflow: auto; padding: 8px 0 28px; color: var(--text); font: 12px/1.6 var(--mono); overflow-wrap: anywhere; }
+.ar-log :is(.arl-row, .arl-line, .arl-frame, .arl-msg, .arl-package-list) { white-space: pre-wrap; }
+.ar-log.ar-nowrap :is(.arl-row, .arl-line, .arl-frame, .arl-msg, .arl-package-list) { white-space: pre; overflow-wrap: normal; }
+.ar-log.ar-nowrap .arl-entry { width: max-content; min-width: 100%; }
+.ar-log:focus-visible { outline: none; }
+.ar-log-note { margin: 0; padding: 14px 18px; color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+
+/* Where Clear was pressed: the log starts under this line. */
+.ar-cleared { margin: -2px 18px 8px; padding-bottom: 6px; border-bottom: 1px dashed var(--border); color: var(--muted);
+  font: 12px -apple-system, BlinkMacSystemFont, sans-serif; }
+
+/* An entry: a copy button on hover, a soft highlight under the pointer. */
+.arl-entry { position: relative; padding: 0 44px 0 18px; }
+.arl-entry:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.arl-tools { position: absolute; top: 1px; right: 12px; display: flex; flex-direction: row-reverse; gap: 4px; }
+.arl-copy, .arl-ask { display: none; align-items: center; justify-content: center; width: 24px; height: 20px; padding: 0;
+  border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--muted); cursor: pointer; }
+.arl-entry:hover .arl-copy, .arl-copy:focus-visible { display: inline-flex; }
+.arl-copy:hover { color: var(--text); }
+.arl-copy svg.icon, .arl-ask svg.icon { width: 12px; height: 12px; }
+/* An error's Ask Claude: always there, so errors stand out as something to ask about. */
+.arl-ask { display: inline-flex; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); color: var(--accent); }
+.arl-ask:hover { background: var(--accent); color: var(--on-fill); }
+.arl-error { padding-right: 72px; }
+.arl-entry.arl-here { box-shadow: inset 3px 0 0 var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); }
+
+/* The logger's entries set apart (the View menu): a line or some space between one and what's next to it; runs of
+   flutter's and Android's own lines stay together. */
+.ar-apart-line :is(.arl-k-box, .arl-k-crash) + .arl-entry, .ar-apart-line .arl-entry + :is(.arl-k-box, .arl-k-crash) {
+  margin-top: 4px; padding-top: 4px; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.ar-apart-space :is(.arl-k-box, .arl-k-crash) + .arl-entry, .ar-apart-space .arl-entry + :is(.arl-k-box, .arl-k-crash) { margin-top: 8px; }
+
+/* URLs, GUIDs and file locations: a click copies them. */
+.arl-token { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 2px;
+  border-radius: 3px; cursor: copy; }
+.arl-token:hover { text-decoration-style: solid; background: color-mix(in srgb, currentColor 12%, transparent); }
+
+.arl-cmd { margin: 4px 0; color: var(--accent); }
+.arl-ok { color: var(--ok); }
+.arl-lv-W.arl-row { color: var(--warn); }
+.arl-lv-E.arl-row { color: var(--bad); }
+
+/* A logger's box without its frame: all of it in its colour, held together by a thin rule. */
+.arl-box { --arl-tone: var(--text); margin: 2px 0; padding-left: 9px; border-left: 2px solid color-mix(in srgb, var(--arl-tone) 40%, transparent); color: var(--arl-tone); }
+.arl-box.arl-flat { margin: 0; }
+.arl-box-head { display: flex; align-items: baseline; gap: 1ch; }
+.arl-box:not(.arl-flat) > .arl-box-head { font-weight: 600; }
+.arl-kind { flex: none; opacity: 0.75; }
+.arl-msg { flex: 1; min-width: 0; }
+.arl-time { flex: none; color: var(--muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.arl-box-body { padding-bottom: 2px; }
+.arl-key { opacity: 0.7; }
+.arl-divider { margin: 3px 0; border: 0; border-top: 1px dashed color-mix(in srgb, var(--arl-tone) 35%, transparent); }
+.arl-crash { --arl-tone: var(--bad); }
+
+/* Android's lines: the tag once for its lines, coloured by level. */
+.arl-group { display: flex; gap: 10px; color: var(--muted); }
+.arl-tag { flex: none; width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+.arl-tag b { display: inline-block; width: 1.4em; font-weight: 700; }
+.arl-group-body { flex: 1; min-width: 0; }
+.arl-lv-W.arl-group { color: var(--warn); }
+.arl-lv-E.arl-group { margin: 2px 0; color: var(--bad); }
+
+/* Stack traces: the first frames, the rest folded; Flutter's and the platform's own frames quieter. */
+.arl-stack { margin: 1px 0 2px; padding-left: 12px; border-left: 1px solid var(--border); }
+.arl-frame .arl-where { opacity: 0.75; }
+.arl-frame.arl-lib { opacity: 0.6; }
+.arl-async { color: var(--muted); font-style: italic; opacity: 0.6; }
+.arl-more { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11.5px; cursor: pointer; }
+.arl-more:hover { text-decoration: underline; }
+.arl-packages .arl-more { color: var(--muted); }
+.arl-package-list { padding: 2px 0 4px 12px; border-left: 1px solid var(--border); color: var(--muted); }
+.arl-from-tool { color: var(--text); }
+
+/* The Tasks column (ar-tasks.js): a search, the tasks grouped, each with how its last run went and Before Run; the
+   task picked to run before Run as a chip in the head. In the log, a task's start is a heading. */
+.ar-tasks { display: flex; flex-direction: column; min-height: 0; background: var(--bg-soft); font-size: 13px; }
+.ar-tk-search { flex: none; display: flex; align-items: center; gap: 7px; height: 30px; margin: 0 10px 6px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+.ar-tk-search:focus-within { border-color: var(--accent); }
+.ar-tk-search svg.icon { width: 13px; height: 13px; color: var(--muted); }
+.ar-tk-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font-size: 12.5px; outline: none; }
+.ar-tk-list { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 8px; }
+.ar-tk-group { padding: 10px 8px 3px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+.ar-tk-row { position: relative; display: flex; align-items: center; border-radius: 7px; }
+.ar-tk-row:hover, .ar-tk-row.is-at { background: var(--bg-strong); }
+.ar-tk-run { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border: 0; background: none; color: inherit;
+  text-align: left; cursor: pointer; font: inherit; }
+.ar-tk-run:disabled { cursor: default; }
+.ar-tk-run svg.icon { flex: none; width: 10px; height: 10px; margin-top: 4px; color: var(--ok); }
+.ar-tk-run .spinner { flex: none; width: 10px; height: 10px; margin-top: 3px; }
+.ar-tk-text { min-width: 0; display: flex; flex-direction: column; }
+.ar-tk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ar-tk-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 11px var(--mono); }
+.ar-tk-row.is-live .ar-tk-detail { color: var(--accent); font-family: inherit; }
+.ar-tk-side { flex: none; display: flex; align-items: center; gap: 4px; padding-right: 6px; }
+.ar-tk-pin { padding: 1px 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+  color: var(--muted); font-size: 11px; cursor: pointer; display: none; }
+.ar-tk-row:is(:hover, .is-at) .ar-tk-pin, .ar-tk-pin.on, .ar-tk-pin:focus-visible { display: inline-block; }
+.ar-tk-pin:hover { color: var(--text); border-color: var(--muted); }
+.ar-tk-pin.on { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: var(--accent-soft); color: var(--accent); }
+.ar-tk-stop, .ar-tk-outcome { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px;
+  background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.ar-tk-stop:hover, .ar-tk-outcome:hover { background: var(--bg); }
+.ar-tk-stop svg.icon { width: 10px; height: 10px; color: var(--bad); }
+.ar-tk-outcome.is-done { color: var(--ok); }
+.ar-tk-outcome.is-failed { color: var(--bad); }
+.ar-tk-outcome.is-stopped { font-size: 9px; }
+.ar-tk-row:is(:hover, .is-at) .ar-tk-outcome { display: none; }
+.ar-tk-note { margin: 0; padding: 8px 12px; color: var(--muted); font-size: 12px; }
+.ar-tk-foot { flex: none; padding: 8px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.ar-tk-foot b { color: var(--text); font-weight: 600; }
+.ar-before { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.ar-before-x { display: inline-flex; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.ar-before-x:hover { color: var(--text); }
+.ar-before-x svg.icon { width: 11px; height: 11px; }
+.ar-task { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--accent); font-size: 12px; }
+.ar-task .spinner { width: 9px; height: 9px; }
+.ar-task svg.icon { width: 11px; height: 11px; }
+
+/* The device beside the Tasks (ar-screen.js): a phone's frame for its screen on the page's own ground. */
+.ar-screen { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--border); background: var(--bg); }
+.ar-screen .icon-button { width: 28px; min-width: 28px; height: 28px; }
+.ar-screen .icon-button svg.icon { width: 14px; height: 14px; }
+.ar-screen-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.ar-screen-state { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.ar-screen-state.is-running { color: var(--ok); }
+.ar-screen-state.is-starting { color: var(--accent); }
+.ar-device { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 20px 20px; }
+.ar-device-glass { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: min(100%, 640px);
+  aspect-ratio: 9 / 19.5; max-width: 100%; padding: 24px; border: 8px solid color-mix(in srgb, var(--text) 82%, var(--bg)); border-radius: 34px;
+  background: var(--bg); color: var(--muted); text-align: center; font-size: 12.5px; box-sizing: border-box; }
+.ar-device-glass svg.icon { width: 28px; height: 28px; opacity: 0.5; }
+.ar-device-glass p { margin: 0; max-width: 200px; }
+.arl-task { margin: 8px 0 2px; color: var(--accent); font-weight: 600; }
+
+/* The device picker (ar-devices.js): a quiet trigger in the bar's sentence, and a panel with My devices and a tab per
+   platform. Each platform has its tint (Android green, iOS violet, desktop graphite, web orange; My devices gold). */
+.ar-dp-trigger, .ar-dp-panel { --ar-dp-android: #1a7f5a; --ar-dp-ios: #8250df; --ar-dp-desktop: #57606a; --ar-dp-web: #bc4c00; --ar-dp-star: #bf8700; }
+@media (prefers-color-scheme: dark) {
+  .ar-dp-trigger, .ar-dp-panel { --ar-dp-android: #3dd68c; --ar-dp-ios: #a371f7; --ar-dp-desktop: #8d96a0; --ar-dp-web: #f0883e; --ar-dp-star: #e3b341; }
+}
+:is(.ar-dp-glyph, .ar-dp-tab, .ar-dp-head, .ar-dp-row)[data-platform="android"] { --ar-dp-tone: var(--ar-dp-android); }
+:is(.ar-dp-glyph, .ar-dp-tab, .ar-dp-head, .ar-dp-row)[data-platform="ios"] { --ar-dp-tone: var(--ar-dp-ios); }
+:is(.ar-dp-glyph, .ar-dp-tab, .ar-dp-head, .ar-dp-row)[data-platform="desktop"] { --ar-dp-tone: var(--ar-dp-desktop); }
+:is(.ar-dp-glyph, .ar-dp-tab, .ar-dp-head, .ar-dp-row)[data-platform="web"] { --ar-dp-tone: var(--ar-dp-web); }
+.ar-dp-tab[data-platform="mine"] { --ar-dp-tone: var(--ar-dp-star); }
+
+.ar-dp-trigger { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 340px; height: 28px; padding: 0 8px 0 4px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text); font-size: 13px; cursor: pointer; }
+.ar-dp-trigger:hover, .ar-dp-trigger.open { border-color: var(--border); background: var(--bg); }
+.ar-dp-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ar-dp-trigger .ar-dp-glyph { width: 20px; height: 20px; border-radius: 5px; }
+.ar-dp-trigger .ar-dp-glyph svg.icon { width: 13px; height: 13px; }
+.ar-dp-trigger .ar-dp-live { width: 8px; height: 8px; right: -3px; bottom: -3px; }
+.ar-dp-tname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ar-dp-tdetail { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ar-dp-trigger > svg.icon { width: 12px; height: 12px; color: var(--muted); transition: transform 0.15s; }
+.ar-dp-trigger.open > svg.icon { transform: rotate(180deg); }
+
+.ar-dp-panel { position: fixed; z-index: 55; display: flex; flex-direction: column; width: 440px; max-width: calc(100vw - 16px); overflow: hidden;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 13px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.06); transform-origin: top left; animation: ar-dp-in 120ms ease-out; }
+.ar-dp-panel.is-up { transform-origin: bottom left; }
+@media (prefers-color-scheme: dark) { .ar-dp-panel { box-shadow: 0 12px 32px rgba(1, 4, 9, 0.7), 0 0 0 1px rgba(1, 4, 9, 0.4); } }
+@keyframes ar-dp-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+/* While the listing is on its way: a thin stripe sweeping along the panel's top edge. */
+.ar-dp-panel.is-refreshing::before { content: ''; position: absolute; top: 0; left: 0; width: 30%; height: 2px; z-index: 2;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: ar-dp-sweep 1.2s ease-in-out infinite; }
+@keyframes ar-dp-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+.ar-dp-search { position: relative; padding: 10px 10px 8px; }
+.ar-dp-search svg.icon { position: absolute; left: 20px; top: 18px; width: 15px; height: 15px; color: var(--muted); }
+.ar-dp-search input { width: 100%; height: 32px; padding: 0 10px 0 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); }
+.ar-dp-search input:focus { outline: none; border-color: var(--accent); background: var(--bg); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.ar-dp-tabs { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.ar-dp-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border: 0; background: none;
+  color: var(--muted); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ar-dp-tab svg.icon { width: 14px; height: 14px; color: var(--ar-dp-tone); }
+.ar-dp-tab[data-platform="mine"] svg.icon { fill: currentColor; }
+.ar-dp-tab:hover, .ar-dp-tab[aria-selected="true"] { color: var(--text); }
+.ar-dp-tab[aria-selected="true"]::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ar-dp-tone); }
+.ar-dp-tabs.is-searching .ar-dp-tab::after { opacity: 0; }
+.ar-dp-count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--bg-strong); color: var(--muted);
+  font-size: 11px; font-weight: 500; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.ar-dp-list { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 8px; overscroll-behavior: contain; scroll-padding: 32px 0 4px; }
+.ar-dp-head { position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 10px 8px 4px; background: var(--bg);
+  color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.ar-dp-head svg.icon { width: 13px; height: 13px; color: var(--ar-dp-tone); }
+.ar-dp-fold { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; margin-top: 2px; padding: 0 8px; border: 0; border-radius: 6px;
+  background: none; color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.ar-dp-fold svg.icon { width: 12px; height: 12px; transform: rotate(-90deg); transition: transform 0.15s; }
+.ar-dp-fold[aria-expanded="true"] svg.icon { transform: none; }
+.ar-dp-fold.is-active { background: var(--bg-soft); color: var(--text); }
+.ar-dp-fold .ar-dp-count { margin-left: auto; }
+.ar-dp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+.ar-dp-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 6px 4px 8px; border-radius: 8px; cursor: pointer; }
+.ar-dp-row.is-active { background: var(--bg-soft); }
+.ar-dp-row.is-selected { background: var(--accent-soft); }
+.ar-dp-row.is-selected.is-active { background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+.ar-dp-row.is-selected::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--accent); }
+.ar-dp-row.is-missing { cursor: default; }
+.ar-dp-row.is-missing :is(.ar-dp-glyph, .ar-dp-text) { opacity: 0.55; }
+
+.ar-dp-glyph { position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+  color: var(--ar-dp-tone); background: color-mix(in srgb, var(--ar-dp-tone) 13%, transparent); }
+.ar-dp-glyph svg.icon { width: 18px; height: 18px; }
+.ar-dp-row.is-cold .ar-dp-glyph { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ar-dp-tone) 35%, var(--border)); }
+.ar-dp-live { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border: 2px solid var(--bg); border-radius: 50%; background: var(--ok); }
+.ar-dp-live::after { content: ''; position: absolute; inset: -2px; border: 2px solid var(--ok); border-radius: 50%; animation: ar-dp-ping 2.4s ease-out infinite; }
+@keyframes ar-dp-ping { 0% { transform: scale(0.6); opacity: 0.6; } 70%, 100% { transform: scale(2); opacity: 0; } }
+
+.ar-dp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.ar-dp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ar-dp-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.ar-dp-state { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.ar-dp-state.is-up { color: var(--ok); font-weight: 500; }
+.ar-dp-state svg.icon { width: 12px; height: 12px; }
+.ar-dp-state.is-boot { display: none; }
+.ar-dp-row:is(.is-active, .is-selected) .ar-dp-state.is-boot { display: inline-flex; }
+
+.ar-dp-pin { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+.ar-dp-row:is(:hover, .is-active) .ar-dp-pin, .ar-dp-pin.is-pinned { opacity: 1; }
+.ar-dp-panel[data-tab="mine"] .ar-dp-row:not(:hover, .is-active) .ar-dp-pin { opacity: 0; }
+.ar-dp-pin:hover { background: var(--bg-strong); color: var(--text); }
+.ar-dp-pin svg.icon { width: 15px; height: 15px; }
+.ar-dp-pin.is-pinned { color: var(--ar-dp-star); }
+.ar-dp-pin.is-pinned svg.icon { fill: currentColor; }
+.ar-dp-pin.is-pop svg.icon { animation: ar-dp-pop 240ms ease-out; }
+@keyframes ar-dp-pop { 40% { transform: scale(1.35) rotate(-12deg); } }
+.ar-dp-more { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+.ar-dp-row:is(:hover, .is-active) .ar-dp-more, .ar-dp-more.open, .ar-dp-more:disabled { opacity: 1; }
+.ar-dp-more:hover:not(:disabled), .ar-dp-more.open { background: var(--bg-strong); color: var(--text); }
+.ar-dp-more:disabled { cursor: default; opacity: 0.4; }
+.ar-dp-more svg.icon { width: 15px; height: 15px; }
+.ar-dp-state.is-doing { color: var(--accent); font-weight: 500; }
+.ar-dp-state.is-doing .spinner { width: 10px; height: 10px; }
+.ar-dp-check { flex: none; display: grid; place-items: center; width: 16px; color: var(--accent); }
+.ar-dp-check svg.icon { width: 15px; height: 15px; stroke-width: 2.4; }
+
+.ar-dp-welcome { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 28px 12px; text-align: center; }
+.ar-dp-welcome strong { font-size: 14px; font-weight: 600; }
+.ar-dp-welcome p { margin: 0; max-width: 300px; color: var(--muted); }
+.ar-dp-fan { display: flex; align-items: flex-end; margin-bottom: 10px; }
+.ar-dp-fan .ar-dp-glyph { width: 40px; height: 40px; margin: 0 -3px; border-radius: 10px; box-shadow: 0 0 0 3px var(--bg); background: color-mix(in srgb, var(--ar-dp-tone) 16%, var(--bg)); }
+.ar-dp-fan .ar-dp-glyph svg.icon { width: 24px; height: 24px; }
+.ar-dp-fan > :first-child { transform: rotate(-9deg) translateY(2px); }
+.ar-dp-fan > :nth-child(2) { z-index: 1; transform: translateY(-4px); }
+.ar-dp-fan > :last-child { transform: rotate(9deg) translateY(2px); }
+.ar-dp-note { padding: 28px 16px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+.ar-dp-skel { display: flex; flex-direction: column; gap: 14px; padding: 14px 10px; }
+
+.ar-dp-foot { display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 12px; border-top: 1px solid var(--border);
+  background: var(--bg-soft); color: var(--muted); font-size: 11.5px; }
+.ar-dp-foot kbd { margin-right: 4px; padding: 0 4px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
+  background: var(--bg); color: var(--text); font: 11px/16px var(--mono); }
+.ar-dp-foot .icon-button { width: 26px; min-width: 26px; height: 26px; margin-left: auto; }
+.ar-dp-foot .icon-button svg.icon { width: 14px; height: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-track > .is-now, .ar-step.is-now .ar-step-dot, .ar-panel { animation: none; }
+  .ar-dp-panel, .ar-dp-panel.is-refreshing::before, .ar-dp-live::after, .ar-dp-pin.is-pop svg.icon { animation: none; }
+  .ar-dp-trigger > svg.icon, .ar-dp-fold svg.icon { transition: none; }
+}
