@@ -81,7 +81,7 @@
     const problem = T.mine.state.value.data?.problem;
     return html`<span class="mt-tab">
       <span class="mt-tab-state">${row ? html`<${T.StateChips} state=${row.state} old=${Boolean(problem)} />` : null}${problem ? html`<${Icon} name="cloud-off" />` : null}</span>
-      <span class="mt-tab-next">${row ? html`<${T.NextStep} row=${row} />` : null}</span>
+      <span class="mt-tab-next">${T.sheet(ticket).unsaved.value ? html`<span class="mt-next" data-not-saved>Text not saved</span>` : row ? html`<${T.NextStep} row=${row} />` : null}</span>
       <span class="mt-tab-title"><em>#${ticket.iid}</em> ${ticket.title}</span></span>`;
   }
 

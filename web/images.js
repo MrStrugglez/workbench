@@ -50,15 +50,15 @@
   function add(textarea, files) {
     const images = [...files].filter((file) => file.type.startsWith('image/'));
     for (const file of images) {
-      const item = { id: null, preview: URL.createObjectURL(file), name: file.name || 'Screenshot' };
+      const item = { id: null, preview: URL.createObjectURL(file), name: file.name || 'Screenshot', textarea };
       item.upload = shrink(file)
         .then((dataUrl) => WB.api('/api/images', { dataUrl }))
         .then((saved) => { item.id = saved.id; })
         .catch((error) => {
-          remove(textarea, item);
+          remove(item.textarea, item);
           WB.toast(WB.esc(error.message), 'error');
         })
-        .finally(() => render(textarea));
+        .finally(() => { if (item.textarea) render(item.textarea); });
       listOf(textarea).push(item);
     }
     render(textarea);
@@ -66,6 +66,8 @@
   }
 
   function remove(textarea, item) {
+    item.failed = true;
+    if (!textarea) return;
     const list = listOf(textarea);
     const index = list.indexOf(item);
     if (index >= 0) list.splice(index, 1);
@@ -164,6 +166,25 @@
       listOf(textarea).splice(0).forEach((item) => URL.revokeObjectURL(item.preview));
       render(textarea);
     },
+    // Takes them out of the box, uploads and all, to send or to keep for later: idsOf(items) waits for the uploads, give puts them (back) in one.
+    take(textarea) {
+      const items = listOf(textarea).splice(0);
+      items.forEach((item) => { item.textarea = null; });
+      if (items.length) render(textarea);
+      return items;
+    },
+    give(textarea, items) {
+      const left = items.filter((item) => !item.failed);
+      left.forEach((item) => { item.textarea = textarea; });
+      listOf(textarea).push(...left);
+      if (left.length) render(textarea);
+    },
+    async idsOf(items) {
+      await Promise.all(items.map((item) => item.upload));
+      return items.filter((item) => item.id).map((item) => item.id);
+    },
+    // Images uploaded before.
+    made: (ids) => ids.map((id) => ({ id, preview: url(id), name: 'Image', upload: Promise.resolve(), textarea: null })),
     html: (ids) => (ids?.length ? `<div class="markdown shots">${ids.map((id) => `<img src="${url(id)}" alt="Image" loading="lazy">`).join('')}</div>` : ''),
     // The same, as a component: <${WB.images.Shots} ids=${ids} />.
     Shots: ({ ids }) => (ids?.length ? html`<div class="markdown shots">${ids.map((id) => html`<img src=${url(id)} alt="Image" loading="lazy" key=${id} />`)}</div>` : null),

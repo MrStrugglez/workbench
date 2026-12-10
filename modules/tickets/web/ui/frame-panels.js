@@ -1,8 +1,8 @@
-// The new ticket page's own tabs but My tickets: the ticket, Git and Tokens. The ticket's and Git's screens hold what the old page
-// had until their phase builds them (docs/ticket-revamp/plan.md).
+// The new ticket page's own tabs but My tickets: the ticket, Git and Tokens. Git's screen holds what the old page
+// had until its phase builds it (docs/ticket-revamp/plan.md).
 
 (() => {
-  const { html, useEffect, useResource, Loaded, Html, Icon, GitLabLink } = WB.ui;
+  const { html, useEffect, useResource, Loaded } = WB.ui;
   const T = WB.tickets;
   if (!T.newPage) return;
   const F = T.frame;
@@ -12,21 +12,8 @@
 
   // The ticket
 
-  function TicketScreen({ ticket }) {
-    return html`<article class="tf-page">
-      <div class="tf-crumb">${ticket.project}</div>
-      <div class="tf-head"><h1>${ticket.title}</h1><${GitLabLink} href=${ticket.webUrl} name=${`#${ticket.iid}`} /></div>
-      <${T.StateLine} ticket=${ticket} />
-      <div class="tf-acts"><${Html} tag="span" class="ws-fills" html=${ticket.labels.map(WB.labelChip).join('')} /><span class="spacer"></span>
-        <button type="button" class="button small" onClick=${() => T.run('testing')}>Testing steps</button>
-        <button type="button" class="button small" data-close onClick=${() => T.run('close')}>Close ticket</button></div>
-      <${T.HandOver} ticket=${ticket} />
-      <${T.TicketText} ticket=${ticket} />
-    </article>`;
-  }
-
   WB.fill('ticket.panels', {
-    id: 'ticket', order: 10, label: 'Ticket', press: 'i', always: true, was: ['ticket'], screen: TicketScreen, tab: T.TicketTab, useTab: T.useTicketTab,
+    id: 'ticket', order: 10, label: 'Ticket', press: 'i', always: true, was: ['ticket'], plain: true, screen: T.TicketPage, tab: T.TicketTab, useTab: T.useTicketTab,
   });
 
   // Git

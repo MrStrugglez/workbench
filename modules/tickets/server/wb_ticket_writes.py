@@ -82,25 +82,47 @@ def testing_steps(app, project_id, iid):
 
 
 def testing_draft(app, body):
-    """Testing steps from the ticket, its MR and the branch's changes, in one small request with no tools."""
+    """Testing steps from the ticket, its MR and the branch's changes, in one small request with no tools. `description`: the ticket's
+    text as it is on the page, when that isn't saved yet."""
     project_id, iid = ticket_ids(body)
     ticket = the_tickets(app).ticket(project_id, iid)
     workspace = the_tickets(app).locate(project_id, iid)
-    repo, commits, patch = workspace['repo'], [], ''
-    if repo and (workspace.get('localBranch') or workspace.get('remoteBranch')):
-        head = workspace['branch'] if workspace['localBranch'] else f"origin/{workspace['branch']}"
-        base = wb_git.merge_base(repo, wb_git.target_ref(repo, workspace['target']), head)
-        if base:
-            commits = [c['subject'] for c in wb_git.commits_between(repo, base, head)]
-            patch = wb_testing.trimmed_patch(wb_git.git(repo, 'diff', '--no-color', base, head, check=False))
-    description = clean_description(wb_testing.without_steps(ticket['description']))[:TICKET_CONTEXT_LIMIT]
-    prompt = wb_testing.prompt({**ticket, 'description': description}, (workspace['mr'] or {}).get('description'),
+    commits, patch = changes_of(workspace)
+    description = clean_description(wb_testing.without_steps(body.get('description', ticket['description'])))[:TICKET_CONTEXT_LIMIT]
+    prompt = wb_testing.prompt({**ticket, 'description': description}, (workspace['mr'] or workspace['merged'] or {}).get('description'),
                                commits, patch)
-    reply = one_shot(prompt, workspace['folder'] or repo or app.service('repos').spare_folder(), 'sonnet', 'the testing steps')
+    reply = one_shot(prompt, workspace['folder'] or workspace['repo'] or app.service('repos').spare_folder(), 'sonnet', 'the testing steps')
     steps = wb_testing.section(reply)
     if not steps:
         raise Conflict(f'Claude answered with something other than testing steps: {reply[:300]}')
     return {'steps': steps, 'fromChanges': bool(patch)}
+
+
+def changes_of(workspace):
+    """The subjects of the branch's own commits, and its diff as drafts are made from; nothing without a branch."""
+    repo, (base, head) = workspace['repo'], ends_of(workspace)
+    if not base:
+        return [], ''
+    return ([commit['subject'] for commit in wb_git.commits_between(repo, base, head)],
+            wb_testing.trimmed_patch(wb_git.git(repo, 'diff', '--no-color', base, head, check=False)))
+
+
+def ends_of(workspace):
+    """Where the ticket's own changes start and end. Once merged its branch is no different from the target, so then they're the merged
+    request's, where this clone has those commits."""
+    repo, merged = workspace['repo'], workspace.get('merged')
+    if repo and merged:
+        try:
+            refs = wb_gitlab.merge_request_ends(merged['projectId'], merged['iid'], final=True)
+        except wb_gitlab.GitLabError:
+            refs = {}
+        found = [refs.get(name) for name in ('base_sha', 'head_sha')]
+        if all(found) and all(wb_git.rev(repo, commit) for commit in found):
+            return found
+    if not repo or not (workspace.get('localBranch') or workspace.get('remoteBranch')):
+        return None, None
+    head = workspace['branch'] if workspace['localBranch'] else f"origin/{workspace['branch']}"
+    return wb_git.merge_base(repo, wb_git.target_ref(repo, workspace['target']), head), head
 
 
 def testing_save(app, body):

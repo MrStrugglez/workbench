@@ -140,6 +140,7 @@ def answers(paths):
                       graphql_mr(mrs[14][0], reviewers=[(LENA, 'UNREVIEWED', False)])])]
     special += [{'match': rf'issues/{iid}/related_merge_requests', 'out': found} for iid, found in mrs.items()]
     special += [{'match': rf'-X GET projects/101/issues/{one["iid"]}$', 'out': one} for one in issues]
+    special.append({'match': r'-X GET projects/\d+/issues/\d+/(notes|resource_\w+_events)\?', 'out': []})
     special += [{'match': r'(?s)graphql.*mergeabilityChecks', 'out': {'data': {'project': {'mergeRequest': health}}}},
                 {'match': r'pipelines/900/jobs', 'out': jobs}, {'match': r'pipelines/900/bridges', 'out': []}, {'match': r'pipelines/900$', 'out': run},
                 {'match': rf'pipelines\?ref={BRANCH}', 'out': [run]}, {'match': r'pipelines\?ref=', 'out': []}]

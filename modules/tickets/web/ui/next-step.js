@@ -1,8 +1,8 @@
 // A ticket's state and next step, drawn alike wherever they show (docs/ticket-revamp/specs/my-tickets.md): StateChips, NextStep,
-// Running, Found (typed words marked), and on the ticket's screen StateLine, whose next step is a button, and HandOver.
+// Running, Found (typed words marked), and on the ticket's screen StateLine, whose next step is a button.
 
 (() => {
-  const { html, useMemo, Html, Icon, PublicButton } = WB.ui;
+  const { html, useMemo, Html, Icon } = WB.ui;
   const T = WB.tickets;
   if (!T.newPage) return;
   const F = T.frame;
@@ -37,29 +37,30 @@
 
   const focusOn = (find) => requestAnimationFrame(() => find()?.focus());
 
-  // A chat that isn't on screen yet takes a moment to show its question.
+  // A chat that isn't on screen yet takes a moment to show its question, or how to start the ticket.
   const LOOKS = 20;
   const LOOK_MS = 100;
   const question = () => [...document.querySelectorAll('#chat .permission')].reverse()
     .map((card) => card.querySelector('.q-option, .permission-actions button:not(:disabled)')).find(Boolean);
-  function focusQuestion(left = LOOKS) {
-    const found = question();
+  const startButton = () => document.querySelector('#chat [data-handoff]');
+  function focusOnceThere(find, left = LOOKS) {
+    const found = find();
     if (found || !left) (found || WB.$('chat-input')).focus();
-    else setTimeout(focusQuestion, LOOK_MS, left - 1);
+    else setTimeout(focusOnceThere, LOOK_MS, find, left - 1);
   }
 
   function toChat(key) {
     F.close();
     const chat = T.chats.peek().find((each) => each.ticket === key && each.waiting > 0);
     WB.openChat({ key, chatId: chat?.id });
-    if (chat) requestAnimationFrame(() => focusQuestion());
+    if (chat) requestAnimationFrame(() => focusOnceThere(question));
     else focusOn(() => WB.$('chat-input'));
   }
 
   function toStart(key) {
     F.close();
     WB.openChat({ key });
-    focusOn(() => document.querySelector('[data-handoff]') || WB.$('chat-input'));
+    requestAnimationFrame(() => focusOnceThere(startButton));
   }
 
   const OPENS = {
@@ -83,21 +84,5 @@
       <button type="button" class="mt-step" disabled=${!row.next.lines.length} data-line=${more(row) ? lines(row).join('\n') : null} onClick=${() => T.openNext(row)}><${NextStep} row=${row} /></button></div>`;
   }
 
-  // The card's move to testing: only for a merged ticket that isn't there yet.
-  function HandOver({ ticket }) {
-    const row = T.mineRow(WB.ticketKey(ticket));
-    if (!row?.next.lines.some((line) => line.kind === 'hand')) return null;
-    const problem = T.mine.state.value.data?.problem;
-    const hand = async () => {
-      const [answer] = await T.hand([row.key]).catch((error) => WB.reloadTickets().then(() => { throw error; }));
-      if (!answer.moved) throw new Error(answer.why);
-      await WB.reloadTickets();
-    };
-    return html`<section class="mt-hand-over"><h2>Ready for testing?</h2>
-      <p>It’s merged, but its card is ${row.column ? html`still in <b>${row.column}</b>` : 'in no column'}. This moves it to <b>${row.columns?.testing}</b>, where the testers look.</p>
-      <div><${PublicButton} task=${hand} busy="Handing it over…" done=${`#${row.iid} handed to testing`} error="below" disabled=${Boolean(problem)} data-hand>Hand it to testing<//>
-        <span class="muted">${problem ? 'Can’t reach GitLab now.' : row.hasSteps ? '' : 'No testing steps yet.'}</span></div></section>`;
-  }
-
-  Object.assign(T, { StateChips, GloopDot, NextStep, Running, Found, StateLine, HandOver, Columns: () => html`<${Icon} name="columns" />` });
+  Object.assign(T, { StateChips, GloopDot, NextStep, Running, Found, StateLine, Columns: () => html`<${Icon} name="columns" />` });
 })();

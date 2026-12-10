@@ -30,6 +30,12 @@ class ShapeTest(unittest.TestCase):
         self.assertEqual(health['reviewers'], [{'name': 'Robert', 'state': 'requested_changes', 'approved': False}])
         self.assertEqual((health['mr']['iid'], health['pipeline'], health['behind']), (169, 'failed', True))
 
+    def test_without_commits_it_doesnt_conflict_nor_right_after_the_first(self):
+        empty = {**NODE, 'webUrl': 'https://gitlab.example/group/app/-/merge_requests/88', 'commitCount': 0, 'detailedMergeStatus': 'COMMITS_STATUS'}
+        for node, status in ((empty, 'commits_status'), ({**empty, 'commitCount': 1, 'detailedMergeStatus': 'CONFLICT'}, 'checking')):
+            health = wb_mr_health.shape(node)
+            self.assertEqual((health['conflicts'], health['status'], [check['id'] for check in health['checks']]), (False, status, ['draft_status']))
+
 
 class HealthTest(unittest.TestCase):
     def ask(self, ticket):

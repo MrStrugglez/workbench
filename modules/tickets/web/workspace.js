@@ -159,8 +159,6 @@
     <//>`;
   }
 
-  T.TicketText = TicketTab;
-
   // GitLab's images wait in data-src (so nothing loads before it's shown); links outside the page open in a new tab.
   function Description({ html: text }) {
     const box = useRef(null);

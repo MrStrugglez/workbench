@@ -116,11 +116,10 @@ Never: restart or stop the server, touch `data/`, or write to the user's GitLab 
 - **Git can lose work.** Hence a phase of its own for the dangerous half, tests first.
 - **Two pages over one server** in phases 3 and 4. Both use the same rules.
 - **Tight at 1512:** only comfortable with the rail collapsed.
-- **Untested on the user's GitLab:** an MR without commits.
 
 ## Trying things on GitLab
 
-Only in the Syncfusion fork (`olp/syncfusion_flutter_pdfviewer`), which the user allowed on 2026-12-10, "just don't mess with develop or the state of our code":
+Only in the Syncfusion fork (`optimi-operations/optimi-app/syncfusion_flutter_pdfviewer`), which the user allowed on 2026-12-10, "just don't mess with develop or the state of our code":
 
 - Both the source and the target are throwaway branches named `workbench-test-…`, made from develop. Never a merge request into develop or master, never a push to either.
 - No colleague is assigned, asked or mentioned. Project settings, tickets and the board stay as they are.

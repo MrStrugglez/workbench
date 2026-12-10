@@ -68,7 +68,7 @@ def your_lines(ticket, mr, me):
     if mr and not mr['details']:
         found.append(None)
     elif mr and yours:
-        found += [merge_line(ticket, mr, 'conflicts', mr['conflicts'], 'Conflicts with'),
+        found += [merge_line(ticket, mr, 'conflicts', mr['conflicts'] and mr.get('commits') != 0, 'Conflicts with'),
                   merge_line(ticket, mr, 'behind', mr['needsRebase'], 'Behind') if mr['needsRebase'] else False,
                   pipeline_line(ticket, mr), changes_line(ticket, mr, me)]
     if mr and mr['details']:

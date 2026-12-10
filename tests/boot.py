@@ -40,7 +40,8 @@ class BootedServer:
             json.dump(self.config, file)
         self.port = free_port()
         self.log = open(os.path.join(self.folder.name, 'server.out'), 'w+', encoding='utf-8')
-        env = dict(os.environ, HOME=home, WORKBENCH_OFFLINE='1', **self.env)
+        # A stand-in can outlive the server for a moment: writing bytecode into this home would keep it from being removed.
+        env = dict(os.environ, HOME=home, WORKBENCH_OFFLINE='1', PYTHONDONTWRITEBYTECODE='1', **self.env)
         env.pop('GLAB_CONFIG_DIR', None)
         self.process = subprocess.Popen([sys.executable, '-I', SERVER, 'serve', str(self.port), self.data], env=env,
                                         stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)

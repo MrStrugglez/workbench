@@ -44,9 +44,9 @@ class Worktrees:
         fetch_for(repo, branch, base)
         wb_git.switch_branch(repo, branch, base)
 
-    def open(self, repo, iid, branch, base):
+    def open(self, repo, iid, branch, base, fetch=True):
         """The ticket's worktree with the branch checked out: the one it has (checked out again if it was lent out), or
-        a new one. Returns (its folder, whether it's new)."""
+        a new one. Returns (its folder, whether it's new). fetch=False: the branch is here already."""
         path = self.path(repo, iid)
         mine = next((w for w in wb_worktrees.listing(repo) if w['path'] == path), None)
         if mine:
@@ -57,7 +57,8 @@ class Worktrees:
             return path, False
         if os.path.exists(path):
             raise Conflict(f'{path} is in the way of the ticket\'s worktree: move or delete it first.')
-        fetch_for(repo, branch, base)
+        if fetch:
+            fetch_for(repo, branch, base)
         wb_worktrees.create(repo, path, branch, base)
         self.repos().forget(worktrees_only=True)
         return path, True

@@ -44,12 +44,12 @@
   }
 
   function unfinished(desk) {
-    const box = T.kept(desk.key, 'comment on');
-    const words = T.kept(desk.key, 'comment', NO_WORDS);
-    const replies = T.kept(desk.key, 'replies', {});
+    const box = T.keptWords(desk.key, 'comment on');
+    const words = T.keptWords(desk.key, 'comment', NO_WORDS);
+    const replies = T.keptWords(desk.key, 'replies', {});
     const without = (all, id) => Object.fromEntries(Object.entries(all).filter(([each]) => each !== id));
     return {
-      box, words, replies, note: T.kept(desk.key, 'overall note', ''),
+      box, words, replies, note: T.keptWords(desk.key, 'overall note', ''),
       boxSeen: signal(false),
       isWritten: () => Boolean(box.value) && hasWords(words.value),
       write: (change) => { words.value = { ...words.peek(), ...change }; },

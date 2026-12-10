@@ -3,7 +3,9 @@
 // chat keeps streaming while you look elsewhere.
 
 (() => {
+  const { html } = WB.ui;
   const layout = () => document.querySelector('[data-pane="tickets"]');
+  const T = WB.tickets;
   const isTicketKey = (key) => /^\d+-\d+$/.test(key || '');
 
   function context(chatId) {
@@ -25,6 +27,18 @@
     return folder && folder !== ws.folder ? movedAway(ws, folder) : null;
   }
 
+  // The new page starts the ticket in the chat's own place (ui/start-welcome.js), so nothing there waits for Start work.
+  function newPageBlocker(chatId) {
+    const ticket = WB.selectedTicket();
+    const ws = WB.state.workspace;
+    const stage = ticket && T.starting.stageOf(ticket);
+    if (!ws || !stage || stage === 'starting') return null;
+    if (stage !== 'new') return blocker(chatId);
+    if (!chatId) return null;
+    return ws.merged ? { text: `#${ticket.iid} is merged, and its branch isn’t checked out any more.`, action: 'new-chat', label: 'Start more work' }
+      : { text: 'This chat’s branch is gone.', action: 'new-chat', label: 'Start again' };
+  }
+
   function movedAway(ws, folder) {
     if (ws.place === 'clone' && folder === ws.worktree?.path) {
       return { text: 'The branch is in your clone, so this chat waits until you hand it back.', action: 'worktree-open', label: 'Hand back to Claude' };
@@ -35,6 +49,7 @@
 
   // Handing the whole ticket over: the skill the ticket's chats load from the tickets module's plugin.
   const HANDOFF = '/handle-ticket';
+  T.HANDOFF = HANDOFF;
 
   function empty() {
     const ticket = WB.selectedTicket();
@@ -67,13 +82,30 @@
 
   document.addEventListener('click', (event) => {
     const button = event.target.closest?.('[data-handoff]');
-    if (button) handOver(button);
+    if (button && !T.newPage) handOver(button);
   });
 
   async function start(message) {
     const { chatId } = await WB.api('/api/chat/new', WB.ticketBody(WB.selectedTicket(), message));
     return chatId;
   }
+
+  // On the new page your own words start the ticket too; its chat comes when there's a folder to work in ('chat-started').
+  async function startHere(message) {
+    const ticket = WB.selectedTicket();
+    const stage = T.starting.stageOf(ticket);
+    if (stage === 'starting') throw new Error('It’s still being started. Your message stays here until you send it again.');
+    if (stage !== 'new') return start(message);
+    await T.starting.begin(ticket, 'own', message);
+    return null;
+  }
+
+  const startsIt = (chatId) => !chatId && WB.selectedTicket() && T.starting.stageOf(WB.selectedTicket()) === 'new';
+  const onNewPage = {
+    blocker: newPageBlocker, start: startHere, Welcome: () => html`<${T.StartWelcome} />`, Above: ({ chatId }) => html`<${T.StartAbove} chatId=${chatId} />`,
+    placeholder: (found) => (startsIt(WB.activeChatId()) ? 'Or start with your own words' : `Message Claude about ${found.label}`),
+    sendLine: (chatId) => (startsIt(chatId) ? T.startWords.ownLine(T.starting.how(WB.selectedTicket())) : null),
+  };
 
   function open(key) {
     if (WB.tickets.address.read(location.hash)?.key !== key) location.hash = WB.tickets.address.write(key, '');
@@ -94,7 +126,13 @@
     },
     sent: () => WB.togglePanel('chat', false),
     doneTitle: () => WB.selectedTicket()?.title || '',
+    ...(T.newPage ? onNewPage : {}),
   });
+
+  // The hand-over's message is a command; on the new page it reads as what you asked.
+  if (T.newPage) {
+    WB.fill('chat.userText', { id: 'hand-over', order: -10, html: (text) => (text === HANDOFF ? 'Handle this ticket.' : null) });
+  }
 
   WB.fill('palette.actions', {
     id: 'new-ticket-chat', order: 20,

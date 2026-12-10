@@ -151,6 +151,7 @@
   const isAtBottom = (element) => element.scrollHeight - element.scrollTop - element.clientHeight <= FOLLOW_SLACK_PX;
 
   function followIfFollowing() {
+    if (panel.log.shown.peek() === 'empty') return;  // a welcome is read from its top
     if (panel.following) log().scrollTop = log().scrollHeight;
   }
 
@@ -186,6 +187,19 @@
   function Empty() {
     panel.tick.value;
     const key = panel.context().key;
+    const Welcome = panel.place()?.Welcome;
+    if (Welcome) return html`<${Above} /><${Welcome} key=${key} />`;
+    return html`<${Above} /><${Words} key=${`${WB.chatScope} ${key}`} />`;
+  }
+
+  // What the place draws over the messages, if it does.
+  function Above({ chatId = null }) {
+    const Part = panel.place()?.Above;
+    return Part ? html`<${Part} key=${panel.context().key} chatId=${chatId} />` : null;
+  }
+
+  function Words() {
+    const key = panel.context().key;
     const made = useMemo(() => panel.ask('empty') || '<div class="chat-empty"><p><strong>No chat yet.</strong></p></div>', [WB.chatScope, key]);
     return html`<${Html} class="chat-part" html=${made} />`;
   }
@@ -203,7 +217,7 @@
     });
     if (shown === 'empty') return html`<${Empty} />`;
     if (shown === 'cleared') return null;
-    if (replaying && !list.length) return html`<${Skeleton} kind="text" />`;
+    if (replaying && !list.length) return html`<${Above} chatId=${id} /><${Skeleton} kind="text" />`;
     let latest = null;
     for (let index = list.length - 1; index >= 0; index -= 1) {
       if (list[index].kind === 'user') {
@@ -211,7 +225,7 @@
         break;
       }
     }
-    return html`${list.map((entry) => html`<${Entry} key=${entry.key} entry=${entry} latest=${entry.key === latest} />`)}<${Live} />`;
+    return html`<${Above} chatId=${id} />${list.map((entry) => html`<${Entry} key=${entry.key} entry=${entry} latest=${entry.key === latest} />`)}<${Live} />`;
   }
 
   panel.parts = { ...panel.parts, Log, ToolInput, showsInput };

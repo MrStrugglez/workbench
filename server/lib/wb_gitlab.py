@@ -11,6 +11,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote, unquote
 
+from wb_mr_conflicts import judged
+
 GLAB_CANDIDATES = ('glab', '/opt/homebrew/bin/glab', '/usr/local/bin/glab')
 GLAB_TIMEOUT_SECONDS = 60
 # With WORKBENCH_OFFLINE=1 (the boot tests) a stand-in glab answers from fixtures, so nothing reaches GitLab.
@@ -231,6 +233,13 @@ def put_tickets(value):
         _tickets.update(at=time.time(), value=value)
 
 
+def note_ticket(project_id, iid, **changes):
+    """What a write just made of a ticket, put in the list at once: the next refresh asks GitLab."""
+    with _lock:
+        if _tickets['value'] is not None:
+            _tickets['value'] = [{**ticket, **changes} if (ticket['projectId'], ticket['iid']) == (project_id, iid) else ticket for ticket in _tickets['value']]
+
+
 def forget_tickets():
     with _lock:
         _tickets['value'] = None
@@ -256,6 +265,9 @@ def ticket_summary(issue, merge_requests):
 
 def merge_request_summary(mr, pipelines):
     pipeline = pipelines.get((mr.get('project_id'), mr.get('iid')))
+    status = mr.get('detailed_merge_status')
+    if mr.get('state') == 'opened':
+        _, status = judged(('list', mr.get('project_id'), mr.get('iid')), mr.get('has_conflicts'), status, mr.get('sha'))
     return {
         'projectId': mr.get('project_id'),
         'iid': mr.get('iid'),
@@ -267,7 +279,7 @@ def merge_request_summary(mr, pipelines):
         'webUrl': mr.get('web_url'),
         'pipeline': pipeline,
         # What stops it merging, in GitLab's words (conflict, not_approved, mergeable…): the first check that fails.
-        'mergeStatus': 'conflict' if mr.get('has_conflicts') and mr.get('state') == 'opened' else mr.get('detailed_merge_status'),
+        'mergeStatus': status,
         'description': mr.get('description') or '',
         'mergedAt': mr.get('merged_at'),
         # Whose it is: its author and assignees.
@@ -310,12 +322,15 @@ def ticket_description_html(project_id, iid):
     and other links are made absolute."""
     issue = api(f'projects/{project_id}/issues/{iid}')
     project = (issue.get('references') or {}).get('full', '').rsplit('#', 1)[0]
-    rendered = api('markdown', {'text': issue.get('description') or '', 'gfm': 'true', 'project': project}, method='POST')
-    html = rendered.get('html') or ''
+    return {'html': markdown_html(project_id, project, issue.get('description') or '')}
+
+
+def markdown_html(project_id, project, text):
+    """Markdown as GitLab draws it in the project."""
+    html = api('markdown', {'text': text, 'gfm': 'true', 'project': project}, method='POST').get('html') or ''
     html = re.sub(r'<img([^>]*?) src="data:[^"]*"([^>]*?) data-src="([^"]*)"', r'<img\1 src="\3"\2', html)
     html = localize_uploads(html, project_id)
-    html = re.sub(r'(src|href|data-src)="/(?!/|api/upload)', rf'\1="https://{host()}/', html)
-    return {'html': html}
+    return re.sub(r'(src|href|data-src)="/(?!/|api/upload)', rf'\1="https://{host()}/', html)
 
 
 def upload(project_id, secret, name):

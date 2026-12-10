@@ -205,7 +205,6 @@ With `look=1` it reads this Mac first (git and the parts' facts), without GitLab
 
 - Related MRs of a ticket without any MR of its own are asked again every 10 minutes, or a colleague's new one would never show.
 - Claude's "fixed" replies still resolve themselves, because the old page shares that code. `answered` counts the open ones.
-- "Text not saved" in the large tab waits for phase 4: nothing can be written on the ticket screen before.
 - The dropdown's footer also has a quiet "Old page" until the old page goes.
 - The Dashboard still works out its own stages; its rows change with its redesign. The palette shows state and next step from here on the new page. Notifications show neither.
 

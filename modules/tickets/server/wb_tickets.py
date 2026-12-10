@@ -24,6 +24,7 @@ class Tickets:
         self.app = app
         # Tickets that left your list (closed, given away) since the server started: a page still open on one goes on working.
         self.left = {}
+        self.chosen_branch = lambda repo, iid: None  # the name a start gave the ticket's branch, whatever it is (wb_starts)
 
     def repos(self):
         return self.app.service('repos')
@@ -178,14 +179,24 @@ class Tickets:
         starts[f'{repo}|{branch}'] = base
         self.app._save('started-from.json', starts)
 
-    @staticmethod
-    def branches_numbered(repo, iid):
-        """{name: ref} of the branches named <iid>-…, on this Mac (the ref used) or only in its copy of GitLab's."""
-        out = wb_git.git(repo, 'for-each-ref', '--format=%(refname)', f'refs/heads/{iid}-*', f'refs/remotes/origin/{iid}-*', check=False)
+    def forget_start(self, repo, branch):
+        starts = self.app._load('started-from.json')
+        if starts.pop(f'{repo}|{branch}', None):
+            self.app._save('started-from.json', starts)
+
+    def branches_numbered(self, repo, iid):
+        """{name: ref} of the branches named <iid>-… and the one a start chose (first), on this Mac (the ref used) or only in its copy of
+        GitLab's."""
+        chosen = self.chosen_branch(repo, iid)
+        names = [f'{iid}-*', *([chosen] if chosen else [])]
+        out = wb_git.git(repo, 'for-each-ref', '--format=%(refname)', *(f'refs/heads/{name}' for name in names),
+                         *(f'refs/remotes/origin/{name}' for name in names), check=False)
         found = {}
         for ref in out.split():
-            found.setdefault(re.sub(r'^refs/(heads|remotes/origin)/', '', ref), ref)
-        return found
+            name = re.sub(r'^refs/(heads|remotes/origin)/', '', ref)
+            if name == chosen or name.startswith(f'{iid}-'):  # git also gives <chosen>/…
+                found.setdefault(name, ref)
+        return {chosen: found.pop(chosen), **found} if chosen in found else found
 
     def existing_branch(self, repo, iid):
         return next(iter(self.branches_numbered(repo, iid)), None)
@@ -240,19 +251,23 @@ class Tickets:
 
     # Starting work
 
-    def start(self, body):
-        """Creates the ticket's branch (or picks up the one on GitLab) in its own worktree, or in the clone when
-        body['where'] is 'clone', and starts Claude on it when there's a first message. In a new worktree that message
-        waits for the clone's setup command."""
-        project_id, iid = int(body['projectId']), int(body['iid'])
-        ticket = self.ticket(project_id, iid)
-        repo = (body.get('repo') or '').strip() or self.repos().by_project().get(ticket['project'])
+    def remember_clone(self, ticket, repo):
+        """The folder, once it's a clone of the ticket's project; it's found from now on."""
         if not repo or not wb_git.is_repo(repo):
             raise Conflict('Pick the folder of a local clone of this project.')
         project = wb_git.remote_project(repo, wb_gitlab.host())
         if project != ticket['project']:
             raise Conflict(f"{repo} is a clone of {project or 'something else'}, not {ticket['project']}.")
         self.repos().remember(repo)
+        return repo
+
+    def start(self, body):
+        """Creates the ticket's branch (or picks up the one on GitLab) in its own worktree, or in the clone when
+        body['where'] is 'clone', and starts Claude on it when there's a first message. In a new worktree that message
+        waits for the clone's setup command."""
+        project_id, iid = int(body['projectId']), int(body['iid'])
+        ticket = self.ticket(project_id, iid)
+        repo = self.remember_clone(ticket, (body.get('repo') or '').strip() or self.repos().by_project().get(ticket['project']))
 
         branch = body['branch'].strip()
         base = (body.get('base') or '').strip()

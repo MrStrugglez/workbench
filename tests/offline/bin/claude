@@ -2,7 +2,8 @@
 """A stand-in for Claude Code, first in PATH for the ticket page's tests, so no chat and no draft ever reaches the real one.
 A chat answers each message after a moment: a review round with a reply to every comment it names, anything else with "Done.".
 Asked once (-p without stream-json), it prints a reply to a colleague. What it was sent is added to the file
-WORKBENCH_OFFLINE_CLAUDE names, a line of JSON each; the same file with `.slow` beside it holds how many seconds it thinks."""
+WORKBENCH_OFFLINE_CLAUDE names, a line of JSON each; the same file with `.slow` beside it holds how many seconds it thinks,
+and with `.answers` what it prints when asked once: [[a regex searched in the prompt, the answer, or null to fail]]."""
 
 import json
 import os
@@ -38,6 +39,15 @@ def answer(text):
     return 'I looked at each one.\n\n## Review replies\n' + '\n'.join(f'- {each}: fixed: Changed it, see the line.' for each in named.group(1).split(', '))
 
 
+def once(asked):
+    try:
+        with open(f'{LOG}.answers', encoding='utf-8') as file:
+            found = [words for match, words in json.load(file) if re.search(match, asked)]
+    except FileNotFoundError:
+        found = []
+    return found[0] if found else 'Good point: ten minutes is what support asked for.'
+
+
 def chat():
     say({'type': 'system', 'subtype': 'init', 'model': 'stand-in', 'permissionMode': 'default'})
     for line in sys.stdin:
@@ -56,9 +66,13 @@ def main(args):
     if 'stream-json' in args:
         chat()
     elif '-p' in args:
-        told('draft', sys.stdin.read())
+        asked = sys.stdin.read()
+        told('draft', asked)
         think()
-        print('Good point: ten minutes is what support asked for.')
+        words = once(asked)
+        if words is None:
+            sys.exit('Out of words')
+        print(words)
     else:
         print('0.0.0 (stand-in)')
 

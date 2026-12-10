@@ -1,6 +1,6 @@
 # Spec: the ticket's text
 
-GitLab's issue page, editable in place. Phase 4. The state and next step on it: `states.md`.
+GitLab's issue page, editable in place. Also the centre of a ticket without changes. Phase 4. The state and next step on it: `states.md`.
 
 ## Looks like
 
@@ -63,4 +63,16 @@ assignee, labels, milestone, due date, board column, merge request, project. All
 
 - Its Markdown is a few regular expressions: use `WB.markdown` or GitLab's HTML, as today.
 - Asking for a change only adds a placeholder line.
-- Open: does GitLab offer a safe way to refuse a save when the text changed meanwhile? Otherwise read again just before writing.
+
+## Built so, where the text above left it open
+
+- **Refusing a stale write:** GitLab's "Update an issue" takes `lock_version` from GitLab 19.7 on, and answers 409 when the title or description changed
+  since (docs.gitlab.com/api/issues). It covers only those two. The GitLab in use is 19.6, without it, so Workbench reads the ticket again just before writing; a
+  change in the moment between that read and the write can still be lost. Once GitLab gives a `lock_version`, it's sent, and a 409 reads and merges again.
+- A description is also cut at `#` headings, since the Testing section ends there too. Never inside code, HTML comments or `<details>`.
+- The board column has an Edit too, which the pictures don't: it's saved with the rest. Not on a project without a board.
+- "The whole description" shows only with two sections or more. The testing steps are always written by their own prompt, also from an email.
+- Stop drops the answer. The small request itself can't be cancelled, so it still runs to its end.
+- Merged: text that wasn't saved before the merge can still be saved or undone. Close saves unsaved text first, as handing over does.
+- Comment on GitLab is off while the box is empty.
+- When the first changes come while you're writing in the centre, the text moves to the ticket's own screen, with your box and cursor.

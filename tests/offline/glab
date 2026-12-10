@@ -4,13 +4,18 @@ reaches the network (or from the file WORKBENCH_OFFLINE_ANSWERS names: tests/tic
 first match wins. Anything without an answer fails the way glab does, so Workbench shows its usual error.
 
 With WORKBENCH_OFFLINE_THREADS, a file { "threads", "writes", "down" }, merge request !177's threads live in that file: replies,
-resolves and new comments change it, and each is added to `writes`. `down`: what every call fails with."""
+resolves and new comments change it, and each is added to `writes`. `down`: what every call fails with.
+With WORKBENCH_OFFLINE_ISSUES, tickets live in a file too: fake_issues.py beside this; with WORKBENCH_OFFLINE_STARTS, what starting one writes: fake_starts.py."""
 
 import fcntl
 import json
 import os
 import re
 import sys
+
+sys.dont_write_bytecode = True  # It would go in the test's throwaway folder while that's being removed.
+import fake_issues  # noqa: E402
+import fake_starts
 
 ANSWERS = os.environ.get('WORKBENCH_OFFLINE_ANSWERS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'answers.json')
 
@@ -78,8 +83,18 @@ def main(args):
         if theirs:
             sys.stdout.write(json.dumps(out))
             return 0
+    if fake_issues.FILE:
+        theirs, out = fake_issues.about(args, line)
+        if theirs:
+            sys.stdout.write(json.dumps(out))
+            return 0
     with open(ANSWERS, encoding='utf-8') as file:
         answers = json.load(file)
+    if fake_starts.FILE:
+        theirs, out = fake_starts.about(args, line, lambda: next(answer['out'] for answer in answers if re.search(answer['match'], line)))
+        if theirs:
+            sys.stdout.write(json.dumps(out))
+            return 0
     for answer in answers:
         if re.search(answer['match'], line):
             out = answer['out']

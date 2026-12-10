@@ -3,6 +3,7 @@
 //   ticket.panels: { id, order, label, press, screen, useTab({ ticket, ws }), beside?, size?, was? }: a tab and the screen it opens.
 //     useTab is a hook; it answers { fact, tone, detail, off, hidden, at }: the fact that matters and a detail (words or a vnode);
 //     tone ok | bad | busy | warn; off: why it can't open yet; at: when the facts were last known, while they can't be refreshed.
+//     plain: it's also the centre while that has nothing to show, and gets `covered` when another screen is over it.
 //     size: 'full' is as high as the page and scrolls its own columns, 'side' is narrow, at the right; else as high as its content.
 //   ticket.centre: { id, shows({ ticket, ws }), component, useBack({ ticket, ws }) → { label, where }, comments?(key, kind), was }: what's under the
 //     screens, when it has something to show; else the ticket's text. comments opens its comments where My tickets' next step leads:
@@ -47,20 +48,23 @@
     useEffect(() => { resource.load().catch((error) => WB.quiet(error, "reading the ticket's branch")); }, [resource]);
     useTold(key);
     const ws = state.data;
-    const panel = F.panel.value;
     const centre = F.centre();
     const shown = ws && centre?.shows({ ticket, ws }) ? centre : null;
+    const plain = shown || (!ws && state.status === 'failed') ? null : F.panels().find((each) => each.plain);
+    const panel = F.panel.value === plain ? null : F.panel.value;
+    useStaying(ticket, plain ? { known: Boolean(ws) } : null, Boolean(shown));
     T.useArriving(key, Boolean(ws) || state.status === 'failed');
     return html`<div class="tf">
       <nav class="tf-bar" aria-label="The ticket">
         <${T.ListTab} />
-        ${F.panels().map((each) => html`<${Boundary} key=${each.id} label=${`ticket.panels (${each.id})`}><${Tab} panel=${each} ticket=${ticket} ws=${ws} on=${panel === each} /><//>`)}
+        ${F.panels().map((each) => html`<${Boundary} key=${each.id} label=${`ticket.panels (${each.id})`}><${Tab} panel=${each} ticket=${ticket} ws=${ws} on=${panel ? panel === each : plain === each} /><//>`)}
       </nav>
       <div class="tf-work">
         ${state.stale ? html`<${StaleNote} at=${state.at} error=${state.error} retry=${() => resource.reload({ show: true })} />` : null}
         <div class=${`tf-centre${shown ? '' : ' tf-text'}`} tabindex="-1" inert=${Boolean(panel)}>
           <${Boundary} label=${`ticket.centre (${shown?.id || 'text'})`}>
-            ${shown ? html`<${shown.component} ticket=${ticket} ws=${ws} />` : html`<${Plain} ticket=${ticket} state=${state} resource=${resource} />`}
+            ${shown ? html`<${shown.component} ticket=${ticket} ws=${ws} />` : plain ? html`<${plain.screen} ticket=${ticket} ws=${ws} covered=${Boolean(panel)} />`
+              : html`<${ErrorPanel} error=${state.error} title="Couldn't read the ticket's branch" retry=${() => resource.reload({ show: true })} />`}
           <//>
         </div>
         ${panel ? html`<${Screen} key=${panel.id} panel=${panel} ticket=${ticket} ws=${ws} centre=${shown} />` : null}
@@ -68,12 +72,15 @@
     </div>`;
   }
 
-  // Without changes, the ticket's text is the centre.
-  function Plain({ ticket, state, resource }) {
-    if (!state.data && state.status === 'failed') {
-      return html`<${ErrorPanel} error=${state.error} title="Couldn't read the ticket's branch" retry=${() => resource.reload({ show: true })} />`;
-    }
-    return html`<${T.TicketText} ticket=${ticket} />`;
+  // With the first changes the centre becomes the diff. What you're writing then stays in sight, on the ticket's own screen.
+  // (While the branch is still being read the text is there too: then only if you're typing in it.)
+  function useStaying(ticket, plain, hasChanges) {
+    const before = useRef(null);
+    useLayoutEffect(() => {
+      const isWriting = () => T.leftTyping(WB.ticketKey(ticket)) || (before.current.known && T.sheet(ticket).isWriting());
+      if (before.current && hasChanges && !F.panel.peek() && isWriting()) F.go(F.panels().find((each) => each.plain).id, { replace: true });
+      before.current = plain;
+    });
   }
 
   // The tab. One that can't open yet says why on hover, and to a press.

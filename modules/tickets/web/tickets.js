@@ -218,7 +218,7 @@
     jira_association_missing: ['No Jira key', () => 'Needs a Jira issue key', 'warn'],
     locked_paths: ['Locked files', () => 'Touches locked files', 'warn'],
     locked_lfs_files: ['Locked files', () => 'Touches locked LFS files', 'warn'],
-    commits_status: ['Commits', () => 'Its commits need attention', 'warn'],
+    commits_status: ['No commits yet', () => 'Has no commits yet', 'none'],
     merge_time: ['Merge time', () => 'Can\'t merge before its set time', 'warn'],
     security_policy_violations: ['Policy', () => 'Breaks a security policy', 'bad'],
     ci_still_running: ['Pipeline running', () => 'Waiting on the pipeline', 'busy'],

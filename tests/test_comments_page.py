@@ -456,7 +456,7 @@ class CommentsPageTest(unittest.TestCase):
               const theirs = (name, change) => localStorage.setItem(name, JSON.stringify({ ...read(name), ...change }));
               theirs('workbench.tickets.kept', { '101-14': { at: Date.now(), values: { 'overall note': 'Theirs' } } }); theirs('workbench.chat.drafts', { elsewhere: 'Theirs' });
               D().note.value = 'Mine'; write('Mine too'); await wait(400);
-              const kept = read('workbench.tickets.kept'), out = [kept['101-14'].values['overall note'], kept['101-355'].values['overall note'], read('workbench.chat.drafts').elsewhere];
+              const kept = read('workbench.tickets.kept'), out = [kept['101-14'].values['overall note'], kept['101-355'].words['overall note'], read('workbench.chat.drafts').elsewhere];
               let fail; WB.sendToChat = () => new Promise((done, no) => { fail = no; });
               write('First'); $('#chat-form').requestSubmit(); await wait(); write('Second');
               location.hash = '#t/101/361'; await until(() => input.value !== 'Second', 'the other ticket'); await wait(600); fail(new Error('made up')); await wait();

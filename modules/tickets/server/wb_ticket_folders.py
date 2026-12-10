@@ -37,7 +37,7 @@ class NoWorktrees:
             raise Conflict(f'Can\'t find {base} to start the branch from.')
         wb_git.switch_branch(repo, branch, base)
 
-    def open(self, repo, iid, branch, base):
+    def open(self, repo, iid, branch, base, fetch=True):
         raise Conflict(OFF)
 
     def set_up(self, repo, project, path, then=None):

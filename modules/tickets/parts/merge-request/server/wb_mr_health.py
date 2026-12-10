@@ -6,12 +6,13 @@ import json
 import re
 
 import wb_gitlab
+from wb_mr_conflicts import judged
 
 QUERY = '''query { project(fullPath: %s) { mergeRequest(iid: %s) {
   iid title state draft sourceBranch targetBranch webUrl detailedMergeStatus conflicts divergedFromTargetBranch
   autoMergeEnabled mergedAt mergeUser { name } approved approvedBy { nodes { name } }
   reviewers { nodes { name mergeRequestInteraction { reviewState approved } } }
-  resolvableDiscussionsCount resolvedDiscussionsCount headPipeline { status }
+  resolvableDiscussionsCount resolvedDiscussionsCount headPipeline { status } commitCount
   mergeabilityChecks { identifier status } } } }'''
 # A merge request's address: https://<host>/<project path>/-/merge_requests/<iid>
 MR_PATH = re.compile(r'^https?://[^/]+/(.+?)/-/merge_requests/\d+')
@@ -47,14 +48,20 @@ def shape(node):
     """GitLab's answer as the band draws it. Checks GitLab doesn't run on this project (INACTIVE) are left out."""
     names = lambda field: [person.get('name') for person in ((node.get(field) or {}).get('nodes') or [])]
     resolvable = node.get('resolvableDiscussionsCount') or 0
+    commits, conflicts, status = node.get('commitCount'), bool(node.get('conflicts')), lower(node.get('detailedMergeStatus'))
+    checks = [{'id': lower(check['identifier']), 'status': lower(check['status'])} for check in node.get('mergeabilityChecks') or [] if check.get('status') != 'INACTIVE']
+    if node.get('state') == 'opened':
+        failed = any(check['id'] == 'conflict' and check['status'] == 'failed' for check in checks)
+        conflicts, status = judged(('health', node.get('webUrl')), conflicts or failed, status, commits, commits)
+        if failed and not conflicts:
+            checks = [check for check in checks if check['id'] != 'conflict']
     return {
         'mr': {'iid': int(node['iid']), 'title': node.get('title') or '', 'state': node.get('state'),
                'draft': bool(node.get('draft')), 'sourceBranch': node.get('sourceBranch'),
                'targetBranch': node.get('targetBranch'), 'webUrl': node.get('webUrl')},
-        'status': lower(node.get('detailedMergeStatus')),
-        'checks': [{'id': lower(check['identifier']), 'status': lower(check['status'])}
-                   for check in node.get('mergeabilityChecks') or [] if check.get('status') != 'INACTIVE'],
-        'conflicts': bool(node.get('conflicts')),
+        'status': status,
+        'checks': checks,
+        'conflicts': conflicts,
         'behind': bool(node.get('divergedFromTargetBranch')),
         'approved': bool(node.get('approved')),
         'approvedBy': names('approvedBy'),

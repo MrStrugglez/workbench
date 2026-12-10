@@ -227,5 +227,6 @@
     localStorage.removeItem(`workbench.width.${name}`);
   });
 
+  window.addEventListener('storage', (event) => WB.emit('stored-elsewhere', event)); // another window wrote to localStorage
   window.addEventListener('DOMContentLoaded', () => WB.emit('ready'));
 })();

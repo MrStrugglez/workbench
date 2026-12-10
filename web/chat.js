@@ -6,8 +6,11 @@
 // A place is { id (its chats' scope), view, label, about, icon, placeholder (text, or (context) → text) } and, for
 // one that isn't simply its view's list of chats (`many`: the ticket place), its own context(chatId) → { key, chats,
 // folder, label }, owns(key), open(key), start(message) → chat id, and optional blocker(chatId), blockerAction(action),
-// empty(), canSend(), sent() and doneTitle(); keyOf(chat) → its key, or null when the chat isn't this place's, and
-// where(chat) → which of its keys, in words. Any place may give newLabel, what starting a chat there is called. Its
+// empty(), canSend(), sent(), sendLine(chatId) (one line on the send button, when it does more than send) and doneTitle();
+// keyOf(chat) → its key, or null when the chat isn't this place's, and where(chat) → which of its keys, in words. Any place
+// may give newLabel, what starting a chat there is called. It may draw more itself, with components: Welcome in place of
+// empty(), and Above({ chatId }) over the messages, also with no chat. start() may answer null: there's no chat yet, and the
+// place shows it once there is. A blocker without a label has no button. Its
 // view tells the panel when its chats came in ('place-loaded', { scope }) or its key changed ('chat-place-cleared', scope).
 //
 // The panel is a static shell (index.html) whose parts are components: chat-events.js turns the chat's stream into
@@ -163,8 +166,10 @@
   let starting = null;
   async function startChat(text, images, refs) {
     const scope = WB.chatScope;
+    const { key } = context();
     const chatId = await place().start({ text, images, refs, mode: panel.newChatMode.peek() });
-    connect(chatId);
+    if (chatId && WB.chatScope === scope && context().key === key) connect(chatId);
+    else if (chatId) chosenByKey.set(key, chatId);
     WB.emit('place-chat-started', scope);
   }
 
@@ -174,12 +179,19 @@
 
   // `images` are ids of pasted images (images.js) to send with the text; `refs` what it carries besides
   // (WB.sendingRefs), which the server's chat.incoming fills check and keep with the message.
-  WB.sendToChat = async (text, images = [], refs = []) => {
-    if ((!text.trim() && !images.length) || !place() || ask('canSend') === false) return;
+  // `from`: where it was written (panel.here(), before anything was waited for). It goes to that chat, also when you've gone elsewhere
+  // since; with no chat there yet it isn't sent: it would start one at the wrong place.
+  const here = () => ({ scope: WB.chatScope, key: context().key, id: panel.id.peek() });
+  panel.here = here;
+  const stillAt = (from) => WB.chatScope === from.scope && context().key === from.key;
+  WB.sendToChat = async (text, images = [], refs = [], from = here()) => {
+    if ((!text.trim() && !images.length) || (!from.id && (!place() || (stillAt(from) && ask('canSend') === false)))) return;
     try {
-      if (!panel.id.peek() && starting) await starting.catch((error) => WB.quiet(error, 'starting the chat'));
-      if (panel.id.peek()) {
-        await WB.api('/api/chat/send', { chatId: panel.id.peek(), text, images, refs });
+      if (!from.id && starting) await starting.catch((error) => WB.quiet(error, 'starting the chat'));
+      if (!from.id && !stillAt(from)) throw new Error('Your message wasn’t sent, because you went somewhere else first. It’s back in its box there.');
+      const chatId = from.id || panel.id.peek();
+      if (chatId) {
+        await WB.api('/api/chat/send', { chatId, text, images, refs });
       } else {
         starting = startChat(text, images, refs);
         try {
@@ -188,7 +200,7 @@
           starting = null;
         }
       }
-      ask('sent');
+      if (stillAt(from)) ask('sent');
     } catch (error) {
       WB.toast(WB.esc(error.message), 'error');
       throw error;

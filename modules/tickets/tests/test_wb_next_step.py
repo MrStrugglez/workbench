@@ -198,6 +198,9 @@ class LinesTest(unittest.TestCase):
     def test_a_conflict_gitlab_knows_before_the_last_fetch(self):
         self.assertEqual(self.line(mr(conflicts=True)), 'Conflicts with develop')
 
+    def test_a_merge_request_without_commits_doesnt_conflict(self):
+        self.assertNotIn('Conflicts', self.line(mr(conflicts=True, commits=0)))
+
     def test_waiting_names_everyone_not_done(self):
         self.assertEqual(self.line(mr(reviewer(LENA), reviewer(TOM), reviewer(SIPHO))), 'Waiting for Lena, Tom and Sipho')
         self.assertEqual(self.line(mr(approved(TOM), reviewer(LENA), status='discussions_not_resolved')), 'Waiting for Lena')

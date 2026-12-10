@@ -11,6 +11,7 @@ import json
 
 import wb_gitlab
 from wb_gitlab import GitLabError
+from wb_mr_conflicts import judged
 
 MOST_MRS = 50
 THREADS = '''pageInfo { hasNextPage endCursor } nodes { resolvable resolved
@@ -80,27 +81,31 @@ def unassigned(project_id, project):
 # A merge request, from either of GitLab's APIs: wb_gitlab's summary of one, with what the state and next step need (wb_next_step).
 
 def from_rest(mr):
-    return {**wb_gitlab.merge_request_summary(mr, {}), 'details': False, 'author': person_of(mr.get('author')),
+    summary = wb_gitlab.merge_request_summary(mr, {})
+    return {**summary, 'details': False, 'author': person_of(mr.get('author')),
             'reviewers': [{**person, 'state': None, 'approved': False, 'since': None} for person in map(person_of, mr.get('reviewers') or [])], 'approvedBy': [],
-            'threads': [], 'conflicts': bool(mr.get('has_conflicts')), 'needsRebase': False, 'autoMerge': bool(mr.get('merge_when_pipeline_succeeds')),
+            'threads': [], 'conflicts': summary['mergeStatus'] == 'conflict', 'needsRebase': False, 'autoMerge': bool(mr.get('merge_when_pipeline_succeeds')),
             'pushedAt': None, 'commits': None}
 
 
 def from_graphql(node):
     notes, threads = threads_of(node)
     author, status, state = node.get('author') or NOBODY, lower(node.get('detailedMergeStatus')), node.get('state')
+    commits, conflicts = node.get('commitCount'), bool(node.get('conflicts'))
+    pushed_at = max((note['createdAt'] for note in notes if note['system'] and (note.get('systemNoteMetadata') or {}).get('action') == 'commit'), default=None)
+    if state == 'opened':
+        conflicts, status = judged(('mine', node['projectId'], node['iid']), conflicts, status, (commits, pushed_at), commits)
     return {
         'projectId': int(node['projectId']), 'iid': int(node['iid']), 'title': node.get('title') or '', 'state': state,
         'draft': bool(node.get('draft')), 'sourceBranch': node.get('sourceBranch'), 'targetBranch': node.get('targetBranch'),
         'webUrl': node.get('webUrl'), 'pipeline': lower((node.get('headPipeline') or {}).get('status')),
-        'mergeStatus': 'conflict' if node.get('conflicts') and state == 'opened' else status,
+        'mergeStatus': status,
         'description': node.get('description') or '', 'mergedAt': node.get('mergedAt'),
         'people': sorted({person['username'] for person in [author, *nodes(node, 'assignees')] if person['username']}),
         'details': True, 'author': person_of(author), 'reviewers': [reviewer_of(each) for each in nodes(node, 'reviewers')],
-        'approvedBy': [person_of(each) for each in nodes(node, 'approvedBy')], 'threads': threads, 'conflicts': bool(node.get('conflicts')),
+        'approvedBy': [person_of(each) for each in nodes(node, 'approvedBy')], 'threads': threads, 'conflicts': conflicts,
         'needsRebase': bool(node.get('shouldBeRebased')), 'autoMerge': bool(node.get('autoMergeEnabled')),
-        'pushedAt': max((note['createdAt'] for note in notes if note['system'] and (note.get('systemNoteMetadata') or {}).get('action') == 'commit'), default=None),
-        'commits': node.get('commitCount'),
+        'pushedAt': pushed_at, 'commits': commits,
     }
 
 
