@@ -10,6 +10,7 @@ import wb_git
 import wb_gitlab
 from wb_gitlab import GitLabError
 from wb_shared import Conflict, NotFound, same_folder, ticket_ids
+from wb_ticket_branch import base_of, last_merged, new_work, open_one, own_merge_requests
 from wb_ticket_folders import folders
 
 TICKET_CONTEXT_LIMIT = 8000
@@ -42,17 +43,22 @@ class Tickets:
 
     def locate(self, project_id, iid):
         """Where a ticket's work lives: its clone, branch and target, and the folder its branch is checked out in (its
-        worktree, the clone, or none: `place`). A few quick git calls; every request about a ticket starts here.
-        workspace() adds what only the panel shows."""
+        worktree, the clone, or none: `place`). `merged` is its merged MR, once there's no open one and no work since;
+        `targetFrom` says where the target comes from ('mr', 'started', 'default'). A few quick git calls; every request
+        about a ticket starts here. workspace() adds what only the panel shows."""
         ticket = self.ticket(project_id, iid)
-        mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
+        own = own_merge_requests(ticket)
+        mr = open_one(own, project_id, self.me() if sum(m['state'] == 'opened' for m in own) > 1 else None)
+        merged = None if mr else last_merged(own)
         repo = self.repos().by_project().get(ticket['project'])
         result = {
             'key': f'{project_id}-{iid}',
             'repo': repo,
             'mr': mr,
-            'target': mr['targetBranch'] if mr else None,
-            'branch': mr['sourceBranch'] if mr else f"{iid}-{wb_git.slug(ticket['title'])}",
+            'merged': merged,
+            'target': (mr or merged or {}).get('targetBranch'),
+            'targetFrom': 'mr' if mr or merged else 'default',
+            'branch': (mr or merged or {}).get('sourceBranch') or f"{iid}-{wb_git.slug(ticket['title'])}",
             'place': None,
             'folder': None,
             'worktree': None,
@@ -62,16 +68,23 @@ class Tickets:
             result['target'] = result['target'] or self.default_branch(project_id)
             return result
 
-        if not mr:
+        if merged:
+            since = new_work(own, self.numbered_branches(repo, iid, merged['targetBranch']))
+            if since:
+                result.update(merged=None, branch=since)
+        elif not mr:
             result['branch'] = self.existing_branch(repo, iid) or result['branch']
-            result['target'] = self.started_from(repo, result['branch']) or self.default_branch(project_id)
+        if not mr and not result['merged']:
+            result['target'], result['targetFrom'] = base_of(
+                [(self.started_from(repo, result['branch']), 'started'), (merged and merged['targetBranch'], 'started'),
+                 (self.default_branch(project_id), 'default')],
+                lambda name: wb_git.ref_exists(repo, wb_git.target_ref(repo, name)))
         branch = result['branch']
         refs = set(wb_git.git(repo, 'for-each-ref', '--format=%(refname)', f'refs/heads/{branch}',
                               f'refs/remotes/origin/{branch}', check=False).split())
         current = wb_git.current_branch(repo)
         place, folder, worktree = self.worktrees().place(repo, branch, iid, current)
-        merged = any(m['state'] == 'merged' and m['sourceBranch'] == branch for m in ticket['mergeRequests'])
-        result.update(mergedBranch=merged, currentBranch=current, checkedOut=folder is not None, place=place, folder=folder,
+        result.update(currentBranch=current, checkedOut=folder is not None, place=place, folder=folder,
                       worktree={'path': worktree, 'setup': self.worktrees().setup_state(worktree)} if worktree else None,
                       localBranch=f'refs/heads/{branch}' in refs, remoteBranch=f'refs/remotes/origin/{branch}' in refs)
         return result
@@ -85,13 +98,28 @@ class Tickets:
         result.update(chats=[chat.summary() for chat in self.app.chats.for_ticket(key)])
         if not repo:
             return result
-        since = f'origin/{branch}' if result['remoteBranch'] else wb_git.target_ref(repo, result['target'])
+        target = wb_git.target_ref(repo, result['target'])
+        here = result['localBranch'] and not result['merged']
         result.update(
             uncommitted=wb_git.uncommitted_files(folder)[:200],
-            unpushedCommits=wb_git.commits_between(repo, since, branch) if result['localBranch'] else [],
-            aheadOfTarget=wb_git.count_between(repo, wb_git.target_ref(repo, result['target']), branch) if result['localBranch'] else 0,
+            unpushedCommits=self.to_push(repo, branch, target, result['remoteBranch']) if here else [],
+            aheadOfTarget=wb_git.count_between(repo, target, branch) if here else 0,
         )
         return result
+
+    @staticmethod
+    def to_push(repo, branch, target, on_gitlab):
+        """The branch's commits GitLab doesn't have. Merging the target in counts as the one merge, not as all the commits
+        it brought: GitLab has those."""
+        known = [ref for ref in (target, f'origin/{branch}' if on_gitlab else None) if ref and wb_git.ref_exists(repo, ref)]
+        return wb_git.commits_not_in(repo, branch, *known)
+
+    @staticmethod
+    def me():
+        try:
+            return wb_gitlab.username()
+        except GitLabError:
+            return None
 
     def require_repo(self, project_id, iid):
         workspace = self.locate(project_id, iid)
@@ -135,10 +163,22 @@ class Tickets:
         self.app._save('started-from.json', starts)
 
     @staticmethod
-    def existing_branch(repo, iid):
-        out = wb_git.git(repo, 'for-each-ref', '--format=%(refname:short)', f'refs/heads/{iid}-*', f'refs/remotes/origin/{iid}-*', check=False)
-        names = [name[len('origin/'):] if name.startswith('origin/') else name for name in out.split()]
-        return names[0] if names else None
+    def branches_numbered(repo, iid):
+        """{name: ref} of the branches named <iid>-…, on this Mac (the ref used) or only in its copy of GitLab's."""
+        out = wb_git.git(repo, 'for-each-ref', '--format=%(refname)', f'refs/heads/{iid}-*', f'refs/remotes/origin/{iid}-*', check=False)
+        found = {}
+        for ref in out.split():
+            found.setdefault(re.sub(r'^refs/(heads|remotes/origin)/', '', ref), ref)
+        return found
+
+    def existing_branch(self, repo, iid):
+        return next(iter(self.branches_numbered(repo, iid)), None)
+
+    def numbered_branches(self, repo, iid, target):
+        """The ticket's branches, as new_work wants them."""
+        out = {wb_git.current_branch(repo), *(worktree['branch'] for worktree in wb_git.worktree_list(repo))}
+        return [{'name': name, 'checkedOut': name in out, 'ownCommitAt': wb_git.own_commit_at(repo, ref, wb_git.target_ref(repo, target))}
+                for name, ref in self.branches_numbered(repo, iid).items()]
 
     def branches(self, project_id, iid, fetch):
         """The branches a ticket's work can start from: GitLab's (newest first), then ones only on this Mac."""

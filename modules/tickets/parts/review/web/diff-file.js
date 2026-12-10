@@ -1,6 +1,7 @@
 // One file in the Changes tab's diff: its header (fold it, its state, Diff | File, its Reviewed box) and its body. A
 // file you reviewed that changed since shows the diff from the version you reviewed to now, with long unchanged
-// stretches folded away, or its whole change. Reviewed marks show at once and go back if the server says no.
+// stretches folded away, at Since I reviewed, and its whole change at All changes. Uncommitted may show only part of a file's
+// change: then it can't be marked there, and its button goes to the rest. Reviewed marks show at once and go back if the server says no.
 
 (() => {
   const { html, useRef, useEffect, useLayoutEffect, useAction, Icon, Ago } = WB.ui;
@@ -25,7 +26,10 @@
     const wasCollapsed = useRef(collapsed);
     const want = useRef(false);
 
-    const mark = useAction(() => c.change(want.current ? 'approve' : 'unapprove', { path: file.path, oldPath: file.oldPath, version: file.nowVersion }, key), {
+    const mark = useAction(async () => {
+      await c.change(want.current ? 'approve' : 'unapprove', { path: file.path, oldPath: file.oldPath, version: file.nowVersion }, key);
+      if (c.isNarrow()) c.readAgain(); // The counts of the whole branch come from the server there.
+    }, {
       optimistic: () => {
         c.foldReviewed([file], want.current);
         return c.markLocally([file], want.current, key);
@@ -65,13 +69,14 @@
           ${comments ? html`<span class="chip small">${comments} comment${comments === 1 ? '' : 's'}</span>` : null}
           <span class="counts"><span class="add-text">+${file.additions}</span> <span class="del-text">−${file.deletions}</span></span>
           ${changed && collapsed ? html`<span class="chip small warn">Changed since you reviewed it</span>` : null}
-          <label class=${`approved-box${reviewed ? ' on' : ''}`} title=${reviewed ? 'You\'ve reviewed this version. Claude is told to keep it as it is.' : changed ? 'Mark this version reviewed' : 'Mark the file reviewed: it folds away, and Claude is told to keep it as it is'}>
+          ${c.isMerged() ? null : file.unseen && !reviewed ? html`<button type="button" class="button small see-rest" data-see-rest title="This file has more changes you haven't reviewed than the uncommitted ones"
+            onClick=${() => D().showLevel('all', file.path)}>See the rest (${file.unseen} line${file.unseen === 1 ? '' : 's'})</button>` : html`<label class=${`approved-box${reviewed ? ' on' : ''}`} title=${reviewed ? 'You\'ve reviewed this version. Claude is told to keep it as it is.' : changed ? 'Mark this version reviewed' : 'Mark the file reviewed: it folds away, and Claude is told to keep it as it is'}>
             <input type="checkbox" data-approved checked=${reviewed} disabled=${mark.busy || D().isLocked(file.path)}
-              onChange=${(event) => setReviewed(event.currentTarget.checked)} /> Reviewed</label>
+              onChange=${(event) => setReviewed(event.currentTarget.checked)} /> Reviewed</label>`}
         </div>
       </div>
       ${collapsed ? null : html`<div class="file-body">
-        ${changed && !asFile ? html`<${SinceBar} file=${file} mode=${mode} reapprove=${() => setReviewed(true)} busy=${mark.busy} />` : null}
+        ${changed && !asFile && !c.isNarrow() ? html`<${SinceBar} file=${file} mode=${mode} reapprove=${() => setReviewed(true)} busy=${mark.busy} />` : null}
         ${outdated.length ? html`<div class="outdated"><div class="muted small">Outdated: the code these were on has changed.</div>
           ${outdated.map((thread) => html`<${WB.threads.Thread} key=${thread.key} thread=${thread} where=${true} />`)}</div>` : null}
         ${asFile ? html`<${D().AsFile} file=${file} index=${index} anchored=${anchored} />` : html`<${D().DiffBody} file=${file} index=${index} anchored=${anchored} mode=${mode} />`}
@@ -89,30 +94,23 @@
     const review = C().reviewOf(file);
     const since = file.sinceReview;
     const usable = C().sinceAvailable(file);
-    const setMode = (name) => C().edit((s) => { s.fileModes = new Map(s.fileModes).set(file.path, name); });
     return html`<div class="since-bar">
-      <span class="since-text"><${Icon} name="refresh" />You reviewed this${review?.at ? html` <${Ago} at=${review.at} />` : null}<span class="muted">· it changed since</span>
+      <span class="since-text"><${Icon} name="refresh" />You reviewed this${review?.at ? html` <${Ago} at=${review.at} />` : null}<span class="muted">· ${file.undone ? 'the change was taken back since' : 'it changed since'}</span>
         ${usable ? html`<span class="counts"><span class="add-text">+${since.additions}</span> <span class="del-text">−${since.deletions}</span></span>` : null}</span>
       ${usable && since.target ? html`<${TargetNote} carried=${since.target} />` : null}
       ${usable ? html`<div class="seg small-seg" role="group">
-        <button type="button" data-file-mode="since" class=${mode === 'since' ? 'on' : ''} title="Only what changed after you reviewed it" onClick=${() => setMode('since')}>Since I reviewed</button>
-        <button type="button" data-file-mode="whole" class=${mode === 'whole' ? 'on' : ''} title="Everything the branch changes in this file" onClick=${() => setMode('whole')}>Whole change</button>
-      </div>` : html`<span class="muted small">${whyNoSince(file)}</span>`}
+        <button type="button" data-file-mode="since" class=${mode === 'since' ? 'on' : ''} title="Only what changed after you reviewed it" onClick=${() => D().showLevel('since', file.path)}>Only what changed since</button>
+        <button type="button" data-file-mode="whole" class=${mode === 'whole' ? 'on' : ''} title="Everything the branch changes in this file" disabled=${!!file.undone} onClick=${() => D().showLevel('all', file.path)}>The whole change</button>
+      </div>` : html`<span class="muted small">The version you reviewed is gone from git, so this is the whole change.</span>`}
       <div class="spacer"></div>
       <button type="button" class="button small" data-reapprove title="Mark this version reviewed" disabled=${busy} aria-busy=${busy ? 'true' : null}
         onClick=${reapprove}>${busy ? html`<span class="spinner"></span>` : html`<${Icon} name="check" />`} Reviewed again</button>
     </div>`;
   }
 
-  function whyNoSince(file) {
-    if (C().shown.value.to !== 'now') return 'What changed since you reviewed it shows in views that end now; this is the whole change.';
-    if (file.status === 'D' || !file.nowVersion) return 'The file has been deleted since you reviewed it.';
-    return 'The version you reviewed is gone from git, so this is the whole change.';
-  }
-
   // When the target branch (develop) was merged or rebased in after your review, its changes to the file are left out.
   function TargetNote({ carried }) {
-    const target = C().shown.value.targetLabel || 'the target branch';
+    const target = C().shown.value.target || 'the target branch';
     return carried === 'applied'
       ? html`<span class="muted small" title=${`Changes that came in from ${target} after you reviewed are left out`}>Leaving out ${target}'s changes</span>`
       : html`<span class="muted small warn-text" title=${`${target} and this branch changed the same lines since you reviewed, so its changes can't be left out`}>Includes ${target}'s changes</span>`;

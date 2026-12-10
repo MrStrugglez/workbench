@@ -1,11 +1,11 @@
-// The Changes tab: the ticket's branch in the Compare view picked (compare.js), with the toolbar (changes-toolbar.js),
+// The Changes tab: the ticket's branch at the level picked (compare.js), with the toolbar (changes-toolbar.js),
 // the file tree (file-tree.js), each file (diff-file.js, diff-rows.js) with the review threads on their lines
 // (thread-card.js), new comments (comment-form.js) and the review bar (review-bar.js). What it all shares, and how it
 // stays fresh, is in changes-store.js. Drawn as components into the pane the ticket page makes for the tab, so a
 // refresh never moves the tree's scroll, the diff's selection or what you're typing.
 
 (() => {
-  WB.fill('ticket.tabs', { id: 'changes', label: 'Changes', order: 10, opensFirst: (ws) => ws.localBranch || ws.remoteBranch });
+  WB.fill('ticket.tabs', { id: 'changes', label: 'Changes', order: 10, opensFirst: (ws) => ws.localBranch || ws.remoteBranch || ws.merged });
   WB.resizable('tree', { min: 140, max: 0.35, measureFrom: 'left', element: () => WB.$('changes-tree') });
 
   const { html, useRef, useEffect, useResource, ErrorPanel, Skeleton, Icon } = WB.ui;
@@ -25,7 +25,7 @@
   function useTicketData() {
     const C = WB.changes;
     const { key, ws } = C.ticket.value;
-    const ready = !!(ws?.repo && (ws.localBranch || ws.remoteBranch));
+    const ready = !!(ws?.repo && (ws.localBranch || ws.remoteBranch || ws.merged));
     const onScreen = ready && ['changes', 'review'].includes(C.tab.value) && C.page.value === 'tickets';
     const changes = useResource(ready ? C.changes.value : null);
     const review = useResource(ready ? C.review.value : null);
@@ -66,7 +66,7 @@
         <div class="splitter tree-splitter" data-resize="tree" title="Drag to resize, double-click to reset"></div>
         <${Files}>${body}<//>
       </div>
-      <div class="review-bar" data-review-bar><${WB.threads.ReviewBar} /></div>`;
+      ${C.isMerged() ? null : html`<div class="review-bar" data-review-bar><${WB.threads.ReviewBar} /></div>`}`;
   }
 
   // Side by side needs room: the list of files says how wide it is.
@@ -90,14 +90,19 @@
     const shown = C.shownFiles();
     const away = C.threadsAway();
     if (data.note) return html`<p class="empty">${data.note}</p>`;
-    if (!shown.length) {
-      const todo = WB.compare.pick.value.view === 'todo' && data.files.length;
-      return html`<p class="empty">${todo ? html`<${Icon} name="check" /> You've reviewed every file as it is now.` : `No changes from ${data.baseLabel} to ${data.endLabel}.`}</p>`;
-    }
+    if (!shown.length) return html`<${Nothing} data=${data} />`;
     return html`
-      ${away.length ? html`<div class="changes-notice"><${Icon} name="chat" /><span>${away.length} open comment${away.length === 1 ? ' isn\'t' : 's aren\'t'} on a line in this view
+      ${away.length ? html`<div class="changes-notice"><${Icon} name="chat" /><span>${away.length} open comment${away.length === 1 ? ' isn\'t' : 's aren\'t'} on a line shown here
         (on the MR as a whole, or on other files).</span><button type="button" class="link-button" data-goto-review onClick=${() => C.showTab('review')}>See them in Review</button></div>` : null}
       ${WB.diffView.order().map((index) => html`<${WB.diffView.DiffFile} key=${data.files[index].path} file=${data.files[index]} index=${index} />`)}`;
+  }
+
+  function Nothing({ data }) {
+    const level = WB.compare.level.value;
+    const other = WB.changes.counts()?.all;
+    if (level === 'all' || WB.changes.isMerged()) return html`<p class="empty">${WB.changes.isMerged() ? 'The merge request changed no files.' : `Nothing changed since it left ${data.target}.`}</p>`;
+    return html`<p class="empty">${level === 'since' && !other ? 'Nothing to review yet.' : html`<${Icon} name="check" /> ${level === 'since' ? 'You have reviewed everything.' : 'Everything is committed.'}`}
+      ${other ? html` <button type="button" class="link-button" data-show-all onClick=${() => WB.compare.set('all')}>Show all changes</button>` : null}</p>`;
   }
 
   function flash(element) {
@@ -105,7 +110,7 @@
     setTimeout(() => element.classList.remove('flash'), 1400);
   }
 
-  // Shows a thread on the diff: switches to Everything when this view doesn't have its file, opens the file, and
+  // Shows a thread on the diff: switches to All changes when this level doesn't have its line, opens the file, and
   // brings the thread (or its line) into view.
   async function jumpTo(thread) {
     const C = WB.changes;
@@ -113,7 +118,7 @@
     const has = () => C.shownFiles().find(({ file }) => file.path === thread.path || file.oldPath === thread.path);
     try {
       if (C.shown.value === undefined) await C.changes.value?.load();
-      if (thread.path && !has() && WB.compare.pick.value.view !== 'all') {
+      if (thread.path && WB.compare.level.value !== 'all' && (!has() || thread.side === 'old')) {
         WB.compare.set('all');
         await C.changes.value.load();
       }
@@ -128,10 +133,8 @@
       return;
     }
     const { file, index } = found;
-    const whole = thread.side === 'old' && C.fileMode(file) === 'since';
     C.edit((s) => {
       s.collapsed = new Set([...s.collapsed].filter((path) => path !== file.path));
-      if (whole) s.fileModes = new Map(s.fileModes).set(file.path, 'whole');
       s.expandedResolved = new Set(s.expandedResolved).add(thread.key);
     });
     await tick();

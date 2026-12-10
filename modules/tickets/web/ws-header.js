@@ -55,7 +55,7 @@
     return html`<div class="ws-work">
       ${ws.repo ? html`
         <span class="branch" title="The ticket's branch">${ws.branch}</span><span class="muted">→</span><span class="branch" title="The branch it merges into">${ws.target}</span>
-        ${T.BranchBehind ? html`<${T.BranchBehind} ticket=${ticket} ws=${ws} />` : null}
+        ${T.BranchBehind && !ws.merged ? html`<${T.BranchBehind} ticket=${ticket} ws=${ws} />` : null}
         <${PlaceChip} ws=${ws} />
         ${ws.worktree?.setup ? html`<${SetupChip} setup=${ws.worktree.setup} />` : null}`
         : html`<span class="muted">No local clone of ${ticket.project} found yet. Start work and pick its folder.</span>`}
@@ -72,6 +72,7 @@
       title=${ws.folder || ws.worktree?.path || ws.repo} onClick=${() => T.run('where')}><${Icon} name=${icon} />${label}</button>`;
     if (ws.place === 'worktree') return chip('ok', 'worktree', 'In its worktree');
     if (ws.place === 'clone') return ws.worktree ? chip('warn', 'branch', 'In your clone · Claude\'s worktree waiting') : chip('ok', 'branch', 'In your clone');
+    if (ws.merged) return null;
     if (ws.localBranch || ws.remoteBranch) return html`<span class="chip warn" title=${`Your clone is on ${ws.currentBranch || 'a detached HEAD'}`}>Not checked out</span>`;
     return html`<span class="chip">Not started</span>`;
   }
@@ -103,15 +104,19 @@
     </div>`;
   }
 
-  // Where the work is, from your disk to GitLab: each stage with work in it opens the diff of just that part.
+  // Where the work is, from your disk to GitLab; the uncommitted stage opens the diff of just that. Merged is the end.
   function Stages({ ws }) {
+    if (ws.merged) {
+      return html`<div class="stages"><a class="ws-stage ly-pushed has-layer" data-stage="merged" href=${ws.merged.webUrl} target="_blank" rel="noopener"
+        title="Open the merge request on GitLab"><span class="stage-dot"></span>Merged in !${ws.merged.iid}</a></div>`;
+    }
     if (!ws.repo || (!ws.localBranch && !ws.remoteBranch)) return null;
     const uncommitted = ws.checkedOut ? ws.uncommitted.length : 0;
     const local = ws.unpushedCommits.length;
-    const stage = (view, layer, has, label, title) => (has
-      ? html`<button type="button" class=${`ws-stage ly-${layer} has-layer`} data-stage=${view} title=${title}
-          onClick=${() => WB.emit('want-compare', view)}><span class="stage-dot"></span>${label}</button>`
-      : html`<span class=${`ws-stage ly-${layer}`} title=${title}><span class="stage-dot"></span>${label}</span>`);
+    const stage = (name, layer, has, label, title) => (has && name === 'uncommitted'
+      ? html`<button type="button" class=${`ws-stage ly-${layer} has-layer`} data-stage=${name} title=${title}
+          onClick=${() => WB.emit('want-compare', name)}><span class="stage-dot"></span>${label}</button>`
+      : html`<span class=${`ws-stage ly-${layer}${has ? ' has-layer' : ''}`} data-stage=${name} title=${title}><span class="stage-dot"></span>${label}</span>`);
     return html`<div class="stages" role="group" aria-label="Where the work is">
       ${stage('uncommitted', 'unc', uncommitted, !ws.checkedOut ? 'Not checked out' : uncommitted ? `${plural(uncommitted, 'file')} uncommitted` : 'All committed',
         ws.checkedOut ? 'What isn\'t committed yet: show just that' : 'The branch isn\'t checked out, so nothing here is uncommitted')}
@@ -120,7 +125,7 @@
         local ? `On this Mac only:\n${ws.unpushedCommits.map((c) => `${c.hash} ${c.subject}`).join('\n')}` : 'Every commit is on GitLab')}
       <span class="stage-sep" aria-hidden="true">›</span>
       ${stage('gitlab', 'pushed', ws.remoteBranch, ws.remoteBranch ? 'On GitLab' : 'Not on GitLab yet',
-        ws.remoteBranch ? 'What your colleagues see: show the branch as it is on GitLab' : 'Push the branch to put it on GitLab')}
+        ws.remoteBranch ? 'The branch is on GitLab' : 'Push the branch to put it on GitLab')}
     </div>`;
   }
 
@@ -140,14 +145,15 @@
       aria-haspopup="menu" onClick=${(event) => WB.menu(event.currentTarget, step.more)}><${Icon} name="chevron" /></button></span>`;
   }
 
-  const canPush = (ws) => ws.localBranch && ws.unpushedCommits.length && (ws.mr || ws.remoteBranch);
-  const canCreateMr = (ws) => ws.checkedOut && ws.localBranch && !ws.mr && !ws.mergedBranch
+  const canPush = (ws) => !ws.merged && ws.localBranch && ws.unpushedCommits.length && (ws.mr || ws.remoteBranch);
+  const canCreateMr = (ws) => ws.checkedOut && ws.localBranch && !ws.mr && !ws.merged
     && (ws.aheadOfTarget || ws.unpushedCommits.length || ws.uncommitted.length);
   const pushLabel = (ws) => `Push ${plural(ws.unpushedCommits.length, 'commit')}`;
 
   // The one thing to do next, as the work moves from your disk to the MR.
   function nextStep(ws) {
     const hasBranch = ws.localBranch || ws.remoteBranch;
+    if (ws.merged) return ws.place === 'clone' && ws.worktree ? { id: 'worktree-open', label: 'Hand back to Claude' } : null;
     if (!hasBranch) return { id: 'start', label: 'Start work' };
     if (!ws.folder) return { id: 'worktree-open', label: 'Open worktree' };
     if (ws.place === 'clone' && ws.worktree) return { id: 'worktree-open', label: 'Hand back to Claude' };
@@ -166,6 +172,7 @@
     const isStep = (id) => step?.id === id;
     if (canPush(ws) && !isStep('push')) add('push', 'Push', `Send ${ws.unpushedCommits.length === 1 ? 'your commit' : `${ws.unpushedCommits.length} commits`} to GitLab`, 'arrow-up');
     if (canCreateMr(ws) && !isStep('mr')) add('mr', 'Merge request', 'Push and open one on GitLab', 'plus');
+    if (ws.merged && ws.checkedOut && ws.uncommitted.length) add('commit', 'Commit', 'Work that was never merged: committing it starts a new round on this ticket', 'check');
     if (items.length) items.push('-');
     const before = items.length;
     if (ws.place === 'worktree') add('lend', 'Lend to clone', 'Move the branch into your clone to build and run it', 'branch');

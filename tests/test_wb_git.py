@@ -149,6 +149,15 @@ class GitRepoTest(unittest.TestCase):
         merged = wb_git.merge_blob(self.repo, new, old, theirs)
         self.assertEqual(run_git(self.repo, 'cat-file', 'blob', merged), 'ONE\ntwo\nthree\nfour')
 
+    def test_renames_are_found_as_gitlab_finds_them(self):
+        write(self.repo, 'old.txt', ''.join(f'line {n} of the old file\n' for n in range(10)))
+        before = commit(self.repo)
+        os.remove(os.path.join(self.repo, 'old.txt'))
+        write(self.repo, 'new.txt', ''.join(f'line {n} of the old file\n' if n < 4 else f'{n} is something else now\n' for n in range(10)))
+        after = commit(self.repo)
+        self.assertEqual(wb_git.changed_names(self.repo, before, after), [('R', 'old.txt', 'new.txt')])
+        self.assertEqual([file['status'] for file in wb_git.diff(self.repo, before, after)], ['R'])
+
     def test_rev_and_ref_exists(self):
         self.assertEqual(wb_git.rev(self.repo, 'HEAD'), self.base)
         self.assertIsNone(wb_git.rev(self.repo, 'no-such-branch'))

@@ -90,6 +90,98 @@ class TicketsTest(unittest.TestCase):
         self.assertEqual(self.tickets.started_from(self.clone, '7-fix'), 'develop')
 
 
+class MergedAndToPushTest(unittest.TestCase):
+    """A clone with a fake GitLab (origin): main, and the ticket's branch 7-login with two commits, pushed."""
+
+    def setUp(self):
+        root = os.path.realpath(tempfile.mkdtemp())
+        origin = os.path.join(root, 'origin.git')
+        os.makedirs(origin)
+        run_git(origin, 'init', '-q', '--bare')
+        self.clone = make_repo(os.path.join(root, 'clone'))
+        run_git(self.clone, 'remote', 'add', 'origin', origin)
+        self.commit('a.txt', '1\n')
+        run_git(self.clone, 'push', '-q', 'origin', 'main')
+        run_git(self.clone, 'switch', '-q', '-c', '7-login')
+        self.commit('a.txt', '1\n2\n')
+        self.commit('a.txt', '1\n2\n3\n')
+        run_git(self.clone, 'push', '-q', 'origin', '7-login')
+        self.ticket = {**TICKET, 'mergeRequests': []}
+        patcher = unittest.mock.patch.multiple('wb_tickets.wb_gitlab', cached_ticket=lambda project_id, iid: self.ticket,
+                                               default_branch=lambda project_id: 'main', username=lambda: 'me')
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.app = FakeApp({'group/app': self.clone})
+        self.tickets = wb_tickets.Tickets(self.app)
+
+    def commit(self, path, text):
+        write(self.clone, path, text)
+        return commit(self.clone, f'{path} {len(text)}')
+
+    def on_main(self, path, text):
+        """A commit on GitLab's main, from someone else."""
+        branch = run_git(self.clone, 'branch', '--show-current')
+        run_git(self.clone, 'switch', '-q', 'main')
+        self.commit(path, text)
+        run_git(self.clone, 'push', '-q', 'origin', 'main')
+        run_git(self.clone, 'switch', '-q', branch)
+
+    def merge_request(self, state, merged_at=None, target='main'):
+        self.ticket['mergeRequests'] = [{'iid': 3, 'projectId': 101, 'state': state, 'sourceBranch': '7-login', 'targetBranch': target,
+                                         'description': '', 'mergedAt': merged_at, 'people': ['me'], 'draft': False}]
+
+    def test_a_squash_merged_ticket_has_nothing_to_push(self):
+        self.on_main('a.txt', '1\n2\n3\n')
+        run_git(self.clone, 'push', '-q', 'origin', '--delete', '7-login')
+        self.merge_request('merged', '2100-01-01T00:00:00.000Z')
+        found = self.tickets.workspace(101, 7)
+        self.assertEqual((found['merged']['iid'], found['unpushedCommits'], found['aheadOfTarget']), (3, [], 0))
+        self.assertEqual((found['branch'], found['target'], found['folder']), ('7-login', 'main', self.clone))
+
+    def test_a_merged_ticket_whose_branch_is_gone_is_still_merged(self):
+        run_git(self.clone, 'switch', '-q', 'main')
+        run_git(self.clone, 'branch', '-q', '-D', '7-login')
+        run_git(self.clone, 'push', '-q', 'origin', '--delete', '7-login')
+        self.merge_request('merged', '2100-01-01T00:00:00.000Z')
+        found = self.tickets.workspace(101, 7)
+        self.assertEqual((found['merged']['iid'], found['localBranch'], found['branch']), (3, False, '7-login'))
+
+    def test_a_commit_after_the_merge_is_new_work(self):
+        self.merge_request('merged', '2020-01-01T00:00:00.000Z')
+        found = self.tickets.workspace(101, 7)
+        self.assertEqual((found['merged'], found['branch'], found['targetFrom']), (None, '7-login', 'started'))
+
+    def test_merging_the_target_in_counts_as_one_commit_to_push(self):
+        for n in range(3):
+            self.on_main(f'other{n}.txt', 'x\n')
+        run_git(self.clone, 'merge', '-q', '--no-edit', 'main')
+        self.merge_request('opened')
+        self.assertEqual(len(self.tickets.workspace(101, 7)['unpushedCommits']), 1)
+
+    def test_a_branch_not_on_gitlab_counts_its_own_commits(self):
+        run_git(self.clone, 'push', '-q', 'origin', '--delete', '7-login')
+        self.assertEqual(len(self.tickets.workspace(101, 7)['unpushedCommits']), 2)
+
+    def test_the_count_works_without_the_target_on_this_mac(self):
+        self.merge_request('opened', target='elsewhere')
+        self.commit('a.txt', '4\n')
+        found = self.tickets.workspace(101, 7)
+        self.assertEqual((found['target'], found['targetFrom'], len(found['unpushedCommits'])), ('elsewhere', 'mr', 1))
+
+    def test_the_target_is_the_mrs_then_where_it_started_then_the_default(self):
+        def target():
+            found = self.tickets.locate(101, 7)
+            return found['target'], found['targetFrom']
+        self.assertEqual(target(), ('main', 'default'))
+        run_git(self.clone, 'branch', '-q', 'epic', 'main')
+        self.tickets.remember_start(self.clone, '7-login', 'epic')
+        self.assertEqual(target(), ('epic', 'started'))
+        run_git(self.clone, 'branch', '-q', '-D', 'epic')
+        self.assertEqual(target(), ('main', 'default'))
+        self.merge_request('opened', target='release')
+        self.assertEqual(target(), ('release', 'mr'))
+
+
 class PipelinesAndRoutesTest(unittest.TestCase):
     def test_only_a_failed_pipeline_or_a_blocked_open_mr_needs_you(self):
         mr = {'iid': 3, 'state': 'opened', 'pipeline': 'failed', 'mergeStatus': 'ci_must_pass', 'webUrl': 'https://x/mr/3'}

@@ -1,4 +1,4 @@
-// What the Changes and Review tabs share (WB.changes): the open ticket; its diff in the Compare view picked, your
+// What the Changes and Review tabs share (WB.changes): the open ticket; its diff at the level picked, your
 // review of it and the MR's GitLab threads, each a resource keyed by ticket; what you've folded, opened and selected
 // on the diff. And keeping the diff fresh: a cheap fingerprint of the branch is asked every few seconds while a chat on
 // the ticket works (else every ten), and straight after Claude's tool calls; the diff is read again only when it
@@ -12,7 +12,7 @@
   const SLOW_POLL_MS = 10000;
   const AFTER_TOOL_MS = 250;
   const THREADS_FRESH_MS = 60000;
-  const ALL = 'view=all';
+  const ALL = 'level=all';
   const GENERATED = /(\.g\.dart|\.gr\.dart|\.freezed\.dart|\.mocks\.dart|\.lock|\.min\.js|\.pbxproj)$/;
   const EMPTY_REVIEW = { threads: [], rounds: [], gitlab: {}, approved: {} };
 
@@ -23,7 +23,7 @@
   const summary = signal('');
   const shown = signal(undefined);
   const fresh = () => ({
-    collapsed: new Set(), fileModes: new Map(), asFile: new Set(), unfolded: new Set(), expandedResolved: new Set(),
+    collapsed: new Set(), asFile: new Set(), unfolded: new Set(), expandedResolved: new Set(),
     closedFolders: new Set(), selection: null, editing: null, replying: null, prefill: null, gitlabPicked: new Set(),
     filesChanged: false, folded: false,
   });
@@ -75,12 +75,13 @@
   const isWriting = () => !!(ui.value.selection || ui.value.editing || ui.value.replying
     || document.querySelector('#workspace .ws-pane:not([hidden]) :is(textarea, input):focus'));
 
-  const pickQuery = computed(() => WB.compare.query(WB.compare.pick.value));
+  const pickQuery = computed(() => WB.compare.query(WB.compare.level.value));
   const changes = computed(() => (ticket.value.key ? changesOf(ticket.value.key, pickQuery.value) : null));
   const review = computed(() => (ticket.value.key ? reviewOf(ticket.value.key) : null));
   const threads = computed(() => (ticket.value.key && ticket.value.ws?.mr ? threadsOf(ticket.value.key) : null));
   const everything = computed(() => (ticket.value.key ? changesOf(ticket.value.key, ALL) : null));
-  const isNarrow = () => !['all', 'todo'].includes(WB.compare.pick.value.view);
+  const isNarrow = () => WB.compare.level.value === 'uncommitted';
+  const isMerged = () => !!ticket.value.ws?.merged;
 
   // The diff on screen: the current pick's once it's in, the one before it until then.
   effect(() => {
@@ -128,26 +129,43 @@
   // Reviewed files: a mark keeps the version you reviewed; when the file changes after, the page says so and can show
   // just what changed since (file.sinceReview, from the server). reviewedVersion is that version with the target
   // branch's later changes carried in, which counts as reviewed too.
-  const approvalOf = (file) => reviewData().approved?.[file.path] || (file.status === 'R' ? reviewData().approved?.[file.oldPath] : null);
+  // A merged ticket is only read: no marks.
+  const approvalOf = (file) => (isMerged() ? null : reviewData().approved?.[file.path] || (file.status === 'R' ? reviewData().approved?.[file.oldPath] : null));
   const isReviewed = (file) => !!approvalOf(file) && (approvalOf(file).version === file.nowVersion || file.reviewedVersion === file.nowVersion);
   const changedSinceReview = (file) => !!approvalOf(file) && !isReviewed(file);
   const sinceAvailable = (file) => changedSinceReview(file) && !!file.sinceReview && file.sinceReview.from === approvalOf(file).version;
   // Shown as a file, it's the file at the end of the whole change.
-  const fileMode = (file) => (sinceAvailable(file) && !ui.value.asFile.has(file.path) && (ui.value.fileModes.get(file.path) || 'since') === 'since' ? 'since' : 'whole');
+  const fileMode = (file) => (WB.compare.level.value === 'since' && sinceAvailable(file) && !ui.value.asFile.has(file.path) ? 'since' : 'whole');
 
-  // The files the view shows, with their index in the data: Still to review leaves out the ones reviewed as they are.
+  // The files the level shows, with their index in the data. Since I reviewed leaves out the ones reviewed as they are, and
+  // is the only one with files whose change was taken back after you reviewed it (undone).
   function shownFiles() {
     const files = (shown.value?.files || []).map((file, index) => ({ file, index }));
-    return WB.compare.pick.value.view === 'todo' ? files.filter(({ file }) => !isReviewed(file)) : files;
+    return files.filter(({ file }) => (WB.compare.level.value === 'since' ? !isReviewed(file) : !file.undone));
   }
-  // The Review tab lists every thread against the whole branch (Everything), whatever the Changes tab compares.
-  const everythingFiles = () => (isNarrow() ? everything.value?.state.value.data?.files : shown.value?.files);
+  // How many files each level has and how many are reviewed; from the marks on the page when it has the whole branch, so
+  // they follow a click at once.
+  function counts() {
+    const data = shown.value;
+    if (!data?.counts || data.level !== 'all') return data?.counts;
+    const branch = data.files.filter((file) => !file.undone);
+    return { ...data.counts, all: branch.length, reviewed: branch.filter(isReviewed).length, since: data.files.filter((file) => !isReviewed(file)).length };
+  }
+  // The Review tab lists every thread against the whole branch, whatever the Changes tab shows.
+  const everythingFiles = () => (isNarrow() ? everything.value?.state.value.data : shown.value)?.files.filter((file) => !file.undone);
   // Open threads that have no file in this view to sit on (the MR as a whole, or files outside it).
   function threadsAway() {
     const paths = new Set(shownFiles().flatMap(({ file }) => [file.path, file.oldPath]));
     return WB.threads.all().filter((t) => !t.resolved && (!t.path || !paths.has(t.path)));
   }
-  const canCommentOnGitlab = () => WB.compare.pick.value.view === 'gitlab' && !!ticket.value.ws?.mr && !shown.value?.note;
+  // Whether a picked line can take a comment on the MR: there's an open one and GitLab has the line. The server finds its
+  // place there, and has the last word.
+  function canCommentOnGitlab(file, side, number) {
+    if (!ticket.value.ws?.mr || file.undone) return false;
+    if (side === 'old') return !isNarrow();
+    if (file.layers) return WB.compare.layerOf(file, number) === 'pushed';
+    return file.hunks.some((hunk) => hunk.lines.some((line) => line.new === number && line.type === 'context'));
+  }
   function isSelected(index, side, line) {
     const s = ui.value.selection;
     return !!s && s.file === index && s.side === side && line >= s.start && line <= s.end;
@@ -199,16 +217,11 @@
   function foldReviewed(files, on) {
     edit((s) => {
       const collapsed = new Set(s.collapsed);
-      const modes = new Map(s.fileModes);
       for (const file of files) {
-        if (on) {
-          collapsed.add(file.path);
-          modes.delete(file.path);
-        } else {
-          collapsed.delete(file.path);
-        }
+        if (on) collapsed.add(file.path);
+        else collapsed.delete(file.path);
       }
-      Object.assign(s, { collapsed, fileModes: modes });
+      s.collapsed = collapsed;
     });
   }
 
@@ -265,7 +278,7 @@
 
   WB.changes = {
     ticket, tab, page, ui, layout, summary, shown, edit, flip, changes, review, threads, everything,
-    changesOf, reviewOf: approvalOf, reviewResource: reviewOf, threadsOf, fingerprintOf, bodyFor, isNarrow, comparing,
+    changesOf, reviewOf: approvalOf, reviewResource: reviewOf, threadsOf, fingerprintOf, bodyFor, isNarrow, isMerged, counts, comparing,
     reviewData, gitlabThreads, readAgain, reload: () => readAgain({ show: true }), change, markLocally, foldReviewed,
     isReviewed, changedSinceReview, sinceAvailable, fileMode, shownFiles, everythingFiles, threadsAway, isSelected,
     canCommentOnGitlab, isWriting, showTab, GENERATED,

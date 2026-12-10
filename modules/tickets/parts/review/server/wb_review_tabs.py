@@ -7,6 +7,8 @@ import os
 import wb_compare
 import wb_git
 import wb_gitlab
+import wb_position
+import wb_review_git
 from wb_reviews import HOW_TO_ANSWER, Reviews
 from wb_shared import Conflict, NotFound, one_shot, ticket_ids
 
@@ -41,8 +43,7 @@ class Review:
     def changes(self, project_id, iid, query):
         workspace = self.app.service('tickets').require_repo(project_id, iid)
         review = self.store.load(workspace['key'])
-        return wb_compare.compare(workspace, review, query.get('view') or 'all', query.get('from'), query.get('to'),
-                                  query.get('fingerprint') == '1')
+        return wb_compare.compare(wb_review_git, workspace, review, query.get('level') or 'all', query.get('fingerprint') == '1')
 
     def change(self, body):
         """A change to your review (a comment, a reply, a file marked reviewed). Marking a file reviewed keeps that
@@ -51,20 +52,22 @@ class Review:
         key = f'{project_id}-{iid}'
         if body.get('action') == 'approve':
             workspace = self.app.service('tickets').require_repo(project_id, iid)
-            wb_compare.pin_review(workspace['repo'], key, body.get('path') or '', body.get('version'))
+            if workspace['merged']:
+                raise Conflict('This ticket is merged, so its files can only be read.')
+            wb_review_git.pin_review(workspace['repo'], key, body.get('path') or '', body.get('version'))
             body['base'] = self.target_base(workspace)
         elif body.get('action') == 'unapprove':
             workspace = self.app.service('tickets').require_repo(project_id, iid)
             for path in (body.get('path'), body.get('oldPath')):
                 if path:
-                    wb_compare.unpin_review(workspace['repo'], key, path)
+                    wb_review_git.unpin_review(workspace['repo'], key, path)
         return self.store.change(key, body['action'], body)
 
     @staticmethod
     def target_base(workspace):
-        """Where the branch meets its target now, kept with a review so the target's later changes can be told apart."""
-        head = wb_compare.head_ref(workspace)
-        return wb_git.merge_base(workspace['repo'], wb_compare.target_ref(workspace['repo'], workspace['target']), head) if head else None
+        """Where the branch left its target, kept with a review so the target's later changes can be told apart."""
+        head = wb_git.head_ref(workspace)
+        return wb_review_git.left_at(workspace['repo'], workspace['target'], head) if head else None
 
     def states(self, only=None):
         """For each ticket with an open MR (or just the `only` one): 'approved' when you've marked every changed file
@@ -72,18 +75,18 @@ class Review:
         draft (it's with your colleagues). What's still to do for 'approved' comes along as `left`."""
         states = {}
         for ticket in self.app.service('tickets').loaded():
-            mr = next((m for m in ticket['mergeRequests'] if m['state'] == 'opened'), None)
             key = f"{ticket['projectId']}-{ticket['iid']}"
-            if not mr or (only and key != only):
-                continue
-            try:
-                found = self.changes(ticket['projectId'], ticket['iid'], {'view': 'all'})
-            except (Conflict, NotFound, wb_git.GitError):
+            if not any(m['state'] == 'opened' for m in ticket['mergeRequests']) or (only and key != only):
                 continue
             review = self.store.load(key)
-            approved = review.get('approved') or {}
+            try:
+                workspace = self.app.service('tickets').require_repo(ticket['projectId'], ticket['iid'])
+                mr = workspace['mr']
+                found = wb_compare.compare(wb_review_git, workspace, review) if mr else {'files': []}
+            except (Conflict, NotFound, wb_git.GitError):
+                continue
             files = found['files']
-            if not files or any(not wb_compare.approval_of(approved, f) or f.get('reviewedVersion', f['nowVersion']) != f['nowVersion'] for f in files):
+            if not files or found['counts']['since']:
                 continue
             if any(t['status'] in ('open', 'draft') for t in review['threads']):
                 continue
@@ -100,7 +103,7 @@ class Review:
         ticket = tickets.ticket(project_id, iid)
         workspace = tickets.require_repo(project_id, iid)
         repo, key = workspace['repo'], workspace['key']
-        if not wb_compare.head_ref(workspace):
+        if not wb_git.head_ref(workspace):
             raise Conflict('There is no branch to review yet.')
         tickets.require_checked_out(workspace)
 
@@ -121,20 +124,15 @@ class Review:
         return {'chatId': chat.id}
 
     def ask_self_review(self, body):
-        """Asks the ticket's chat to review a range of the branch itself, without editing; its findings come back as
+        """Asks the ticket's chat to review the branch's changes (or just the uncommitted ones) itself, without editing; its findings come back as
         suggested comments (wb_reviews.apply_suggestions)."""
         project_id, iid = ticket_ids(body)
         tickets = self.app.service('tickets')
         ticket = tickets.ticket(project_id, iid)
         workspace = tickets.require_repo(project_id, iid)
         tickets.require_checked_out(workspace)
-        review = self.store.load(workspace['key'])
-        head = wb_compare.head_ref(workspace)
-        start, _ = wb_compare.ends(body.get('view') or 'all', body.get('from'), body.get('to'))
-        if start == 'pushed' and not workspace['remoteBranch']:
-            start = 'target'
         try:
-            base, label = wb_compare.point(workspace, review, head, start)
+            base, label = wb_compare.start_of(wb_review_git, workspace, body.get('level'))
         except wb_compare.Unavailable as reason:
             raise Conflict(str(reason))
         self.store.ask_self_review(workspace['key'])
@@ -187,12 +185,28 @@ class Review:
         return {'ok': True}
 
     def gitlab_comment(self, body):
-        _, mr = self.open_mr(body)
+        """A new thread on the MR, as you: on a line of the diff (`at`: path, side, line and its text), else on the MR."""
+        workspace, mr = self.open_mr(body)
         text = (body.get('body') or '').strip()
         if not text:
             raise Conflict('Write a comment first.')
-        wb_gitlab.start_thread(mr['projectId'], mr['iid'], text, body.get('position'))
+        wb_gitlab.start_thread(mr['projectId'], mr['iid'], text, self.place_on_gitlab(workspace, mr, body['at']) if body.get('at') else None)
         return {'ok': True}
+
+    @staticmethod
+    def place_on_gitlab(workspace, mr, at):
+        """Where a line of the diff is in the MR's diff, as start_thread wants it."""
+        side = 'old' if at.get('side') == 'old' else 'new'
+        try:
+            head = wb_compare.head_of(wb_review_git, workspace)
+            base = wb_compare.base_of_diff(wb_review_git, workspace, head)
+            there = wb_review_git.merge_request_lines(workspace, mr, at['path'], side, head, base)
+            if not there:
+                raise Conflict(f"!{mr['iid']}'s commits couldn't be fetched from GitLab. Try again, or keep the comment private.")
+            lines = wb_position.position(side, int(at['line']), at.get('text'), there['moved'], there['lines'])
+        except (wb_compare.Unavailable, wb_position.NotOnGitLab) as reason:
+            raise Conflict(str(reason))
+        return {**lines, 'path': there['path'], 'oldPath': there['oldPath'], 'head': there['head']}
 
     def gitlab_draft_reply(self, body):
         """Text for your reply on a GitLab thread, from one small request with no tools, for you to edit and post."""

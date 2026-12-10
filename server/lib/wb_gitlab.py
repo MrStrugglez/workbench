@@ -257,7 +257,25 @@ def merge_request_summary(mr, pipelines):
         # What stops it merging, in GitLab's words (conflict, not_approved, mergeable…): the first check that fails.
         'mergeStatus': 'conflict' if mr.get('has_conflicts') and mr.get('state') == 'opened' else mr.get('detailed_merge_status'),
         'description': mr.get('description') or '',
+        'mergedAt': mr.get('merged_at'),
+        # Whose it is: its author and assignees.
+        'people': sorted({person['username'] for person in [mr.get('author'), *(mr.get('assignees') or [])] if person and person.get('username')}),
     }
+
+
+_merge_request_ends = {}
+
+
+def merge_request_ends(project_id, mr_iid, final=False):
+    """The commits GitLab's own diff of an MR is between: {base_sha, start_sha, head_sha}. A merged one's never change
+    (final), so they're asked for once."""
+    key = (host(), project_id, mr_iid)
+    if final and key in _merge_request_ends:
+        return _merge_request_ends[key]
+    ends = api(f'projects/{project_id}/merge_requests/{mr_iid}').get('diff_refs') or {}
+    if final and ends.get('base_sha') and ends.get('head_sha'):
+        _merge_request_ends[key] = ends
+    return ends
 
 
 UPLOAD_SECRET = re.compile(r'^[0-9a-f]{16,64}$')

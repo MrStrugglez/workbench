@@ -23,7 +23,7 @@
 
   // On the since-review diff, removed lines belong to the version you reviewed, so only new-side lines take comments.
   function CommentButton({ index, side, line, mode }) {
-    if (line == null || (mode === 'since' && side === 'old')) return null;
+    if (line == null || C().isMerged() || (mode === 'since' && side === 'old')) return null;
     return html`<button type="button" class="add-comment" data-comment=${`${index}:${side}:${line}`} title="Comment (Shift-click another line for a range)"
       onClick=${(event) => select(index, side, line, event.shiftKey)}>+</button>`;
   }

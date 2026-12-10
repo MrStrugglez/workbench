@@ -1,5 +1,5 @@
 // The form for a new comment on the lines you picked in the diff: private, for Claude (it goes with your next review,
-// screenshots welcome), or on the On GitLab view of a ticket with an MR, on the MR as you. Adding is busy until it's
+// screenshots welcome), or on the MR as you, when GitLab has the line. Adding is busy until it's
 // done, so a double click or a second ⌘Enter never adds it twice.
 
 (() => {
@@ -21,7 +21,7 @@
     const input = useRef(null);
     const { key, ws } = C.ticket.value;
     const mr = ws?.mr;
-    const canPublic = C.canCommentOnGitlab();
+    const canPublic = C.canCommentOnGitlab(file, s.side, s.end);
     const isPublic = canPublic && s.channel === 'gitlab';
     const lines = s.start === s.end ? `line ${s.start}` : `lines ${s.start}–${s.end}`;
 
@@ -30,8 +30,9 @@
       const picked = C.ui.value.selection;
       if (isPublic) {
         if (!body) return input.current.focus();
-        const line = file.hunks.flatMap((h) => h.lines).find((l) => WB.diffView.lineNumber(l, picked.side) === picked.end);
-        await WB.api('/api/gitlab/comment', C.bodyFor(key, { body, position: { path: file.path, oldPath: file.oldPath, old: line?.old ?? null, new: line?.new ?? null, head: C.shown.value.endCommit } }));
+        const [text] = snippetFor(file, picked.side, picked.end, picked.end);
+        const path = picked.side === 'old' ? file.oldPath : file.path;
+        await WB.api('/api/gitlab/comment', C.bodyFor(key, { body, at: { path, side: picked.side, line: picked.end, text } }));
         WB.toast(`Posted on !${mr.iid}.`);
         return true;
       }
@@ -71,7 +72,7 @@
       <div class="form-actions">
         ${s.side === 'new' ? html`<button type="button" class="button small" data-suggest title="Start from the current code" onClick=${suggest}>Suggest change</button>` : null}
         ${isPublic ? null : html`<button type="button" class="button small" data-images-pick title="Add a screenshot (or paste or drop one in)"><${Icon} name="image" /> Image</button>`}
-        ${!canPublic && mr ? html`<span class="muted small form-hint">To comment on GitLab, compare On GitLab</span>` : null}
+        ${!canPublic && mr ? html`<span class="muted small form-hint">Private only: this line isn't on GitLab yet</span>` : null}
         <div class="spacer"></div>
         <button type="button" class="button small" data-cancel onClick=${() => C.edit((st) => { st.selection = null; })}>Cancel</button>
         <${RunButton} action=${{ ...add, run: submit }} class=${`button small primary${isPublic ? ' post-gitlab' : ''}`} data-add

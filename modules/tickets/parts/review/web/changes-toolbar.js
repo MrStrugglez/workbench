@@ -1,4 +1,4 @@
-// The Changes tab's toolbar: the Compare control and what it covers, "Files changed: refresh" when the diff changed
+// The Changes tab's toolbar: the levels and what's compared, "Files changed: refresh" when the diff changed
 // while you were writing, notes when something couldn't be read again, how much you've reviewed (a button to show
 // only what's still to review), asking Claude to review, Collapse all (Expand all once they all are), and Inline | Side by side. A thin moving line
 // along it while the diff is read again because you asked (↻ or refresh).
@@ -6,11 +6,10 @@
 (() => {
   const { html, useRef, useEffect, ActButton, Ago } = WB.ui;
 
-  // Claude looks over the changes in the Compare view picked, without editing anything.
+  // Claude looks over the changes at the level picked, without editing anything.
   async function askSelfReview() {
     const C = WB.changes;
-    const { view: name, from, to } = WB.compare.pick.value;
-    const { chatId } = await WB.api('/api/review/self', C.bodyFor(C.ticket.value.key, { view: name === 'todo' ? 'all' : name, from, to, chatId: WB.activeChatId?.() }));
+    const { chatId } = await WB.api('/api/review/self', C.bodyFor(C.ticket.value.key, { level: WB.compare.level.value, chatId: WB.activeChatId?.() }));
     WB.emit('chat-started', chatId);
     WB.toast('Claude is reviewing the changes. Its suggestions arrive on the Review tab as Private comments.');
   }
@@ -38,9 +37,8 @@
     const files = C.shownFiles().map(({ file }) => file);
     const additions = files.reduce((sum, f) => sum + f.additions, 0);
     const deletions = files.reduce((sum, f) => sum + f.deletions, 0);
-    const all = data.files;
-    const reviewed = all.filter(C.isReviewed).length;
-    const changed = all.filter(C.changedSinceReview).length;
+    const { all = 0, reviewed = 0 } = C.counts() || {};
+    const changed = data.files.filter((file) => !file.undone && C.changedSinceReview(file)).length;
     const layout = C.layout.value;
     const allFolded = files.length > 0 && files.every((f) => ui.collapsed.has(f.path));
     const refreshing = [C.changes.value, C.review.value, C.threads.value].some((r) => r?.state.value.refreshing);
@@ -59,18 +57,18 @@
 
     return html`<div class=${`changes-toolbar${refreshing ? ' is-refreshing' : ''}`} id="changes-toolbar" ref=${ref}>
       <div class="toolbar-group">
-        <${WB.compare.Compare} data=${data} />
+        ${C.isMerged() ? html`<${WB.compare.Merged} data=${data} mr=${ws.merged} />` : html`<${WB.compare.Compare} data=${data} />`}
         ${C.comparing() ? html`<span class="spinner"></span>` : null}
         ${data.note ? null : html`<span class="small stat">${files.length} file${files.length === 1 ? '' : 's'} <span class="add-text">+${additions}</span> <span class="del-text">−${deletions}</span></span>`}
         ${ui.filesChanged ? html`<${ActButton} class="button small warn" task=${() => C.readAgain({ show: true })} busy="Refreshing…">Files changed: refresh<//>` : null}
         <${Notes} />
       </div>
       <div class="toolbar-group tg-end">
-        ${all.length ? html`<button type="button" class=${`progress-button${reviewed === all.length ? ' done' : ''}`} data-todo onClick=${() => WB.compare.set('todo')}
+        ${all ? html`<button type="button" class=${`progress-button${reviewed === all ? ' done' : ''}`} data-todo onClick=${() => WB.diffView.showLevel('since')}
             title=${`${changed ? `${changed} changed since you reviewed them. ` : ''}Show only what's still to review`}>
-          <span class="progress" style=${`--done: ${Math.round((reviewed / all.length) * 100)}%`}></span>${reviewed}/${all.length} reviewed${changed ? html` · <span class="warn-text">${changed} changed</span>` : null}</button>` : null}
-        ${ws?.checkedOut && all.length ? html`<${ActButton} class="button small" icon="sparkle" task=${askSelfReview} busy="Asking…"
-            title="Claude looks over the changes in this view, without editing anything; what it finds comes back as Private suggestions for you to keep or dismiss">Ask Claude to review<//>` : null}
+          <span class="progress" style=${`--done: ${Math.round((reviewed / all) * 100)}%`}></span>${reviewed}/${all} reviewed${changed ? html` · <span class="warn-text">${changed} changed</span>` : null}</button>` : null}
+        ${ws?.checkedOut && !C.isMerged() && files.length ? html`<${ActButton} class="button small" icon="sparkle" task=${askSelfReview} busy="Asking…"
+            title="Claude looks over the changes shown here, without editing anything; what it finds comes back as Private suggestions for you to keep or dismiss">Ask Claude to review<//>` : null}
         ${files.length ? html`<button type="button" class="button small" data-collapse-all onClick=${() => WB.diffView.foldAll(!allFolded)}>${allFolded ? 'Expand all' : 'Collapse all'}</button>` : null}
         <div class="seg small-seg" data-group="layout">
           <button type="button" data-layout="inline" class=${layout === 'inline' ? 'on' : ''} onClick=${() => { C.layout.value = 'inline'; }}>Inline</button>

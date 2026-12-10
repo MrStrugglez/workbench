@@ -16,6 +16,7 @@ BOT_IDENTITY = {
     'GIT_COMMITTER_EMAIL': 'workbench@localhost',
 }
 NETWORK_TIMEOUT_SECONDS = 120
+RENAMES = '--find-renames=30%'  # as GitLab does, so the page and the MR agree on which files were renamed
 WHOLE_FILE_CONTEXT = '-U1000000'  # every unchanged line, so the page shows each changed file in full
 
 
@@ -127,6 +128,18 @@ def commits_between(repo, base, head):
     return [dict(zip(('hash', 'subject'), line.split('\t', 1))) for line in out.splitlines() if '\t' in line]
 
 
+def commits_not_in(repo, head, *refs):
+    """The commits head has that none of refs do, newest first: [{hash, subject}]."""
+    out = git(repo, 'log', '--format=%h%x09%s', head, '--not', *refs, check=False)
+    return [dict(zip(('hash', 'subject'), line.split('\t', 1))) for line in out.splitlines() if '\t' in line]
+
+
+def own_commit_at(repo, head, *refs):
+    """When (seconds) head's newest commit was made that isn't a merge and that none of refs have; 0 for none."""
+    out = git(repo, 'log', '-1', '--no-merges', '--format=%ct', head, '--not', *refs, check=False).strip()
+    return int(out) if out.isdigit() else 0
+
+
 def fetch(repo, *branches):
     git(repo, 'fetch', '--quiet', 'origin', *branches, timeout=NETWORK_TIMEOUT_SECONDS)
 
@@ -195,7 +208,7 @@ def keep_tree(repo, tree, ref, message):
 
 
 def diff(repo, base, target):
-    text = git(repo, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '-M', '--full-index', WHOLE_FILE_CONTEXT,
+    text = git(repo, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', RENAMES, '--full-index', WHOLE_FILE_CONTEXT,
                '--src-prefix=a/', '--dst-prefix=b/', base, target, timeout=120)
     return parse_diff(text)
 
@@ -210,8 +223,8 @@ def diff_versions(repo, old_blob, new_blob):
     except GitError:
         return None
     files = parse_diff(text)
-    found = files[0] if files else {'hunks': [], 'additions': 0, 'deletions': 0}
-    return {'hunks': found['hunks'], 'additions': found['additions'], 'deletions': found['deletions']}
+    found = files[0] if files else {'hunks': [], 'additions': 0, 'deletions': 0, 'binary': False}
+    return {name: found[name] for name in ('hunks', 'additions', 'deletions', 'binary')}
 
 
 def merge_blob(repo, ours, base, theirs):
@@ -243,10 +256,22 @@ def commit_before(repo, ref, at_ms):
     return git(repo, 'rev-list', '-1', '--first-parent', f'--before=@{int(at_ms) // 1000}', ref, check=False).strip() or None
 
 
+def changed_names(repo, old, new):
+    """The files that differ between two commits or trees: [(status letter, path in old, path in new)], a new or deleted
+    file with the same path twice."""
+    fields = iter(git(repo, 'diff', '--no-ext-diff', '--name-status', '-z', RENAMES, old, new, timeout=120).split('\0'))
+    found = []
+    for status in fields:
+        if status:
+            path = next(fields)
+            found.append((status[0], path, next(fields) if status[0] in 'RC' else path))
+    return found
+
+
 def changed_lines(repo, old, new):
     """For each file that differs between two commits or trees: the line numbers in `new` that are new or changed
     (an empty list for a file that was only deleted or has no text lines)."""
-    text = git(repo, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '-M', '-U0', '--src-prefix=a/',
+    text = git(repo, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', RENAMES, '-U0', '--src-prefix=a/',
                '--dst-prefix=b/', old, new, check=False, timeout=120)
     found = {}
     old_path = path = None

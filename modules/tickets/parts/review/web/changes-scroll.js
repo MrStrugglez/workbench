@@ -44,6 +44,42 @@
     settle();
   }
 
+  // The line you're reading: the first row of the current file below its header, and where it is on screen.
+  function placeNow() {
+    const section = current.value && sectionOf(current.value);
+    if (!section || section.getBoundingClientRect().top > stickLine()) return null;
+    const under = section.querySelector('.file-head').getBoundingClientRect().bottom;
+    const row = [...section.querySelectorAll('tr[data-new]')].find((r) => r.dataset.new && r.getBoundingClientRect().top >= under);
+    return { path: current.value, line: Number(row?.dataset.new) || null, top: row?.getBoundingClientRect().top };
+  }
+
+  // Shows another level. With a path, opens that file there; else you stay on the line you were reading (every level ends
+  // at the files now, so its number is the same), or the nearest one the level has.
+  async function showLevel(level, path = null) {
+    const C = WB.changes;
+    const place = path ? null : placeNow();
+    WB.compare.set(level);
+    try {
+      if (C.changes.value.get().data === undefined) await C.changes.value.load();
+    } catch {
+      return; // The tab itself says what went wrong.
+    }
+    await afterDraw();
+    if (path) {
+      await goTo(path);
+      return;
+    }
+    const section = place && sectionOf(place.path);
+    if (!section) return;
+    const away = (row) => Math.abs(Number(row.dataset.new) - place.line);
+    const rows = place.line ? [...section.querySelectorAll('tr[data-new]')].filter((row) => row.dataset.new) : [];
+    const nearest = rows.reduce((best, row) => (!best || away(row) < away(best) ? row : best), null);
+    // From the window's top: the toolbar above may be another height at this level.
+    align(nearest || section, { offset: nearest ? place.top - stickLine() : 0 });
+    current.value = place.path;
+    settle();
+  }
+
   // Collapse all (on) or Expand all: the file you're on stays where it was on screen (its header at the top, when you
   // were inside it), instead of the page jumping somewhere else in the list.
   async function foldAll(on) {
@@ -128,5 +164,5 @@
     else if (top + 2 * room > tree.scrollTop + tree.clientHeight) tree.scrollTop = top + 2 * room - tree.clientHeight;
   }
 
-  Object.assign(WB.diffView, { currentFile: current, goTo, foldAll, align, fitTree, useWatch, showInTree });
+  Object.assign(WB.diffView, { currentFile: current, goTo, showLevel, foldAll, align, fitTree, useWatch, showInTree });
 })();

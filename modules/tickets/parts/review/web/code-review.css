@@ -96,10 +96,10 @@
 .toolbar-group.tg-end { margin-left: auto; }
 .form-actions [data-images-pick] { display: inline-flex; align-items: center; gap: 5px; }
 .form-actions [data-images-pick] svg.icon { width: 14px; height: 14px; }
-.compare-label { font-size: 12px; font-weight: 600; color: var(--muted); }
-.compare-custom { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.compare-custom .dd-button { min-width: 120px; max-width: 230px; }
-.compare-range { max-width: 300px; overflow: hidden; text-overflow: ellipsis; font: 11.5px var(--mono); color: var(--muted); }
+.compare { flex-wrap: wrap; }
+.compare-range { font-size: 12px; color: var(--muted); }
+.compare-range strong { color: var(--text); font-weight: 600; }
+.file-info .see-rest { margin-left: auto; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { width: 4px; height: 14px; border-radius: 2px; background: var(--layer); }
 .legend-item.ly-pushed .swatch { background: none; box-shadow: inset 0 0 0 1px var(--border); }
@@ -244,7 +244,6 @@
 /* What couldn't be read again sits in the toolbar's flow, not over its buttons; a folder being marked keeps its ✓ */
 .changes-toolbar .stale-note { position: static; }
 .dir-review[aria-busy="true"] { visibility: visible; }
-.compare-choice { display: inline-flex; align-items: center; min-width: 0; }
 
 /* Where you are: the Changes tree fits between the toolbar and the review bar (changes-scroll.js sets its height) and
    never hands its scrolling on to the page; its rows are all one height; the file at the top of the diff is marked

@@ -81,10 +81,10 @@ branch in the worktree, the clone, nowhere · reply during which the user also e
 
 ## Already there / new
 
-- There: `wb_compare.py` (`compare`, `point`, `carry_review_forward`, `pin_review`), `wb_git.py` (`diff`, `working_tree`, `merge_blob`, `changed_lines`), the page's
+- There: `wb_compare.py` (`compare`, `is_reviewed`, `carry_forward`), `wb_review_git.py` (`pin_review`, `merged_ends`), `wb_git.py` (`diff`, `working_tree`, `merge_blob`, `changed_lines`), the page's
   `diff-model.js`, `word-diff.js`, `diff-rows.js`, `file-tree.js`. The target comes from `Tickets.locate` and `Tickets.started_from`.
-- Goes: the levels `todo`, `gitlab`, `unpushed`, `since` a round, and custom comparisons.
-- New: the base rule as its own domain function, merged MRs' diffs, per-file Since as a level, snapshots per reply (`refs/workbench/`, phase 9).
+- Gone in phase 2: the levels `todo`, `gitlab`, `unpushed`, `since` a round, and custom comparisons.
+- Done in phase 2: the base rule (`wb_ticket_branch.base_of`), merged MRs' diffs, per-file Since as a level. New: snapshots per reply (`refs/workbench/`, phase 9).
 
 ## Mockup only
 

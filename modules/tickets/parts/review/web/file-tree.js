@@ -10,8 +10,10 @@
   const work = signal(null);
   const C = () => WB.changes;
 
-  // A folder's files in the whole branch, not just the ones this view shows (Still to review hides the reviewed ones).
-  const filesIn = (folder) => (C().shown.value?.files || []).filter((file) => file.path.startsWith(`${folder}/`));
+  // A folder's files in the whole branch, not just the ones this level shows (Since I reviewed hides the reviewed ones).
+  const filesIn = (folder) => (C().shown.value?.files || []).filter((file) => file.path.startsWith(`${folder}/`) && (!file.undone || WB.compare.level.value === 'since'));
+  // Not where you may be seeing only part of a file's change, nor once it's merged.
+  const canMarkFolders = () => !C().isNarrow() && !C().isMerged();
   const folderReviewed = (folder) => filesIn(folder).every(C().isReviewed);
   const isLocked = (path) => !!work.value && path.startsWith(`${work.value.folder}/`);
 
@@ -53,9 +55,9 @@
         aria-expanded=${closed ? 'false' : 'true'} style=${`--depth: ${depth}`} title=${path}
         onClick=${() => C().flip('closedFolders', path)}><${Icon} name="chevron" /><${Icon} name="folder" /><span class="name">${label}</span>
         ${busy ? html`<span class="count" title=${`Marked ${busy.done} of ${busy.total}`}>${busy.done}/${busy.total}</span>` : null}</button>
-      <button type="button" class=${`dir-review${done ? ' on' : ''}`} data-review-folder=${path} disabled=${!!work.value} aria-busy=${busy ? 'true' : null}
+      ${canMarkFolders() ? html`<button type="button" class=${`dir-review${done ? ' on' : ''}`} data-review-folder=${path} disabled=${!!work.value} aria-busy=${busy ? 'true' : null}
         title=${busy ? `Marking ${busy.done} of ${busy.total}…` : done ? `Unmark every file in ${path}` : `Mark every file in ${path} reviewed`}
-        onClick=${() => setFolderReviewed(path)}>${busy ? html`<span class="spinner"></span>` : html`<${Icon} name="check" />`}</button>
+        onClick=${() => setFolderReviewed(path)}>${busy ? html`<span class="spinner"></span>` : html`<${Icon} name="check" />`}</button>` : null}
     </div>`;
   }
 
