@@ -7,6 +7,7 @@ import unittest
 
 from tests.helpers import write
 
+from wb_private_comments import waits_for_you
 from wb_reviews import Reviews, build_message
 
 KEY = '7-12'
@@ -68,13 +69,13 @@ class RepliesTest(ReviewsTestCase):
         self.first, self.second, self.third = self.comment('a'), self.comment('b'), self.comment('c')
         self.reviews.submit(KEY, '', 'feature', 'abc')
 
-    def test_replies_resolve_fixed_threads_and_keep_others_open(self):
+    def test_claude_never_resolves_a_comment(self):
         text = (f'Done.\n\n## Review replies\n- {self.first}: fixed — renamed it\n'
                 f'- `{self.second}` - question - which name?\n* {self.third}: won\'t fix: it is used elsewhere\n'
                 '- c99: fixed — not in any round\n')
         self.assertTrue(self.reviews.apply_replies(KEY, text))
         first, second, third = self.thread(self.first), self.thread(self.second), self.thread(self.third)
-        self.assertEqual(first['status'], 'resolved')
+        self.assertEqual(first['status'], 'open')
         self.assertEqual(first['replies'][-1], {**first['replies'][-1], 'who': 'claude', 'verdict': 'fixed',
                                                 'body': 'renamed it', 'round': 1})
         self.assertEqual((second['status'], second['replies'][-1]['body']), ('open', 'which name?'))
@@ -92,7 +93,20 @@ class RepliesTest(ReviewsTestCase):
 
     def test_heading_level_and_case_do_not_matter(self):
         self.assertTrue(self.reviews.apply_replies(KEY, f'### review REPLIES\n{self.first} - done - ok'))
-        self.assertEqual(self.thread(self.first)['status'], 'resolved')
+        self.assertEqual(self.thread(self.first)['replies'][-1]['verdict'], 'done')
+
+    def test_one_you_resolved_meanwhile_stays_resolved(self):
+        self.reviews.change(KEY, 'resolve', {'id': self.first})
+        self.assertTrue(self.reviews.apply_replies(KEY, f'## Review replies\n- {self.first}: fixed — done\n'))
+        self.assertEqual((self.thread(self.first)['status'], self.thread(self.first)['resolvedBy']), ('resolved', 'you'))
+        self.reviews.change(KEY, 'reopen', {'id': self.first})
+        self.assertEqual((self.thread(self.first)['status'], 'resolvedBy' in self.thread(self.first)), ('open', False))
+
+    def test_a_reply_sent_on_a_resolved_comment_opens_it(self):
+        self.reviews.change(KEY, 'reply', {'id': self.first, 'body': 'Still wrong'})
+        self.reviews.change(KEY, 'resolve', {'id': self.first})
+        self.reviews.submit(KEY, '', 'feature', 'def')
+        self.assertEqual(self.thread(self.first)['status'], 'open')
 
     def test_reply_goes_to_the_latest_round_with_that_thread(self):
         self.reviews.change(KEY, 'reply', {'id': self.first, 'body': 'Still wrong'})
@@ -139,6 +153,39 @@ class SuggestionsTest(ReviewsTestCase):
         self.reviews.change(KEY, 'delete', {'id': second})
         [kept] = self.reviews.load(KEY)['threads']
         self.assertEqual((kept['status'], kept['body']), ('draft', 'a, reworded'))
+
+    def test_answering_a_suggestion_sends_it_back_with_your_words(self):
+        self.reviews.ask_self_review(KEY)
+        self.reviews.apply_suggestions(KEY, '## Review suggestions\n- src/app.py:1 — rename it\n', self.repo)
+        [suggested] = [t['id'] for t in self.reviews.load(KEY)['threads']]
+        self.reviews.change(KEY, 'reply', {'id': suggested, 'body': 'To what?'})
+        self.assertEqual(self.thread(suggested)['status'], 'open')
+        message, _, _ = self.reviews.submit(KEY, '', 'feature', 'abc')
+        self.assertIn('You suggested: rename it\nMe: To what?', message)
+
+
+class SavedBeforeTest(ReviewsTestCase):
+    """A review saved by the version before, when Claude's "fixed" resolved a comment by itself."""
+
+    SAVED = {'threads': [
+        {'id': 'c1', 'path': 'a.py', 'side': 'new', 'line': 3, 'endLine': 4, 'snippet': ['x'], 'body': 'One', 'status': 'resolved', 'round': 1, 'createdAt': 1, 'images': [],
+         'replies': [{'who': 'claude', 'verdict': 'fixed', 'body': 'done', 'at': 2, 'round': 1}]},
+        {'id': 'c2', 'path': 'a.py', 'side': 'old', 'line': 9, 'endLine': 9, 'snippet': [], 'body': 'Two', 'status': 'open', 'round': 1, 'replies': [], 'createdAt': 1},
+        {'id': 'c3', 'path': 'b.py', 'side': 'new', 'line': 1, 'endLine': 1, 'snippet': ['y'], 'body': 'Three', 'status': 'draft', 'by': 'claude', 'round': None,
+         'replies': [], 'createdAt': 1, 'images': []}],
+        'rounds': [{'number': 1, 'at': 1, 'commit': 'abc', 'comments': ['c1', 'c2']}], 'nextId': 4, 'approved': {'b.py': {'version': 'v', 'at': 1, 'base': None}}}
+
+    def test_it_loads_and_goes_on(self):
+        self.reviews.save(KEY, self.SAVED)
+        self.assertEqual(self.reviews.load(KEY), self.SAVED)
+        self.assertEqual([waits_for_you(t) for t in self.reviews.load(KEY)['threads']], [False, False, False])
+        self.reviews.change(KEY, 'reopen', {'id': 'c1'})
+        self.assertTrue(waits_for_you(self.thread('c1')))
+        self.assertTrue(self.reviews.apply_replies(KEY, '## Review replies\n- c2: fixed — done\n'))
+        self.assertTrue(waits_for_you(self.thread('c2')))
+        message, _, data = self.reviews.submit(KEY, '', 'feature', 'def')
+        self.assertIn('[c3] b.py:1', message)
+        self.assertEqual(len(data['rounds']), 2)
 
 
 if __name__ == '__main__':

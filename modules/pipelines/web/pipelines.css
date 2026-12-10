@@ -255,11 +255,7 @@
 .ci-runchip .ci-stagebar { width: 54px; height: 4px; }
 
 /* ───────────── The job drawer ───────────── */
-.jd { position: fixed; inset: 0; z-index: 15; }
-.jd-scrim { position: absolute; inset: 0; background: rgba(1, 4, 9, 0.38); backdrop-filter: blur(1.5px); }
-.jd-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(940px, 72vw); display: flex; flex-direction: column; background: var(--bg);
-  border-left: 1px solid var(--border); box-shadow: -18px 0 48px rgba(0, 0, 0, 0.28); animation: jd-in 0.18s ease-out; }
-@keyframes jd-in { from { transform: translateX(32px); opacity: 0; } }
+.jd-panel { width: min(940px, 72vw); }
 .jd-head { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px 14px; box-shadow: inset 0 3px 0 var(--st); }
 .jd-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .jd-title h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 18px var(--mono); letter-spacing: -0.01em; }

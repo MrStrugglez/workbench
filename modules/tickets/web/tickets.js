@@ -2,6 +2,7 @@
 // assigned to you on GitLab, in every project, with its MR) and your clones as resources, and which ticket is selected
 // (#t/<project id>/<iid>). What the module's other scripts share is on WB.tickets:
 //   list, projects (resources)   selectedKey, filter, chats, reviews (signals)   answered(key, options, heard)
+//   newPage, switchPage()        whether the new ticket page is on (docs/ticket-revamp), kept in this browser
 //   dialog(options, Part, props) a dialog with a component inside, taken out when it closes   placeOf(ticket, clones)
 
 (() => {
@@ -29,7 +30,20 @@
     return resource;
   }
 
+  // The new page or the old: chosen once per load. ?new-ticket-page=1 (or 0) in the address sets it.
+  const PAGE_KEY = 'workbench.tickets.new-page';
+  const asked = new URLSearchParams(location.search).get('new-ticket-page');
+  if (asked !== null) localStorage.setItem(PAGE_KEY, asked);
+  const newPage = localStorage.getItem(PAGE_KEY) === '1';
+  function switchPage() {
+    localStorage.setItem(PAGE_KEY, newPage ? '0' : '1');
+    history.replaceState(history.state, '', location.pathname + location.hash);
+    location.reload();
+  }
+
   const T = WB.tickets = {
+    newPage,
+    switchPage,
     answered,
     selectedKey: signal(null),
     filter: signal(''),
@@ -38,8 +52,10 @@
     mrStates: MR_STATES,
   };
   T.list = answered('tickets list', {
-    load: (abort) => WB.api('/api/tickets?refresh=1', undefined, { signal: abort }),
-    every: REFRESH_MS,
+    // The new page's comes after what it knows of them all (state/my-tickets.js), which keeps it fresh.
+    load: (abort) => (newPage ? T.mineReady().then(() => WB.api('/api/tickets', undefined, { signal: abort }))
+      : WB.api('/api/tickets?refresh=1', undefined, { signal: abort })),
+    every: newPage ? undefined : REFRESH_MS,
     fresh: REFRESH_MS,
   }, ticketsAnswered);
   T.projects = WB.resource('tickets projects', { url: '/api/projects', fresh: REFRESH_MS });
@@ -48,7 +64,7 @@
   // The home view; its layout (the list, the ticket, the chat) is made here and keeps running while hidden.
   // #tickets goes back to the ticket you were on.
   const part = (tag, className, attributes = {}) => Object.assign(document.createElement(tag), { className }, attributes);
-  const layout = part('div', 'layout view-pane');
+  const layout = part('div', `layout view-pane${newPage ? ' tf-layout' : ''}`);
   layout.dataset.pane = 'tickets';
   const listPane = part('nav', 'ticket-list', { id: 'ticket-list' });
   const workspacePane = part('main', 'ticket-page', { id: 'workspace' });
@@ -57,8 +73,8 @@
     element.dataset.resize = name;
     return element;
   };
-  layout.append(listPane, splitter('list', 'Drag to resize · double-click to hide (the menu button shows it again)'),
-    workspacePane, splitter('chat', 'Drag to resize · double-click to hide (the chat button shows it again)'));
+  if (!newPage) layout.append(listPane, splitter('list', 'Drag to resize · double-click to hide (the menu button shows it again)'));
+  layout.append(workspacePane, splitter('chat', 'Drag to resize · double-click to hide (the chat button shows it again)'));
   document.querySelector('.app-body').append(layout);
   WB.resizable('list', { min: 200, max: 0.4, measureFrom: 'left', element: () => WB.$('ticket-list'), hides: true });
 
@@ -75,17 +91,22 @@
 
   function BarEnd() {
     const refresh = useAction(() => WB.reloadTickets());
-    return html`<button id="tickets-refresh" class="icon-button" data-for-view="tickets" title="Reload your tickets from GitLab"
+    return html`<button class="button small" data-for-view="tickets" title="The ticket page being built. Its list has a way back." onClick=${switchPage}>Try the new page</button>
+      <button id="tickets-refresh" class="icon-button" data-for-view="tickets" title="Reload your tickets from GitLab"
         aria-busy=${refresh.busy ? 'true' : null} disabled=${refresh.busy} onClick=${() => refresh.run()}>
         ${refresh.busy ? html`<span class="spinner"></span>` : html`<${Icon} name="refresh" />`}</button>
       <button id="toggle-chat" class="icon-button" data-for-view="tickets" title="Show or hide the chat"
         onClick=${() => WB.togglePanel('chat')}><${Icon} name="chat" /></button>`;
   }
 
-  WB.fill('bar', { id: 'tickets', order: 0, render: (element) => mount(element, BarStart, {}, 'the tickets bar') });
-  WB.fill('bar', { id: 'tickets-end', order: 0, end: true, render: (element) => mount(element, BarEnd, {}, 'the tickets bar') });
+  if (!newPage) {
+    WB.fill('bar', { id: 'tickets', order: 0, render: (element) => mount(element, BarStart, {}, 'the tickets bar') });
+    WB.fill('bar', { id: 'tickets-end', order: 0, end: true, render: (element) => mount(element, BarEnd, {}, 'the tickets bar') });
+  }
 
-  WB.selectedTicket = () => WB.state.tickets?.find((t) => WB.ticketKey(t) === WB.state.selectedKey) || null;
+  // On the new page a ticket that leaves the list while it's open stays open.
+  WB.selectedTicket = () => WB.state.tickets?.find((t) => WB.ticketKey(t) === WB.state.selectedKey)
+    || (newPage && T.ticketOf(WB.state.selectedKey)) || null;
 
   function choose(key) {
     WB.state.selectedKey = key;
@@ -94,8 +115,7 @@
   }
 
   function route() {
-    const match = /^#t\/(\d+)\/(\d+)$/.exec(location.hash);
-    const key = match ? `${match[1]}-${match[2]}` : null;
+    const key = T.address.read(location.hash)?.key;
     if (key && key !== WB.state.selectedKey) choose(key);
   }
   window.addEventListener('hashchange', route);
@@ -113,7 +133,8 @@
   }
 
   WB.fill('rail', { id: 'tickets', label: 'Tickets', icon: 'tickets', group: 'work', order: 20, title: 'Tickets: work, review and ship',
-                    heading: '', hash: ['t/'], home: true, keepAlive: true, restore: () => WB.state.lastTicketHash });
+                    heading: '', hash: ['t/'], home: true, keepAlive: true, restore: () => WB.state.lastTicketHash,
+                    wholeWindow: newPage, roomFor: newPage ? (px) => T.roomFor(px) : undefined });
 
   function rememberTicket() {
     if (location.hash.startsWith('#t/')) WB.state.lastTicketHash = location.hash;
@@ -153,20 +174,23 @@
   };
 
   // Never fails: a failed reload is the list's stale note (or, with nothing loaded yet, its error panel).
-  WB.reloadTickets = () => T.list.reload({ show: true }).then(() => undefined, () => undefined);
+  WB.reloadTickets = () => (newPage ? T.askMine('refresh').then(() => T.list.load()) : T.list.reload({ show: true })).then(() => undefined, () => undefined);
   WB.reloadProjects = () => T.projects.reload().then(() => undefined, (error) => WB.quiet(error, 'listing your clones'));
 
   WB.fill('palette.sources', {
     id: 'tickets', order: 30,
     items: () => (WB.state.tickets || []).map((ticket) => ({
       id: `ticket:${WB.ticketKey(ticket)}`, group: 'Tickets', icon: 'tickets', label: `#${ticket.iid} ${ticket.title}`,
-      hint: ticket.project.split('/').pop(), words: ticket.project, ticket,
+      hint: T.paletteHint?.(ticket) || ticket.project.split('/').pop(), words: ticket.project, ticket,
       run: () => WB.openTicket(ticket.projectId, ticket.iid),
     })),
   });
   WB.fill('palette.actions', {
     id: 'reload-tickets', order: 10,
-    items: () => [{ id: 'reload-tickets', label: 'Reload tickets', hint: 'From GitLab', icon: 'refresh', run: () => WB.reloadTickets() }],
+    items: () => [
+      { id: 'reload-tickets', label: 'Reload tickets', hint: 'From GitLab', icon: 'refresh', run: () => WB.reloadTickets() },
+      { id: 'switch-ticket-page', label: newPage ? 'Use the old ticket page' : 'Try the new ticket page', hint: 'Loads the page again', icon: 'tickets', run: switchPage },
+    ],
   });
 
   // Each ticket's chat badge follows a chat starting, stopping, or starting or stopping waiting for you.
@@ -312,7 +336,7 @@
   WB.on('ready', () => {
     rememberTicket();
     route();
-    mount(listPane, T.TicketList, {}, 'the ticket list');
-    mount(workspacePane, T.Page, {}, 'the ticket page');
+    if (!newPage) mount(listPane, T.TicketList, {}, 'the ticket list');
+    mount(workspacePane, newPage ? T.Frame : T.Page, {}, 'the ticket page');
   });
 })();

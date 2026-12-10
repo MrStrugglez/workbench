@@ -102,5 +102,6 @@
     </section>`;
   }
 
+  Object.assign(M, { healthOf, Band });
   WB.fill('ticket.band', { id: 'mr-health', order: 10, showsMr: true, component: Band });
 })();

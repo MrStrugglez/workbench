@@ -1,17 +1,21 @@
 """What Claude has cost and worked on each ticket: from Claude Code's logs of each Workbench chat about the ticket and of
 its subagents, read the way wb_usage reads them: matched with patterns, each file once and then only for what was
 added. Active time is the time between log lines within a turn: the wait for your next prompt doesn't count, nor any
-gap over IDLE_GAP_MS. Overlapping subagents count once."""
+gap over IDLE_GAP_MS. Overlapping subagents count once. Also today's cost by what it went on."""
 
 import glob
 import os
 import re
 import threading
+import time
+from datetime import date, datetime, time as day_time
 
 import wb_agents
 import wb_usage
 
 IDLE_GAP_MS = 10 * 60 * 1000
+TODAY_ROWS = 8
+OTHERS = 'Others'
 PROMPT = re.compile(rb'"type":"user"')
 TOOL_RESULT = re.compile(rb'"type":"tool_result"')
 
@@ -114,6 +118,34 @@ def _ticket_chats(app):
     return by_ticket
 
 
+def today(app):
+    """{cost, rows: [[what it went on, cost]]}, the dearest first: each ticket and each kind of Workbench chat; the rest (and
+    Claude outside Workbench) together as Others, last."""
+    titles = {f"{t['projectId']}-{t['iid']}": f"#{t['iid']} {t['title']}" for t in app.service('tickets').loaded()}
+
+    def name(session):
+        chat = app.chats.get(session.get('id') or '')
+        if not chat:
+            return OTHERS
+        ticket = chat.meta.get('ticket')
+        return (titles.get(ticket) or chat.meta.get('title') if ticket else app.scope_label(chat.meta.get('scope'))) or OTHERS
+
+    midnight = datetime.combine(date.today(), day_time.min).timestamp() * 1000
+    spent = {}
+    for at, model, session, *counts in app.usage.replies_since(int(time.time() * 1000)):
+        if at >= midnight:
+            spent[name(session)] = spent.get(name(session), 0) + wb_usage.cost_of(model, *counts)
+    return by_cost(spent)
+
+
+def by_cost(spent):
+    others = spent.pop(OTHERS, 0)
+    rows = sorted(spent.items(), key=lambda row: -row[1])
+    others += sum(cost for _, cost in rows[TODAY_ROWS:])
+    rows = rows[:TODAY_ROWS] + [(OTHERS, others)]
+    return {'cost': round(sum(cost for _, cost in rows), 2), 'rows': [[name, round(cost, 2)] for name, cost in rows if cost >= 0.005]}
+
+
 def routes(app):
     costs = TicketCosts()
 
@@ -127,4 +159,5 @@ def routes(app):
     def ticket_costs(query):
         return {key: costs.of_sessions(ids) for key, ids in _ticket_chats(app).items()}
 
-    return {'GET /api/flow/ticket-cost': ticket_cost, 'GET /api/flow/ticket-costs': ticket_costs}
+    return {'GET /api/flow/ticket-cost': ticket_cost, 'GET /api/flow/ticket-costs': ticket_costs,
+            'GET /api/flow/cost-today': lambda query: today(app)}

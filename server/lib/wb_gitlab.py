@@ -151,8 +151,7 @@ def tickets(force=False):
         mrs.sort(key=lambda mr: (order.get(mr.get('state'), 3), -(mr.get('iid') or 0)))
         value.append(ticket_summary(issue, [merge_request_summary(mr, pipelines) for mr in mrs]))
 
-    with _lock:
-        _tickets.update(at=time.time(), value=value)
+    put_tickets(value)
     return value
 
 
@@ -200,14 +199,21 @@ def graphql(query):
 
 _default_branches = {}
 DEFAULT_BRANCH_SECONDS = 600
+DEFAULT_BRANCH_AGAIN_SECONDS = 60
 
 
 def default_branch(project_id):
-    """The project's default branch on GitLab (looked up again every ten minutes)."""
+    """The project's default branch on GitLab (looked up again every ten minutes, and a minute after a failure)."""
     known = _default_branches.get(project_id)
     if known and time.time() - known[0] < DEFAULT_BRANCH_SECONDS:
         return known[1]
-    branch = api(f'projects/{project_id}').get('default_branch') or 'main'
+    try:
+        branch = api(f'projects/{project_id}').get('default_branch') or 'main'
+    except GitLabError:
+        if known:
+            _default_branches[project_id] = (time.time() - DEFAULT_BRANCH_SECONDS + DEFAULT_BRANCH_AGAIN_SECONDS, known[1])
+            return known[1]
+        raise
     _default_branches[project_id] = (time.time(), branch)
     return branch
 
@@ -217,6 +223,12 @@ def cached_ticket(project_id, iid):
         if ticket['projectId'] == project_id and ticket['iid'] == iid:
             return ticket
     return None
+
+
+def put_tickets(value):
+    """Keeps a list someone else loaded (each as ticket_summary makes it), so everyone looks tickets up in the same one."""
+    with _lock:
+        _tickets.update(at=time.time(), value=value)
 
 
 def forget_tickets():
@@ -327,16 +339,19 @@ def mr_discussions(project_id, mr_iid):
         position = first.get('position') or {}
         resolvable = [note for note in notes if note.get('resolvable')]
         is_new_side = position.get('new_line') is not None
+        closer = next((note['resolved_by'] for note in resolvable if note.get('resolved_by')), None)
         threads.append({
             'id': discussion['id'],
             'short': f"g{discussion['id'][:6]}",
             'resolved': bool(resolvable) and all(note.get('resolved') for note in resolvable),
             'resolvable': bool(resolvable),
+            'resolvedBy': closer and {'name': closer.get('name') or 'Someone', 'mine': closer.get('username') == me_name},
             'path': (position.get('new_path') if is_new_side else position.get('old_path')) if position else None,
             'side': 'new' if is_new_side else 'old',
             'line': position.get('new_line') if is_new_side else position.get('old_line'),
             'sha': position.get('head_sha') if is_new_side else position.get('base_sha'),
             'notes': [{'author': (note.get('author') or {}).get('name') or 'Someone',
+                       'username': (note.get('author') or {}).get('username') or '',
                        'mine': (note.get('author') or {}).get('username') == me_name,
                        'body': localize_uploads(note.get('body') or '', project_id), 'at': note.get('created_at')} for note in notes],
             'noteId': first.get('id'),

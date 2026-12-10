@@ -1,10 +1,11 @@
 // The views in the sidebar, chosen by the address's #hash. Each comes from the rail slot ({ id, label, …, plus
 // optional `hash`: other address prefixes it answers, like "t/"; `heading`: the bar's title when not its label;
 // `home`: the view an empty or unknown address opens, else Workbench; `keepAlive`: always running, just hidden;
-// `restore()`: where its bare #id goes back to}). Other views are mounted only while open and emptied when you leave,
+// `restore()`: where its bare #id goes back to; `wholeWindow`: it has a bar of its own, so core's is put away while it's
+// shown, and what the bar holds for every view (the arrows, fills marked `always`) moves to the top of the sidebar; `roomFor(px)`: rail.js}). Other views are mounted only while open and emptied when you leave,
 // so a heavy view (the office) holds no memory or timers then. Bar items marked data-for-view="<id>" show only with it.
 // The bar slot: { id, order, render(element), end } adds to the bar, after the view's title (with `end`, at its right
-// end instead); drawn once, at ready. Give what belongs to one view data-for-view="<id>".
+// end instead; with `always`, it's in the sidebar where there's no bar); drawn once, at ready. Give what belongs to one view data-for-view="<id>".
 
 (() => {
   const registered = {};
@@ -49,6 +50,18 @@
   // Whether a view answers an address (one of a module that's off doesn't), so a link to it can be left out.
   WB.opensView = (hash) => Boolean(viewFor(hash.replace(/^#/, '')));
 
+  // Core's bar, or its arrows and the fills for every view at the top of the sidebar.
+  function placeBar(away) {
+    document.body.classList.toggle('bar-away', away);
+    const arrows = document.querySelector('.nav-arrows');
+    if (away) WB.$('rail-top').append(arrows);
+    else document.querySelector('.bar').prepend(arrows);
+    for (const item of WB.slotItems('bar').filter((fill) => fill.always)) {
+      const element = document.querySelector(`[data-fill="${CSS.escape(item.id)}"][data-bar-fill]`);
+      if (element) (away ? WB.$('rail-top') : WB.$(item.end ? 'bar-end' : 'bar-fills')).append(element);
+    }
+  }
+
   function show(name) {
     if (name === current) return;
     const previous = current;
@@ -56,6 +69,7 @@
     WB.state.view = name;
     document.body.dataset.view = name;
     const item = entry(name);
+    placeBar(!!item?.wholeWindow);
     WB.$('view-title').textContent = item?.heading ?? item?.label ?? '';
     document.querySelectorAll('.rail a').forEach((link) => link.classList.toggle('on', link.dataset.view === name));
     pane(name);
@@ -106,6 +120,7 @@
     for (const item of WB.slotItems('bar')) {
       const element = document.createElement('div');
       element.dataset.fill = item.id;
+      element.dataset.barFill = '';
       WB.$(item.end ? 'bar-end' : 'bar-fills').append(element);
       WB.callFill('bar', item, 'render', element);
     }

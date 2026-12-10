@@ -5,7 +5,7 @@ changed since, and every review round tells Claude which files to keep as they a
 
 A round goes to the ticket's chat as one message, on one of two tracks kept apart: 'mine' (your own comments and
 replies) or 'gitlab' (colleagues' threads from the MR you picked). Claude answers each comment by id in a
-"## Review replies" section, which is read back onto the threads (fixed ones resolve themselves); its answers to
+"## Review replies" section, which is read back onto the threads; only you resolve one. Its answers to
 GitLab threads stay here, for you only. Claude can also be asked for a self-review: its "## Review suggestions" come
 back as suggested comments for you to keep or dismiss."""
 
@@ -24,7 +24,6 @@ REPLIES_SECTION = re.compile(r'^#+\s*Review replies\s*$', re.IGNORECASE | re.MUL
 REPLY_LINE = re.compile(
     r"^\s*[-*]?\s*`?(c\d+|g[0-9a-f]{6})`?\s*[:\-–—]\s*(fixed|done|question|won'?t fix|not fixing|answered|reply|declined)\s*[:\-–—]?\s*(.*)$",
     re.IGNORECASE)
-RESOLVING = ('fixed', 'done')
 SUGGESTIONS_SECTION = re.compile(r'^#+\s*Review suggestions\s*$', re.IGNORECASE | re.MULTILINE)
 SUGGESTION_LINE = re.compile(r'^\s*[-*]\s*`?([^`\s:]+):(\d+)(?:-(\d+))?`?\s*[:\-–—]+\s*(.+)$')
 MAX_SUGGESTIONS = 30
@@ -103,20 +102,31 @@ class Reviews:
                 data['threads'].remove(thread)
             elif action == 'keep' and thread['status'] == 'suggested':
                 thread['status'] = 'draft'
+                thread.pop('by', None)
                 thread['body'] = (payload.get('body') or thread['body']).strip()
             elif action == 'resolve':
-                thread['status'] = 'resolved'
+                thread.update(status='resolved', resolvedBy='you')
             elif action == 'reopen':
                 thread['status'] = 'open'
+                thread.pop('resolvedBy', None)
             elif action == 'reply':
                 thread['replies'].append({'who': 'you', 'body': payload['body'].strip(), 'at': _now(), 'draft': True,
                                           'images': _images(payload)})
-                if thread['status'] == 'resolved':
+                if thread['status'] in ('resolved', 'suggested'):
                     thread['status'] = 'open'
+                    thread.pop('resolvedBy', None)
             elif action == 'delete-reply':
                 thread['replies'] = [r for i, r in enumerate(thread['replies'])
                                      if not (i == int(payload['index']) and r.get('draft'))]
 
+            self.save(key, data)
+            return data
+
+    def set_marks(self, key, change):
+        """change(marks) → the files' Reviewed marks as they should be (domain/wb_marks)."""
+        with _lock:
+            data = self.load(key)
+            data['approved'] = change(data.get('approved') or {})
             self.save(key, data)
             return data
 
@@ -188,6 +198,7 @@ class Reviews:
                 thread['status'] = 'open'
                 thread['round'] = number
             for thread in follow_ups:
+                thread['status'] = 'open'
                 thread['round'] = number
                 for reply in thread['replies']:
                     reply.pop('draft', None)
@@ -199,7 +210,7 @@ class Reviews:
 
     def apply_replies(self, key, text):
         """Reads Claude's "## Review replies" section onto its threads, each as an answer to the latest round it was in
-        (Claude may be answering a round sent before the newest one)."""
+        (Claude may be answering a round sent before the newest one). Whatever it says, the thread stays yours to resolve."""
         section = REPLIES_SECTION.search(text)
         if not section:
             return False
@@ -216,7 +227,7 @@ class Reviews:
                 number = _latest_round_with(data['rounds'], thread_id)
                 if number is None:
                     continue
-                reply ={'who': 'claude', 'verdict': verdict, 'body': match.group(3).strip(), 'at': _now(), 'round': number}
+                reply = {'who': 'claude', 'verdict': verdict, 'body': match.group(3).strip(), 'at': _now(), 'round': number}
                 if thread_id.startswith('g'):
                     replies = data.setdefault('gitlab', {}).setdefault(thread_id, [])
                     if not any(r.get('round') == number for r in replies):
@@ -227,7 +238,6 @@ class Reviews:
                 if thread is None or any(r['who'] == 'claude' and r.get('round') == number for r in thread['replies']):
                     continue
                 thread['replies'].append(reply)
-                thread['status'] = 'resolved' if verdict in RESOLVING else 'open'
                 changed = True
             if changed:
                 self.save(key, data)
@@ -326,7 +336,7 @@ def _follow_up(thread):
     """Your first comment, Claude's last answer and what's new since: the earlier back-and-forth is already in the chat."""
     sent = [r for r in thread['replies'] if not r.get('draft')]
     latest = next((r for r in reversed(sent) if r['who'] != 'you'), None)
-    lines = [f"My comment: {thread['body']}"]
+    lines = [f"{'You suggested' if thread.get('by') == 'claude' else 'My comment'}: {thread['body']}"]
     if latest:
         lines.append(f"You: {latest['body']}")
     lines += [f"Me: {r['body']}" for r in thread['replies'] if r.get('draft')]

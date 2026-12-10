@@ -40,7 +40,7 @@
     'setup-log': openSetupLog,
     push: openPushDialog,
     testing: (ticket) => WB.testingSteps(ticket),
-    close: (ticket) => WB.closeTicket(ticket, () => WB.reloadTickets()),
+    close: (ticket) => (T.newPage ? T.closeHere(ticket) : WB.closeTicket(ticket, () => WB.reloadTickets())),
   };
 
   // Moving the branch between its worktree and your clone, once at a time. When something's in the way (uncommitted

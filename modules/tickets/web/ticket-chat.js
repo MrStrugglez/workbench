@@ -76,9 +76,7 @@
   }
 
   function open(key) {
-    const [projectId, iid] = key.split('-');
-    const hash = `#t/${projectId}/${iid}`;
-    if (location.hash !== hash) location.hash = hash;
+    if (WB.tickets.address.read(location.hash)?.key !== key) location.hash = WB.tickets.address.write(key, '');
     return WB.state.workspace?.key === key;
   }
 
@@ -130,9 +128,9 @@
   WB.on('place-chat-started', (scope) => {
     if (scope === 'ticket') WB.reloadWorkspace();
   });
-  // Start work began a chat on the ticket.
-  WB.on('chat-started', (id) => {
-    if (WB.chatScope !== 'ticket') return;
+  // A chat began on a ticket, or heard something: shown if that's still the ticket you're on.
+  WB.on('chat-started', ({ id, key }) => {
+    if (WB.chatScope !== 'ticket' || key !== WB.tickets.selectedKey.peek()) return;
     WB.togglePanel('chat', false);
     WB.connectChat(id);
     WB.reloadWorkspace();

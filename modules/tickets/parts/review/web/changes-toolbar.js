@@ -9,8 +9,9 @@
   // Claude looks over the changes at the level picked, without editing anything.
   async function askSelfReview() {
     const C = WB.changes;
-    const { chatId } = await WB.api('/api/review/self', C.bodyFor(C.ticket.value.key, { level: WB.compare.level.value, chatId: WB.activeChatId?.() }));
-    WB.emit('chat-started', chatId);
+    const { key } = C.ticket.value;
+    const { chatId } = await WB.api('/api/review/self', C.bodyFor(key, { level: WB.compare.level.value, chatId: WB.activeChatId?.() }));
+    WB.emit('chat-started', { id: chatId, key });
     WB.toast('Claude is reviewing the changes. Its suggestions arrive on the Review tab as Private comments.');
   }
 

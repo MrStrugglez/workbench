@@ -1,6 +1,6 @@
 // Writing tickets on GitLab from Workbench: a new ticket Claude drafts from a few words, closing one with a note, and
 // testing steps for testers in its description. Claude only drafts; nothing reaches GitLab until you press the button.
-//   WB.newTicket(project, columns, done)   WB.closeTicket(ticket, done)   WB.testingSteps(ticket)
+//   WB.newTicket(project, columns, done, { title, mine })   WB.closeTicket(ticket, done, undo)   WB.testingSteps(ticket)
 
 (() => {
   const { html, signal } = WB.ui;
@@ -29,7 +29,7 @@
       ${names.value instanceof Error ? html`<span class="error-text small">${names.value.message}</span>` : null}`;
   }
 
-  WB.newTicket = (project, columns, done) => {
+  WB.newTicket = (project, columns, done, { title = '', mine = false } = {}) => {
     const picked = signal(new Set());
     const names = signal(null);  // null while asking, then the names, or the Error
     const dialog = WB.tickets.dialog({
@@ -81,6 +81,8 @@
     }, Labels, { picked, names });
 
     const element = dialog.element;
+    element.querySelector('[name="title"]').value = title;
+    element.querySelector('[data-assign]').checked = mine;
     WB.api(`/api/boards/labels?project=${encodeURIComponent(project)}`).then((found) => { names.value = found; }, (error) => { names.value = error; });
 
     const ask = element.querySelector('#nt-ask');
@@ -117,7 +119,7 @@
 
   // Closing
 
-  WB.closeTicket = (ticket, done) => {
+  WB.closeTicket = (ticket, done, undo) => {
     WB.dialog({
       title: `Close #${ticket.iid}?`,
       body: `<p>${WB.esc(ticket.title)}</p>
@@ -130,7 +132,7 @@
         run: async (handle) => {
           const note = handle.element.querySelector('[name="note"]').value;
           await WB.api('/api/tickets/close', { projectId: ticket.projectId, iid: ticket.iid, note });
-          WB.toast(`Closed <a href="${WB.esc(ticket.webUrl)}" target="_blank" rel="noopener">#${ticket.iid}</a>.`);
+          WB.toast(`Closed <a href="${WB.esc(ticket.webUrl)}" target="_blank" rel="noopener">#${ticket.iid}</a>.`, 'info', { undo });
           await done?.();
         },
       }],

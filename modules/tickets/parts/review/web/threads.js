@@ -13,12 +13,12 @@
   function fromLocal(t) {
     const sent = t.replies.filter((r) => !r.draft);
     const last = sent[sent.length - 1];
-    const claudeAsks = t.status === 'open' && last?.who === 'claude' && !RESOLVING.includes(last.verdict);
+    const claudeAnswered = t.status === 'open' && last?.who === 'claude';
     return {
       key: t.id, channel: 'local', path: t.path, side: t.side, line: t.line, endLine: t.endLine,
       anchorText: t.snippet?.length ? t.snippet[t.snippet.length - 1] : null, snippet: t.snippet || [],
-      state: t.status, resolved: t.status === 'resolved', needsYou: t.status === 'suggested' || claudeAsks,
-      waitingOn: t.status === 'open' && !claudeAsks ? 'Claude' : null, at: t.createdAt, raw: t,
+      state: t.status, resolved: t.status === 'resolved', needsYou: t.status === 'suggested' || claudeAnswered,
+      waitingOn: t.status === 'open' && !claudeAnswered ? 'Claude' : null, at: t.createdAt, raw: t,
     };
   }
 

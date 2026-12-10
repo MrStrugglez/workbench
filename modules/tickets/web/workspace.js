@@ -54,6 +54,7 @@
     if (name) tab.value = name;
   };
   T.resetTab = () => { tab.value = null; };
+  T.heard = heard;
 
   function Page() {
     const state = useResource(T.list);
@@ -157,6 +158,8 @@
         <p class="muted small">Opened by ${ticket.author} · updated <${Ago} at=${ticket.updatedAt} />${ticket.milestone ? ` · milestone ${ticket.milestone}` : ''}</p>`}
     <//>`;
   }
+
+  T.TicketText = TicketTab;
 
   // GitLab's images wait in data-src (so nothing loads before it's shown); links outside the page open in a new tab.
   function Description({ html: text }) {

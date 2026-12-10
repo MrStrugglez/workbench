@@ -16,7 +16,9 @@
 // Subagents are his little blue siblings: rounder eyes set closer together, the same moods.
 //
 // WB.gloop.html(mood, { size, kind, label, seed }) returns an inline <svg>; one shared loop animates every Gloop on
-// the page (paused while it's hidden, still when you've asked for reduced motion). setMood(element, mood) changes
+// the page (paused while it's hidden, still when you've asked for reduced motion). A Gloop with an arm (gloop-arms.js) is
+// html() with { view, width, height, limb: { svg, front } }, and his element's gloopLimb bends his pose and places the arm;
+// he keeps calm between acts of his own. setMood(element, mood) changes
 // one in place (with the fitting act); play(element, act) plays an act. The agent map draws its own bubbles with
 // pose(), shell(), eyes() and bodyTransform().
 
@@ -190,7 +192,7 @@
 
   // His whole pose at `time`: the mood's constant motion, plus the act playing (a moment's, else an idle one).
   // `moment` is { name, at } (at in seconds, same clock as time).
-  function pose(mood, time, seed, moment) {
+  function pose(mood, time, seed, moment, calm = false) {
     const result = { tx: 0, ty: 0, rot: 0, sx: 1, sy: 1, lookX: 0, lookY: 0, open: 1, happy: mood === 'done', bulge: 0,
                      wobble: 0, hue: 0, saturate: 1, fx: { thought: 0, z: 0, drop: null, sparks: null } };
     if (STILL) return result;
@@ -206,7 +208,7 @@
       default: squash(result, 0.015 * Math.sin(time * 1.6 + seed));
     }
     const running = moment && time - moment.at < ACTS[moment.name].seconds
-      ? { name: moment.name, p: (time - moment.at) / ACTS[moment.name].seconds } : idleAct(mood, time, seed);
+      ? { name: moment.name, p: (time - moment.at) / ACTS[moment.name].seconds } : calm ? null : idleAct(mood, time, seed);
     if (running) ACTS[running.name].run(result, running.p);
     return result;
   }
@@ -331,7 +333,8 @@
 
   // `seed` (from seedOf(an id)) keeps a Gloop's rhythm when the same agent is drawn again. Big ones get effects
   // (thought bubbles, z's, drops, sparkles) and watch your pointer.
-  function html(mood = 'idle', { size = 24, kind = 'agent', label = '', seed = (nextSeed++ * 7.31) % 31 } = {}) {
+  function html(mood = 'idle', { size = 24, kind = 'agent', label = '', seed = (nextSeed++ * 7.31) % 31,
+    view = [-50, -50, 100, 100], width = size, height = size, limb = null } = {}) {
     const at = pose(mood, 0, seed, null);
     const face = eyes(R, 0, mood, seed, kind === 'sub', at);
     const fx = size >= FX_FROM_SIZE ? `<g class="gloop-fx">
@@ -340,17 +343,17 @@
         <circle class="gloop-drop" r="4.5"/>
         ${[0, 1, 2, 3].map(() => `<path class="gloop-spark" d="${SPARK}"/>`).join('')}
       </g>` : '';
-    return `<svg class="gloop mood-${mood}${kind === 'sub' ? ' gloop-sub' : ''}" viewBox="-50 -50 100 100" width="${size}" height="${size}"
+    return `<svg class="gloop mood-${mood}${kind === 'sub' ? ' gloop-sub' : ''}" viewBox="${view.join(' ')}" width="${width}" height="${height}"
       data-mood="${mood}" data-kind="${kind}" data-seed="${f(seed)}"${size >= FX_FROM_SIZE ? ' data-fx="1"' : ''}${size >= FOLLOW_FROM_SIZE ? ' data-follow="1"' : ''}
       ${label ? `role="img" aria-label="${WB.esc(label)}"` : 'aria-hidden="true"'}>
       <g class="gloop-orbit"><circle class="gloop-dot" cx="43" r="4.5"/></g>
-      <g class="gloop-body" transform="${bodyTransform(at, R)}">
+      ${limb && !limb.front ? limb.svg : ''}<g class="gloop-body" transform="${bodyTransform(at, R)}">
         <path class="gloop-shell" fill="${fill(kind, mood)}" d="${shell(R, 0, mood, seed, at)}"/>
         <ellipse class="gloop-light" cx="-8" cy="-14" rx="24" ry="18" fill="url(#gloop-light)"/>
         <path class="gloop-blush" d="${face.blush}"/>
         <path class="gloop-eyes" d="${face.eyes}"/>
         <path class="gloop-glints" d="${face.glints}"/>
-      </g>${fx}
+      </g>${limb?.front ? limb.svg : ''}${fx}
     </svg>`;
   }
 
@@ -427,7 +430,9 @@
   function render(element, time) {
     const { mood, kind } = element.dataset;
     const seed = Number(element.dataset.seed);
-    const at = pose(mood, time, seed, element.gloopMoment);
+    const limb = element.gloopLimb;
+    const at = pose(mood, time, seed, element.gloopMoment, !!limb);
+    if (limb && !STILL) limb.bend(element, at, time, seed);
     if (element.dataset.follow && !STILL) follow(element, at);
     const face = eyes(R, time, mood, seed, kind === 'sub', at);
     const body = element.querySelector('.gloop-body');
@@ -438,6 +443,7 @@
     element.querySelector('.gloop-glints').setAttribute('d', face.glints);
     element.querySelector('.gloop-blush').setAttribute('d', face.blush);
     if (element.dataset.fx) renderFx(element, at, time);
+    limb?.place(element, at);
   }
 
   const gloops = document.getElementsByClassName('gloop');
@@ -449,7 +455,7 @@
     for (const element of gloops) render(element, now / 1000);
   }
 
-  WB.gloop = { html, setMood, play, moodOf, pose, shell, eyes, bodyTransform, bodyFilter, seedOf, clock, MOTION, ACTS };
+  WB.gloop = { html, draw: (element) => render(element, STILL ? 0 : clock()), setMood, play, moodOf, pose, shell, eyes, bodyTransform, bodyFilter, seedOf, clock, MOTION, ACTS };
   WB.on('ready', () => {
     addDefs();
     document.addEventListener('pointermove', (event) => {

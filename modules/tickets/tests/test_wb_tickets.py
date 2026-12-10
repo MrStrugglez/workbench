@@ -182,6 +182,32 @@ class MergedAndToPushTest(unittest.TestCase):
         self.assertEqual(target(), ('release', 'mr'))
 
 
+class WaitingThreadsTest(unittest.TestCase):
+    """Which comments wait for you on the page is My tickets' own rule, though GitLab is asked in another way."""
+
+    def waiting(self, *threads, people=('you',), bots=()):
+        """threads: (who wrote in it, one after another; whether it can be resolved; whether it is). Answers the numbers of those waiting."""
+        asked = [{'id': n, 'resolvable': resolvable, 'resolved': resolved, 'notes': [{'username': who, 'at': f'2026-12-06T{10 + n + m:02}:00:00Z'} for m, who in enumerate(names)]}
+                 for n, (names, resolvable, resolved) in enumerate(threads)]
+        known = [{'mergeRequests': [{'threads': [{'notes': [{'who': {'username': bot, 'bot': True}}]} for bot in bots]}]}]
+        tickets = wb_tickets.Tickets.__new__(wb_tickets.Tickets)
+        with unittest.mock.patch.object(wb_tickets.wb_gitlab, 'tickets', lambda: known), unittest.mock.patch.object(wb_tickets.wb_gitlab, 'username', lambda: 'you'):
+            return tickets.waiting_threads({'people': list(people)}, asked)
+
+    def test_a_colleague_had_the_last_word(self):
+        self.assertEqual(self.waiting((['lena'], True, False), (['lena', 'you'], True, False), (['lena'], True, True)), {0})
+
+    def test_a_plain_comment_until_you_write_after_it(self):
+        self.assertEqual(self.waiting((['lena'], False, False)), {0})
+        self.assertEqual(self.waiting((['lena'], False, False), (['you'], False, False)), set())
+
+    def test_a_bot_never_waits_for_you(self):
+        self.assertEqual(self.waiting((['sonar'], True, False), (['lena', 'you', 'sonar'], True, False), bots=['sonar']), set())
+
+    def test_on_someone_elses_only_where_you_wrote(self):
+        self.assertEqual(self.waiting((['lena'], True, False), (['you', 'lena'], True, False), people=['tom']), {1})
+
+
 class PipelinesAndRoutesTest(unittest.TestCase):
     def test_only_a_failed_pipeline_or_a_blocked_open_mr_needs_you(self):
         mr = {'iid': 3, 'state': 'opened', 'pipeline': 'failed', 'mergeStatus': 'ci_must_pass', 'webUrl': 'https://x/mr/3'}

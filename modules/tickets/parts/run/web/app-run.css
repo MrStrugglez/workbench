@@ -73,14 +73,11 @@
 
 /* The log's drawer (ar-drawer.js), from the right over the page, edged at the top with the shown run's tone: a tab
    per run, the run's facts and steps, then its log. */
-.ar-drawer { position: fixed; inset: 0; z-index: 15; }
-.ar-scrim { position: absolute; inset: 0; background: rgba(1, 4, 9, 0.38); backdrop-filter: blur(1.5px); }
-.ar-panel { --ar-tone: var(--accent); position: absolute; top: 0; right: 0; bottom: 0; width: min(960px, 74vw); display: flex; flex-direction: column;
-  background: var(--bg); border-left: 1px solid var(--border); box-shadow: -18px 0 48px rgba(0, 0, 0, 0.28); animation: ar-in 0.18s ease-out; }
+.ar-drawer { width: min(960px, 74vw); }
+.ar-panel { --ar-tone: var(--accent); flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ar-panel.ar-running { --ar-tone: var(--ok); }
 .ar-panel.ar-failed { --ar-tone: var(--bad); }
 .ar-panel.ar-idle { --ar-tone: var(--muted); }
-@keyframes ar-in { from { transform: translateX(32px); opacity: 0; } }
 .ar-panel :is(button, input, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ar-panel-head { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px 0 10px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
 .ar-panel-head .icon-button { flex: none; width: 28px; min-width: 28px; height: 28px; margin-bottom: 4px; }
@@ -408,3 +405,6 @@
   .ar-dp-panel, .ar-dp-panel.is-refreshing::before, .ar-dp-live::after, .ar-dp-pin.is-pop svg.icon { animation: none; }
   .ar-dp-trigger > svg.icon, .ar-dp-fold svg.icon { transition: none; }
 }
+
+/* Beside Run's tab on the new ticket page */
+.ar-beside { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-right: 8px; }

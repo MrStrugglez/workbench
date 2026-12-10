@@ -1,5 +1,5 @@
 // Toasts and dialogs.
-//   WB.toast(html, kind): a note in the corner for 5 s (9 s for 'error').
+//   WB.toast(html, kind, { undo }): a note at the top for 4 s (9 s for 'error'); with `undo`, an Undo button, for 7 s.
 //   WB.dialog({ title, body, actions, wide, closeLabel, bare }) → handle: a modal dialog. `body` is HTML; `actions` are
 //   { label, primary, danger, busyLabel, run(handle) }, and run returning false keeps it open. `bare` leaves out the
 //   row of buttons. It closes with its ✕, Esc or a click outside, except while busy (an action running, or
@@ -9,15 +9,21 @@
 (() => {
   const { html, h, render, signal, Html, Icon } = WB.ui;
 
-  WB.toast = (message, kind = 'info') => {
+  const TOAST_MS = { error: 9000, undo: 7000, info: 4000 };
+  WB.toast = (message, kind = 'info', { undo } = {}) => {
     const toast = document.createElement('div');
     toast.className = `toast ${kind}`;
-    render(h(Html, { html: message, tag: 'span' }), toast);
-    WB.$('toasts').append(toast);
-    setTimeout(() => {
+    const gone = () => {
       render(null, toast);
       toast.remove();
-    }, kind === 'error' ? 9000 : 5000);
+    };
+    const takeBack = () => {
+      gone();
+      undo();
+    };
+    render([h(Html, { html: message, tag: 'span' }), undo ? h('button', { type: 'button', class: 'toast-undo', onClick: takeBack }, 'Undo') : null], toast);
+    WB.$('toasts').append(toast);
+    setTimeout(gone, TOAST_MS[undo ? 'undo' : kind] || TOAST_MS.info);
   };
 
   // Esc closes the dialog on top, wherever the focus is (a dropdown or the image viewer handles its own Esc first).

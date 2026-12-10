@@ -25,16 +25,24 @@ class Slots:
     def owners(self, name):
         return [owner for owner, _ in self.filled.get(name, [])]
 
+    def fills(self, name):
+        return [function for _, function in self.filled.get(name, [])]
+
     def call(self, name, *args):
         """Every fill's answer, in load order; a fill that raised is left out."""
+        return [answer for _, answer, failed in self.each(name, *args) if not failed]
+
+    def each(self, name, *args):
+        """[(fill, its answer, whether it raised)], for an owner to whom a fill that failed isn't the same as none."""
         answers = []
         for owner, function in self.filled.get(name, []):
             try:
-                answers.append(function(*args))
+                answers.append((function, function(*args), False))
             except Conflict:
                 raise
             except Exception:  # noqa: BLE001 - one fill's bug mustn't stop the others
                 print(f'Workbench: {owner} failed in slot {name}:\n{traceback.format_exc()}', file=sys.stderr, flush=True)
+                answers.append((function, None, True))
         return answers
 
     def merged(self, name, *args):

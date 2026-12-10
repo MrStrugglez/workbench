@@ -47,7 +47,7 @@
       <div class="ws-state" id="ws-head-state">${body}</div>
     </div>`;
   }
-  T.Header = Header;
+  Object.assign(T, { Header, HeaderWork: Work, HeaderActions: Actions });
 
   function Work({ ticket, ws }) {
     const banded = WB.slotItems('ticket.band').some((band) => band.showsMr);

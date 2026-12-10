@@ -1,11 +1,13 @@
 // The sidebar: a link for each view in the rail slot ({ id, label, icon, group, order, title }), grouped (top, Work,
 // Watch, and the bottom), with what's live in each: the view's owner sets it with WB.rail.count (a number),
 // WB.rail.gloop (a Gloop in a mood) or WB.rail.mark (a class on the link). It folds down to icons with the button at
-// the bottom (remembered), and on narrow windows by itself.
+// the bottom (remembered), and on narrow windows by itself. A view that needs the width says so (`roomFor(px)`: whether it
+// can give up that much): without room the rail stays folded there, and the button opens it over the page for one press.
 
 (() => {
   const { html, signal, useEffect, useMemo, useRef, Html, Icon, mount } = WB.ui;
   const STORE = 'workbench.rail.collapsed';
+  const OPEN_PX = 136;  // how much wider the open rail is
   const GROUPS = [['top', ''], ['work', 'Work'], ['watch', 'Watch'], ['bottom', '']];
   // What each link shows: badges { view: { count, className, title } | { mood, value, title } } and marks
   // { view: Set of classes }. Set before the rail is drawn too.
@@ -69,20 +71,57 @@
     });
   }
 
-  function setCollapsed(collapsed) {
-    document.body.classList.toggle('rail-collapsed', collapsed);
-    localStorage.setItem(STORE, collapsed ? '1' : '0');
-    const toggle = WB.$('rail-toggle');
-    toggle.title = collapsed ? 'Expand the sidebar' : 'Collapse the sidebar';
+  const current = () => WB.rail.items().find((item) => item.id === shownView.peek());
+  // A choice of its own for the views that fill the window, where the sidebar is folded until you open it.
+  const storeKey = () => (current()?.wholeWindow ? `${STORE}.whole` : STORE);
+  const isFolded = () => (localStorage.getItem(storeKey()) ?? (current()?.wholeWindow ? '1' : '0')) === '1';
+  const hasRoom = () => {
+    const view = current();
+    // Asked as if the rail were folded, so opening it doesn't change the answer.
+    return !view?.roomFor || WB.callFill('rail', view, 'roomFor', OPEN_PX) !== false;
+  };
+
+  // The rail as it should be now: folded by choice, or because the view has no room for it.
+  function fit() {
+    const folded = isFolded() || !hasRoom();
+    document.body.classList.toggle('rail-collapsed', folded && !document.body.classList.contains('rail-over'));
+    WB.$('rail-toggle').title = folded ? 'Expand the sidebar' : 'Collapse the sidebar';
   }
 
-  WB.on('view-shown', (name) => { shownView.value = name; });
+  function setOver(on) {
+    if (document.body.classList.contains('rail-over') === on) return false;
+    document.body.classList.toggle('rail-over', on);
+    fit();
+    return true;
+  }
+
+  function toggle() {
+    if (setOver(false)) return;
+    if (document.body.classList.contains('rail-collapsed') && !hasRoom()) {
+      setOver(true);
+      return;
+    }
+    localStorage.setItem(storeKey(), isFolded() ? '0' : '1');
+    fit();
+  }
+
+  WB.onEscape(WB.ESCAPE.list, () => setOver(false));
+  // Open over the page, it's for one press: anywhere, once that press has done its work.
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('#rail-toggle')) setOver(false);
+  });
+  window.addEventListener('resize', fit);
+
+  WB.on('view-shown', (name) => {
+    shownView.value = name;
+    fit();
+  });
   WB.on('ready', () => {
     const host = document.createElement('div');
     host.className = 'rail-links';
     WB.$('open-settings').before(host);
     mount(host, Links, {}, 'the sidebar');
-    setCollapsed(localStorage.getItem(STORE) === '1');
-    WB.$('rail-toggle').addEventListener('click', () => setCollapsed(!document.body.classList.contains('rail-collapsed')));
+    fit();
+    WB.$('rail-toggle').addEventListener('click', toggle);
   });
 })();

@@ -3,10 +3,12 @@ sending it to the ticket's chat, a self-review by Claude, and GitLab's threads o
 is posted as you, only from Workbench's buttons; Claude may draft a reply's text for you to edit, it never posts."""
 
 import os
+import time
 
 import wb_compare
 import wb_git
 import wb_gitlab
+import wb_marks
 import wb_position
 import wb_review_git
 from wb_reviews import HOW_TO_ANSWER, Reviews
@@ -50,6 +52,8 @@ class Review:
         version of it in git, so what changed since can always be shown."""
         project_id, iid = ticket_ids(body)
         key = f'{project_id}-{iid}'
+        if body.get('action') in ('mark', 'unmark'):
+            return self.set_marks(self.app.service('tickets').require_repo(project_id, iid), body['action'] == 'mark', body['files'])
         if body.get('action') == 'approve':
             workspace = self.app.service('tickets').require_repo(project_id, iid)
             if workspace['merged']:
@@ -62,6 +66,25 @@ class Review:
                 if path:
                     wb_review_git.unpin_review(workspace['repo'], key, path)
         return self.store.change(key, body['action'], body)
+
+    def set_marks(self, workspace, on, files):
+        """Marks files reviewed, or brings back what was reviewed before. Every version a mark names is kept in git."""
+        if workspace['merged']:
+            raise Conflict('This ticket is merged, so its files can only be read.')
+        repo, key = workspace['repo'], workspace['key']
+        if on:
+            base = self.target_base(workspace)
+            data = self.store.set_marks(key, lambda marks: wb_marks.mark(marks, files, base, int(time.time() * 1000)))
+        else:
+            data = self.store.set_marks(key, lambda marks: wb_marks.unmark(marks, files))
+        for file in files:
+            found = data['approved'].get(file['path'])
+            if found:
+                wb_review_git.pin_review(repo, key, file['path'], found['version'])
+                wb_review_git.pin_review(repo, key, f"{file['path']} before", (found.get('before') or {}).get('version'))
+            else:
+                wb_review_git.unpin_review(repo, key, file['path'])
+        return self.store.load(key)  # with what was written while git was busy
 
     @staticmethod
     def target_base(workspace):
@@ -154,8 +177,10 @@ class Review:
         if not mr:
             return {'threads': []}
         threads = wb_gitlab.mr_discussions(mr['projectId'], mr['iid'])
+        waiting = self.app.service('tickets').waiting_threads(mr, threads)
         repo = workspace['repo']
         for thread in threads:
+            thread['waits'] = thread['id'] in waiting
             thread['webUrl'] = f"{mr['webUrl']}#note_{thread['noteId']}"
             thread['lineText'] = None
             if thread['path'] and thread['line'] and thread['sha'] and wb_git.ref_exists(repo, thread['sha']):
@@ -185,7 +210,7 @@ class Review:
         return {'ok': True}
 
     def gitlab_comment(self, body):
-        """A new thread on the MR, as you: on a line of the diff (`at`: path, side, line and its text), else on the MR."""
+        """A new thread on the MR, as you: on a line of the diff (`at`: path, side, line, its text, and `now`: the file's path and version the page showed), else on the MR."""
         workspace, mr = self.open_mr(body)
         text = (body.get('body') or '').strip()
         if not text:
@@ -199,6 +224,9 @@ class Review:
         side = 'old' if at.get('side') == 'old' else 'new'
         try:
             head = wb_compare.head_of(wb_review_git, workspace)
+            shown = at.get('now') or {}
+            if shown.get('version') and wb_review_git.version_now(workspace, head, shown['path']) != shown['version']:
+                raise Conflict('The file changed while you were writing. Check the line, then post it again.')
             base = wb_compare.base_of_diff(wb_review_git, workspace, head)
             there = wb_review_git.merge_request_lines(workspace, mr, at['path'], side, head, base)
             if not there:

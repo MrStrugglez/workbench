@@ -25,6 +25,7 @@
     "web/pipeline-graph.js",
     "web/pipeline-run.js",
     "web/pipeline-tab.js",
+    "web/ui/pipeline-panel.js",
     "web/pipeline-health.js",
     "web/pipeline-list.js",
     "web/pipeline-watch.js",

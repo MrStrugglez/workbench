@@ -90,5 +90,5 @@
     </section>`;
   }
 
-  Object.assign(A, { onRunTab });
+  Object.assign(A, { onRunTab, RunTab });
 })();

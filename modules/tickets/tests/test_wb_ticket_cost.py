@@ -75,6 +75,14 @@ class TicketCostTest(unittest.TestCase):
         self.assertEqual(list(costs), ['101-7'])
         self.assertEqual(costs['101-7']['replies'], 4)
 
+    def test_todays_cost_folds_the_small_ones_into_others(self):
+        spent = {f'#{n}': float(n) for n in range(1, 11)}
+        answer = wb_ticket_cost.by_cost({**spent, 'Others': 0.5})
+        self.assertEqual(answer['rows'][0], ['#10', 10.0])
+        self.assertEqual(answer['rows'][-1], ['Others', 3.5])
+        self.assertEqual((len(answer['rows']), answer['cost']), (9, 55.5))
+        self.assertEqual(wb_ticket_cost.by_cost({}), {'cost': 0, 'rows': []})
+
 
 if __name__ == '__main__':
     unittest.main()

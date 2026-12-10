@@ -1,5 +1,6 @@
 // Claude's cost per ticket (wb_ticket_cost): the API-price cost and active time of the ticket's Workbench chats and
 // their subagents, in the ticket header (T.CostText) and on the Dashboard's ticket rows (dashboard.ticketRow).
+// The new page's Tokens tab reads T.useCost(ticket, ws), T.costToday and T.costWords.
 // Each ticket's is the resource 'tickets cost <key>', asked again when its workspace changes (a chat turn, say).
 
 (() => {
@@ -25,16 +26,21 @@
     url: `/api/flow/ticket-cost?projectId=${ticket.projectId}&iid=${ticket.iid}`,
   });
 
+  function useCost(ticket, ws) {
+    const resource = costOf(ticket);
+    useEffect(() => { resource.load().catch((error) => WB.quiet(error, "reading the ticket's cost")); }, [resource, ws]);
+    return useResource(resource);
+  }
+
   // Drawn from what's known at once, so it never blinks; nothing when Claude hasn't worked on the ticket.
   function CostText({ ticket, ws }) {
-    const resource = costOf(ticket);
-    const cost = useResource(resource).data;
-    useEffect(() => { resource.load().catch((error) => WB.quiet(error, "reading the ticket's cost")); }, [resource, ws]);
+    const cost = useCost(ticket, ws).data;
     if (!cost?.replies) return null;
     return html`<span class="tc-cost" title=${title(cost)}>${text(cost)}</span>`;
   }
 
-  T.CostText = CostText;
+  const costToday = WB.resource('tickets cost-today', { url: '/api/flow/cost-today', fresh: 15000 });
+  Object.assign(T, { CostText, useCost, costToday, costWords: { money, tokens, duration } });
 
   WB.fill('dashboard.ticketRow', {
     id: 'cost', order: 30,

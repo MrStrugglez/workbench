@@ -9,23 +9,9 @@
   const EVERY_MS = 3000;
   const RUNNING = ['created', 'pending', 'preparing', 'waiting_for_resource', 'running', 'scheduled', 'canceling'];
   const FINAL = ['success', 'failed', 'canceled', 'skipped'];
-  let shown = null;
 
-  function open({ project, id }) {
-    close();
-    const element = document.createElement('div');
-    element.className = 'jd';
-    document.body.append(element);
-    const stop = WB.ui.mount(element, JobDrawer, { project, id: Number(id) }, 'the job drawer');
-    shown = { element, stop };
-  }
-
-  function close() {
-    if (!shown) return;
-    shown.stop();
-    shown.element.remove();
-    shown = null;
-  }
+  const open = ({ project, id }) => WB.sidePanel.open({ label: 'Job', class: 'jd-panel', component: JobDrawer, props: { project, id: Number(id) } });
+  const close = () => WB.sidePanel.close();
 
   // Only a job that's over (not one waiting to be played) has a log that won't change, which the server may keep.
   const askLog = (project, id, from, done) => WB.api(`/api/pipelines/log?project=${encodeURIComponent(project)}&id=${id}&from=${from}${done ? '&done=1' : ''}`);
@@ -39,14 +25,6 @@
     const was = useRef(null);
 
     useEffect(() => {
-      const onKey = (event) => {
-        if (event.key === 'Escape' && !document.querySelector('.backdrop')) close();
-      };
-      document.addEventListener('keydown', onKey);
-      return () => document.removeEventListener('keydown', onKey);
-    }, []);
-
-    useEffect(() => {
       if (was.current && RUNNING.includes(was.current) && status && !RUNNING.includes(status)) WB.emit('pipeline-changed');
       was.current = status;
     }, [status]);
@@ -56,13 +34,13 @@
       if (await WB.pipelineGraph.askClaude({ project, id, what, ...extra })) close();
     };
     const { Head, Extra } = WB.jobDrawer;
-    return html`<div class="jd-scrim" onClick=${close}></div><aside class="jd-panel" role="dialog" aria-label="Job">
+    return html`
       <${Head} state=${state} project=${project} id=${id} resource=${resource} log=${log.current} ask=${ask} close=${close} />
       <div class="jd-body">
         ${state.stale ? html`<${StaleNote} at=${state.at} error=${state.error} retry=${() => resource.reload({ show: true })} />` : null}
         ${state.data ? html`<${Extra} data=${state.data} ask=${ask} />` : html`<div class="jd-extra" hidden></div>`}
         <${Log} project=${project} id=${id} data=${state.data} logRef=${log} ask=${ask} changed=${() => setTick((n) => n + 1)} />
-      </div></aside>`;
+      </div>`;
   }
 
   // A fresh log view when the job is first known, and when its status changes to failed (to mark the error) or to

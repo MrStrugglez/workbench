@@ -192,11 +192,22 @@ States, next step, order, stuck, "+5", board: `states.md`.
 `GET /api/my-tickets` answers at once from what's known and never asks GitLab; with `refresh=1` it asks first. It gives, in list order:
 
 ```
-{ at, problem: null | {kind, message}, tickets: [{ key, projectId, iid, project, title, mr, mergedAt, column, testingColumn, hasSteps, running, group,
-  state, next: {who, stuck, lines: [{text, kind, opens}]} }] }
+{ at, problem: null | {kind, message}, tickets: [{ key, projectId, iid, project, title, mr, mergedAt, column, columns: null | {progress, review, testing}, hasSteps, running, group,
+  webUrl, state, next: {who, stuck, lines: [{text, kind, opens}]} }] }
 ```
 
-`POST /api/tickets/hand {tickets: [key]}` answers per ticket: moved, or why not.
+With `look=1` it reads this Mac first (git and the parts' facts), without GitLab. A ticket past testing comes too, with `group: null`: off the list, but its page can be open.
+
+`POST /api/tickets/hand {tickets: [key]}` answers per ticket: moved, or why not. `GET /api/my-tickets/free` gives the tickets nobody has, `POST /api/tickets/take {projectId, iid}` is Assign to me, and
+`POST /api/tickets/reopen {projectId, iid, column}` is Undo after closing.
+
+### As built, where it differs
+
+- Related MRs of a ticket without any MR of its own are asked again every 10 minutes, or a colleague's new one would never show.
+- Claude's "fixed" replies still resolve themselves, because the old page shares that code. `answered` counts the open ones.
+- "Text not saved" in the large tab waits for phase 4: nothing can be written on the ticket screen before.
+- The dropdown's footer also has a quiet "Old page" until the old page goes.
+- The Dashboard still works out its own stages; its rows change with its redesign. The palette shows state and next step from here on the new page. Notifications show neither.
 
 ## When it goes wrong
 
@@ -226,7 +237,7 @@ States, next step, order, stuck, "+5", board: `states.md`.
 | Clone, branch, folder of a ticket | `Tickets.locate`, `existing_branch`, `workspace` | gives uncommitted and unpushed. `locate` takes the first open related MR: use the main one |
 | Conflicts and behind without touching files | `wb_branch.health`, `compare` (kept per pair of commits) | as it is |
 | Files still to review | `Review.states` in `wb_review_tabs.py`, `wb_compare.compare` (with `fingerprint_only`), `approval_of` | counts instead of "approved" and "awaiting", which go. Also for tickets without an MR |
-| Claude's answers on private comments | `wb_reviews.apply_replies` | it resolves "fixed" ones itself. In the new design they stay until you resolve them (`comments.md`), else they're never counted |
+| Claude's answers on private comments | `wb_reviews.apply_replies` | done in phase 3d: what he calls fixed stays until you resolve it (`comments.md`), so it's counted |
 | What chats wait for | `app.waiting`, `ChatManager.for_ticket`, `T.chatLook` | as it is |
 | Running app | `Runner.app_facts` in `wb_app_run.py` | one app today, one per device in phase 7. Match its folder to the ticket's |
 | Columns, moving, closing, taking | `wb_gitlab.board`, `move_ticket`, `take_ticket`, `board_tickets`; `wb_board.move`; `wb_ticket_writes.close` | handing over is a new use case on top of `move_ticket` |
@@ -260,7 +271,15 @@ it keeps `/api/tickets`.
 | every redraw sorts the open list again | rule 6 |
 | the handing page doesn't say when a ticket was merged | it does: that's how you know whether the build has it |
 
-**Check first when building** (reading only)
+**Checked on 2026-12-09** (reading only, on the user's GitLab: 19.6.1, the free edition)
+
+1. Every field is there. The limit is a complexity of 250. Your own open MRs, assigned ones included, with reviewers, approvals, pipeline and threads score 111 in one request of about a second. Asking for
+   MRs by number costs about 75 and up per project, so a colleague's MR or one just merged takes a second request; merged ones aren't asked again.
+   Never ask `diffStatsSummary` beside `detailedMergeStatus`: GitLab then answers CONFLICT for MRs that are only behind. `commitCount` does the job.
+2. "Added commits" notes are reliable (action `commit`). "Requested changes" was never used in these projects, so its note couldn't be checked. Instead `mergeRequestInteraction.updatedAt` says
+   when a reviewer's state was set, and a later push leaves it alone: pushed since means a newer `commit` note.
+
+The questions were:
 
 1. GraphQL on the user's GitLab: are all these fields there, and does one request for about 15 MRs with their threads stay under its complexity limit? If not, one request per project, then threads only for open MRs.
 2. Do the system notes tell "requested changes" from "added commits" reliably? If not, remember the MR's newest commit when "changes requested" is first seen; a different one later means pushed since.

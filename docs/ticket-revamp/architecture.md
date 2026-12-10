@@ -46,7 +46,8 @@ ticket through its slots.
 
 | Slot | Side | A fill gives |
 |---|---|---|
-| `ticket.panels` | page | `{ id, order, widget, screen }`: a top-bar tab and the screen it opens |
+| `ticket.panels` | page | a top-bar tab (`useTab` gives its facts, the frame draws it) and the screen it opens; `modules/tickets/web/ui/frame.js` has the contract |
+| `ticket.keys` | page | single keys, and ⌘ ones, for the page and its list of keys |
 | `ticket.centre` | page | the centre once the ticket has changes; without one, the ticket's text |
 | `ticket.facts` | server | `(tickets) → {ticket: facts}`: plain facts for the state and next step (files to review, uncommitted, to push). What GitLab knows, tickets asks itself |
 | `ticket.context`, `ticket.pushed` | server | as today |

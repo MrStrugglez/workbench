@@ -5,7 +5,7 @@
   "needs": [],
   "fills": [],
   "server": ["server/wb_mr_health.py"],
-  "scripts": ["web/mr-checks.js", "web/mr-health.js"],
+  "scripts": ["web/mr-checks.js", "web/mr-health.js", "web/ui/mr-panel.js"],
   "styles": ["web/mr-health.css"],
   "views": [],
   "routes": ["GET /api/mr-health"],

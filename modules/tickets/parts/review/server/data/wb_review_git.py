@@ -162,6 +162,10 @@ def merge_request_lines(workspace, merge_request, path, side, head, base):
     return {'head': mr_head, 'path': new_path, 'oldPath': old_path, 'moved': moved, 'lines': lines}
 
 
+def version_now(workspace, head, path):
+    return versions(workspace['repo'], files_now(workspace, head), [path]).get(path)
+
+
 def lines_up_to(repo, old, new, path):
     """A file of `new` since `old`: its path in old, and every line of the diff (none when it's the same)."""
     was = next((before for _, before, after in wb_git.changed_names(repo, old, new) if after == path), path)

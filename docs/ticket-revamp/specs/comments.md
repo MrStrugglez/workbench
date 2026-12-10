@@ -65,7 +65,24 @@ The counter: "6 comments, 5 for you"; on one, "2 of 6"; none open, "3 resolved".
 
 - There: rounds, replies read back by id, suggestions (`wb_reviews.py`: `submit`, `apply_replies`, `apply_suggestions`); GitLab threads, replies, resolve, draft (`wb_review_tabs.py`,
   `wb_gitlab.py`); `thread-card.js`, `comment-form.js`.
-- New: the shared order and position, the list in the centre, the box under several lines if missing today. The Review tab goes.
+- Done in phase 3d, in the review part: the rules in `web/domain/review-threads.js`, what's kept and sent in `web/state/review-talk.js`, and in `web/ui/` the thread, the box, the list, picking lines, going
+  from one to the next (`review-comment-acts.js`) and the keys. Who waits for you is the server's answer (`to_answer` in `wb_next_step.py`, `waits_for_you` in `wb_private_comments.py`), also for My tickets.
+- `tests/test_comments_page.py` presses real keys and the real mouse button, also every key from every box and button to see that none posts on GitLab. Its GitLab and Claude are stand-ins.
+
+## As built
+
+- A comment on GitLab goes on the last of the lines picked, and the box says so ("on line 57"). GitLab's comments over several lines aren't used. A screenshot can't go on GitLab from here.
+- `⌘↩` in a box for GitLab says that only its button posts. Elsewhere, a half-written comment or private reply is shown first instead of sending the review without it.
+- The box keeps to its line when the file changes, known by its text and the lines around it. When it can't be told from others like it, GitLab is off until you pick the line again. GitLab's comment is
+  refused when the file changed after the page last read it. A box that had to become private stays private until you pick GitLab again.
+- A log at the side or the list of tickets keeps the keys from the diff under it.
+- `E` and `A` bring a comment that's out of sight into view first; pressing again does it.
+- Resolving with a half-written reply in the thread goes to the reply instead.
+- Plain GitLab comments that can't be resolved count as resolved once you wrote anything after them, as My tickets does.
+- On a merged ticket comments are read only, but private ones can still be resolved.
+- Without the branch checked out, Send and 💪 are off and say why.
+- A resolved thread in the diff is one folded line; in the list it's whole.
+- Changing a waiting comment isn't there: delete it and write it again.
 
 ## Mockup only
 

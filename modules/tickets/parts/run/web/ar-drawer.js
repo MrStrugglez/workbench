@@ -37,18 +37,11 @@
   };
   const closeLog = () => { logOpen.value = null; };
 
-  let drawn = null;
+  // The side panel follows logOpen, and closing the panel puts logOpen back.
   effect(() => {
-    if (logOpen.value && !drawn) {
-      const element = document.createElement('div');
-      element.className = 'ar-drawer';
-      document.body.append(element);
-      drawn = { element, stop: WB.ui.mount(element, Drawer, {}, 'the run log') };
-    } else if (!logOpen.value && drawn) {
-      drawn.stop();
-      drawn.element.remove();
-      drawn = null;
-    }
+    const isOpen = WB.sidePanel.shown.peek()?.component === Drawer;
+    if (logOpen.value && !isOpen) WB.sidePanel.open({ label: 'Run log', class: 'ar-drawer', component: Drawer, closed: closeLog });
+    else if (!logOpen.value && isOpen) WB.sidePanel.close();
   });
 
   function LogToggle({ folder }) {
@@ -67,16 +60,8 @@
       if (newest && newest !== seen.current) A.show(folder, newest);
       seen.current = newest;
     }, [newest]);
-    useEffect(() => {
-      const onKey = (event) => {
-        if (event.key === 'Escape' && !document.querySelector('.backdrop, .menu')) closeLog();
-      };
-      document.addEventListener('keydown', onKey);
-      return () => document.removeEventListener('keydown', onKey);
-    }, []);
     const run = runs.find((r) => r.id === A.shown.value[folder]) || runs[0];
-    return html`<div class="ar-scrim" onClick=${closeLog}></div>
-      <aside class=${`ar-panel ar-${run ? tone(run) : 'idle'}`} role="dialog" aria-label="Run log" onKeyDown=${keys}>
+    return html`<div class=${`ar-panel ar-${run ? tone(run) : 'idle'}`} onKeyDown=${keys}>
         <header class="ar-panel-head">
           <div class="ar-runs" role="tablist">
             ${runs.slice(0, TABS).map((r) => html`<${RunTab} key=${r.id} run=${r} on=${r.id === run?.id} folder=${folder} />`)}
@@ -85,7 +70,7 @@
         </header>
         ${run ? html`<${Facts} run=${run} /><${Log} key=${run.id} run=${run} />`
           : html`<${Empty} text="Nothing has run here yet. Run the app, or a task from the Run tab." />`}
-      </aside>`;
+      </div>`;
   }
 
   // r and Shift R as everywhere, and l closes.

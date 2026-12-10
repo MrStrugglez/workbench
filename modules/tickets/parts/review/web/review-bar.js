@@ -20,7 +20,7 @@
       const { chatId } = await WB.api('/api/review/submit', C.bodyFor(key, { ...body, chatId: WB.activeChatId?.() }));
       if (track === 'gitlab') C.edit((s) => { s.gitlabPicked = new Set(); });
       else C.summary.value = '';
-      WB.emit('chat-started', chatId);
+      WB.emit('chat-started', { id: chatId, key });
       WB.toast(track === 'gitlab' ? 'GitLab feedback sent to Claude. Its answers show under each thread, to you only.' : 'Review sent to Claude.');
     };
 

@@ -2,16 +2,16 @@
 
 Read this first; `plan.md` says what else. Keep it short: replace what's out of date instead of adding to it.
 
-**Now:** phases 0 to 2 are done (the user's go of 2026-12-10 covered those) and on main. The user tries the diff.
-**Next:** phase 3a, in a new chat, once the user says the diff is right.
+**Now:** phases 0 to 3 are on main. The new page is behind a switch ("Try the new page" in the old one's bar; "Old page" in My tickets' footer goes back). 4a is being built.
+**Next:** 4b, once the user says 4a is right.
 
 | Phase | State |
 |---|---|
 | 0 Clear the ground | done |
 | 1 Foundations | done |
-| 2 The diff, right | done: needs a Restart |
-| 3 The new page (a, b, c, d) | not started |
-| 4 Ticket, merge request, starting | not started |
+| 2 The diff, right | done |
+| 3 The new page (a, b, c, d) | done |
+| 4 Ticket, merge request, starting | 4a under way |
 | 5 Git, everyday | not started |
 | 6 Git, the rest | not started |
 | 7 Run and devices | not started |
@@ -27,12 +27,18 @@ Read this first; `plan.md` says what else. Keep it short: replace what's out of 
 - Renames are found at 30% alike, as GitLab does, so plain `git diff` can count a file more than the page.
 - Not built: choosing the base by hand (the design has no control for it). One reply's changes are phase 9.
 - Checked on ten real tickets on 2026-12-10: the files match GitLab's. Commenting on GitLab from the diff was only tried on a fake GitLab.
+- Phase 3, where things are: the frame `modules/tickets/web/ui/frame.js` and `state/frame-store.js`; state and next step `server/domain/wb_next_step.py`, kept fresh by
+  `wb_my_tickets.py`; the diff and comments in the review part, `web/*/review-*.js`. Who waits for an answer is one rule (`to_answer`), for the counter and for My tickets.
+- Trying the page without GitLab: `tests/ticket_page.py`, `tests/my_tickets_page.py` and `tests/review_page.py` serve made-up tickets, take pictures at a size, and press real keys.
+- Still the old screens inside the new frame: Ticket, merge request, Git, Run, Tasks, Pipelines. The Dashboard still works out its own stages (`my-tickets.md`, rule 9). "Text not saved" in the ticket tab comes with 4a.
+- GitLab is 19.6, the free edition. Nothing of phase 3 has written to the real GitLab yet.
+- Private comments Claude answered stay open until the user resolves them, on the old page too.
 - Work in a git worktree outside the main checkout while files move: the user's running page reads the main checkout.
 - All specs were checked against each other on 2026-12-10. If two still disagree: `states.md` for states, `design.md` for the rest.
 
 ## Waiting for the user
 
-- Is the diff right? Then go for phase 3.
+- Nothing.
 
 Answered on 2026-12-10, and in the specs: staging builds are made on the user's Mac, so GitLab can't tell · env files and the signing key are copied into worktrees · an MR without a reviewer may be merged
 where GitLab allows it · tests on GitLab only in the Syncfusion fork, by the rules in `plan.md`.

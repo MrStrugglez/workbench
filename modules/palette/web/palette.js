@@ -199,7 +199,7 @@
     return html`<button class="icon-button" title="Go to anything (press Shift twice)" onClick=${show}><${Icon} name="search" /></button>`;
   }
 
-  WB.fill('bar', { id: 'palette', order: 50, render: (element) => mount(element, BarButton, {}, 'the palette button') });
+  WB.fill('bar', { id: 'palette', order: 50, always: true, render: (element) => mount(element, BarButton, {}, 'the palette button') });
 
   // Shift twice: two quick taps of Shift on its own, even in a text box. Any other key or a click in between, or a
   // Shift held down (as when typing capitals), starts the count again, so typing never opens it.

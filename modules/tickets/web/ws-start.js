@@ -46,7 +46,7 @@
         const where = fields.where === 'clone' ? `Switched to <code>${WB.esc(fields.branch)}</code>` : `Made a worktree for <code>${WB.esc(fields.branch)}</code>`;
         WB.toast(`${where}${result.chatId ? '. Claude is on it.' : '.'}`);
         WB.reloadProjects();
-        if (result.chatId) WB.emit('chat-started', result.chatId);
+        if (result.chatId) WB.emit('chat-started', { id: result.chatId, key: WB.ticketKey(ticket) });
         T.resetTab();
         await T.reloadAfter(ticket);
         if (!result.chatId) WB.$('chat-input')?.focus();

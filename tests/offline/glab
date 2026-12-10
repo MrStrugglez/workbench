@@ -1,23 +1,90 @@
 #!/usr/bin/env python3
 """A stand-in for glab, used when WORKBENCH_OFFLINE=1 (the boot tests): answers from answers.json beside it and never
-reaches the network. Each answer is { "match": a regex searched in the joined arguments, "out": what to print }; the
-first match wins. Anything without an answer fails the way glab does, so Workbench shows its usual error."""
+reaches the network (or from the file WORKBENCH_OFFLINE_ANSWERS names: tests/ticket_page.py makes one). Each answer is { "match": a regex searched in the joined arguments, "out": what to print }; the
+first match wins. Anything without an answer fails the way glab does, so Workbench shows its usual error.
 
+With WORKBENCH_OFFLINE_THREADS, a file { "threads", "writes", "down" }, merge request !177's threads live in that file: replies,
+resolves and new comments change it, and each is added to `writes`. `down`: what every call fails with."""
+
+import fcntl
 import json
 import os
 import re
 import sys
 
-ANSWERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'answers.json')
+ANSWERS = os.environ.get('WORKBENCH_OFFLINE_ANSWERS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'answers.json')
+
+THREADS = os.environ.get('WORKBENCH_OFFLINE_THREADS')
+ONE = re.compile(r'-X (POST|PUT) .*merge_requests/177/discussions(?:/(\w+))?(/notes)?$')
+ME = {'id': 1, 'username': 'tester', 'name': 'Test User', 'avatar_url': ''}
+
+
+def write(state, method, thread_id, is_note, sent):
+    number = 100 + len(state['writes'])
+    state['writes'].append({'method': method, 'thread': thread_id, **sent})
+    note = {'id': number, 'type': 'DiffNote' if sent.get('position') else 'DiscussionNote', 'body': sent.get('body'), 'author': ME, 'system': False,
+            'created_at': f'2026-12-09T10:{number % 60:02}:00Z', 'resolvable': True, 'resolved': False, 'resolved_by': None,
+            **({'position': sent['position']} if sent.get('position') else {})}
+    if not thread_id:
+        state['threads'].append({'id': f'n{number}', 'individual_note': False, 'notes': [note]})
+        return
+    thread = next(each for each in state['threads'] if each['id'] == thread_id)
+    if is_note:
+        thread['notes'].append(note)
+    else:
+        for each in thread['notes']:
+            each.update(resolved=sent['resolved'], resolved_by=ME if sent['resolved'] else None)
+
+
+def as_graphql(thread):
+    return {'resolvable': True, 'resolved': thread['notes'][0]['resolved'], 'notes': {'nodes': [
+        {'system': False, 'createdAt': note['created_at'], 'systemNoteMetadata': None,
+         'author': {'username': note['author']['username'], 'name': note['author']['name'], 'bot': False}} for note in thread['notes']]}}
+
+
+def live(args, line):
+    """(whether it's about !177's threads, the answer)."""
+    with open(THREADS, 'r+', encoding='utf-8') as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        state = json.load(file)
+        if state.get('down'):
+            sys.stderr.write(state['down'])
+            sys.exit(1)
+        change = ONE.search(line)
+        if change:
+            with open(args[args.index('--input') + 1], encoding='utf-8') as body:
+                write(state, change.group(1), change.group(2), bool(change.group(3)), json.load(body))
+            file.seek(0)
+            json.dump(state, file)
+            file.truncate()
+            return True, {}
+        return 'merge_requests/177/discussions' in line, state['threads']
+
+
+def with_threads(out):
+    """The answer to My tickets' request, with the threads as they are now."""
+    with open(THREADS, encoding='utf-8') as file:
+        threads = json.load(file)['threads']
+    for mr in out['data']['currentUser']['authoredMergeRequests']['nodes']:
+        if mr['iid'] == '177':
+            mr['discussions']['nodes'] = [as_graphql(thread) for thread in threads]
+    return out
 
 
 def main(args):
     line = ' '.join(args)
+    if THREADS:
+        theirs, out = live(args, line)
+        if theirs:
+            sys.stdout.write(json.dumps(out))
+            return 0
     with open(ANSWERS, encoding='utf-8') as file:
         answers = json.load(file)
     for answer in answers:
         if re.search(answer['match'], line):
             out = answer['out']
+            if THREADS and 'currentUser' in answer['match']:
+                out = with_threads(out)
             sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
             return 0
     sys.stderr.write(f'offline glab: no answer for: {line}\n')

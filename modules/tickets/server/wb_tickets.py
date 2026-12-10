@@ -10,6 +10,7 @@ import wb_git
 import wb_gitlab
 from wb_gitlab import GitLabError
 from wb_shared import Conflict, NotFound, same_folder, ticket_ids
+from wb_next_step import to_answer
 from wb_ticket_branch import base_of, last_merged, new_work, open_one, own_merge_requests
 from wb_ticket_folders import folders
 
@@ -21,6 +22,8 @@ class Tickets:
 
     def __init__(self, app):
         self.app = app
+        # Tickets that left your list (closed, given away) since the server started: a page still open on one goes on working.
+        self.left = {}
 
     def repos(self):
         return self.app.service('repos')
@@ -29,7 +32,7 @@ class Tickets:
         return folders(self.app)
 
     def ticket(self, project_id, iid):
-        ticket = wb_gitlab.cached_ticket(project_id, iid)
+        ticket = wb_gitlab.cached_ticket(project_id, iid) or self.left.get(f'{project_id}-{iid}')
         if not ticket:
             raise NotFound('That ticket is not open and assigned to you.')
         return ticket
@@ -41,12 +44,25 @@ class Tickets:
         except GitLabError:
             return []
 
+    def waiting_threads(self, mr, threads):
+        """The ids of a merge request's threads (wb_gitlab.mr_discussions) that wait for you: the rule of the next step, so the
+        comments on the page and "Answer Lena" agree. Only GraphQL says who is a bot, so that's taken from My tickets' answer."""
+        known = [each for ticket in self.loaded() for each in ticket['mergeRequests'] if each.get('threads')]
+        bots = {note['who']['username'] for each in known for thread in each['threads'] for note in thread['notes'] if note['who']['bot']}
+        asked = [{**thread, 'notes': [{'at': note['at'], 'who': {'username': note['username'], 'bot': note['username'] in bots}} for note in thread['notes']]}
+                 for thread in threads]
+        me = wb_gitlab.username()
+        return {thread['id'] for thread, _ in to_answer(asked, me, me in mr['people'])}
+
     def locate(self, project_id, iid):
         """Where a ticket's work lives: its clone, branch and target, and the folder its branch is checked out in (its
         worktree, the clone, or none: `place`). `merged` is its merged MR, once there's no open one and no work since;
         `targetFrom` says where the target comes from ('mr', 'started', 'default'). A few quick git calls; every request
         about a ticket starts here. workspace() adds what only the panel shows."""
-        ticket = self.ticket(project_id, iid)
+        return self.locate_ticket(self.ticket(project_id, iid))
+
+    def locate_ticket(self, ticket):
+        project_id, iid = ticket['projectId'], ticket['iid']
         own = own_merge_requests(ticket)
         mr = open_one(own, project_id, self.me() if sum(m['state'] == 'opened' for m in own) > 1 else None)
         merged = None if mr else last_merged(own)

@@ -138,6 +138,10 @@ Its CSS uses core's tokens (`var(--accent)`, …) and shared components (`.butto
 tokens, shared components and core's own parts. A class of its own must not be a plain word core's text uses: prefix
 it (`ticket-card`, `general-room`, `tc-cost`).
 
+**Shared page parts** (core): `Chips`, `GitLabLink`, `PublicButton` and `data-line` (parts.js), `Arm` and `Hand`, Gloop's buttons (gloop-arms.js),
+`WB.sidePanel` (side-panel.js), `WB.onEscape` and `useEscape` (escape.js: Escape closes one thing at a time), `WB.toast(html, kind, { undo })`.
+What's kept per ticket goes through `WB.tickets.kept(key, name)`.
+
 Events go through `WB.emit(name, detail)` / `WB.on(name, listener)`; each listener runs guarded, so one module's error
 is reported once as a toast and the others still run.
 
@@ -156,14 +160,14 @@ WB.callFill(slot, item, 'method', ...args)         // calls one fill's method, g
 ```
 
 Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `app.slots.call(name, …)` (every answer),
-`merged` (dicts merged) or `flat` (lists joined). A fill that raises is logged and skipped, except `Conflict`.
+`merged` (dicts merged), `flat` (lists joined) or `each` (every fill with its answer and whether it failed). A fill that raises is logged and skipped, except `Conflict`.
 
 ### Slots core offers
 
 | Slot | Side | A fill gives | Filled by |
 |---|---|---|---|
 | `rail` | page | a view: from manifests' `views`; `restore()` for where its bare `#id` goes back to | every module with a view |
-| `bar` | page | `{ id, order, render(element), end? }`: header bar items (`data-for-view` for one view's) | tickets, palette |
+| `bar` | page | `{ id, order, render(element), end?, always? }`: header bar items (`data-for-view` for one view's; `always`: at the top of the sidebar while a view has a bar of its own) | tickets, palette |
 | `settings.sections` | page | `{ id, label, icon, order, open(kit) }`: a Settings section (settings.js says what `kit` is) | repos |
 | `settings.rows.notifications` | page | a row in Notifications: `{ id, order, html(…) or open(kit) }` | popups |
 | `settings.rows.chats` | page | a row in Chats | general |
@@ -188,6 +192,10 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 | tickets | `ticket.header` | `{ id, order, component({ ticket, ws }) }` or `render(element, ticket, ws)` | pipelines |
 | tickets | `ticket.band` | `{ id, order, component({ ticket, ws }) }`: a band between the header and the tabs, seen from every tab | tickets-merge-request |
 | tickets | `ticket.tabs` | `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | tickets-review, tickets-run |
+| tickets | `ticket.panels` | the new page's tabs and screens: `{ id, order, label, press, screen, useTab({ ticket, ws }), tab?, beside?, size?, always?, was? }` (web/ui/frame.js says what each is) | tickets, tickets-merge-request, tickets-run, pipelines |
+| tickets | `ticket.centre` | the new page's centre, once there's something to show: `{ id, shows({ ticket, ws }), component, useBack({ ticket, ws }), comments?(key, kind), was? }`; `comments` opens its comments at the one My tickets names (`answer`) or the first Claude answered (`answered`) | tickets-review |
+| tickets | `ticket.facts` (server) | `(tickets) → {ticket key: facts}` for each ticket's next step: plain numbers, never a state or a line; a ticket left out, or a fill that throws, is not known (`wb_tickets_here.py` lists the facts) | tickets, tickets-review, tickets-run |
+| tickets | `ticket.keys` | `{ id, order, keys: [{ press, label?, show?, command?, beside?, run(event) }] }`: single keys on the new page (`beside`: also while a log or the list of tickets lies over the centre); with `command` one pressed with ⌘ or ⌃, also while typing | tickets, tickets-run |
 | tickets | `ticket.context` (server) | `(ticket, workspace) → text` for a ticket chat's first message | tickets (related context) |
 | tickets | `ticket.pushed` (server) | `(project path, branch, MR iid or None)`: hears a branch pushed from Workbench | pipelines |
 | dashboard | `dashboard.ticketRow` | `{ id, order, load?(), html?(ticketKey, { stage }) }` | tickets, tickets-review |
