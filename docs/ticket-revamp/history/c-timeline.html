@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: the timeline</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d1117; --bg-soft: #161b22; --bg-strong: #21262d; --border: #30363d; --text: #e6edf3; --muted: #8d96a0;
+  --accent: #4493f8; --accent-soft: rgba(56, 139, 253, 0.15); --ok: #3fb950; --bad: #f85149; --warn: #d29922;
+  --warn-soft: rgba(187, 128, 9, 0.18); --add-bg: rgba(46, 160, 67, 0.15); --add-num: rgba(63, 185, 80, 0.3);
+  --del-bg: rgba(248, 81, 73, 0.1); --del-num: rgba(248, 81, 73, 0.3); --on-fill: #0d1117;
+  --accent-strong: #3fb950; --accent-strong-hover: #56d364;
+  --ch-local: #e5896a; --ch-local-soft: rgba(229, 137, 106, 0.13);
+  --ch-gitlab: #a994ea; --ch-gitlab-soft: rgba(169, 148, 234, 0.13);
+  --ly-local: #39c5cf; --ly-unc: #4493f8; --merged: #b392f0;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --chat: 400px; --files: 212px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+code { font-family: var(--mono); font-size: 12px; background: var(--bg-strong); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+svg.i { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.muted { color: var(--muted); } .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+.grow { flex: 1; min-width: 0; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(139, 148, 158, 0.3); border: 2px solid transparent; border-radius: 10px; background-clip: content-box; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); white-space: nowrap; font-size: 13px; }
+.button:hover { background: var(--bg-strong); }
+.button.primary { background: var(--accent-strong); border-color: transparent; color: var(--on-fill); font-weight: 600; }
+.button.primary:hover { background: var(--accent-strong-hover); }
+.button.small { height: 26px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+.button.gitlab { background: var(--ch-gitlab); border-color: transparent; color: var(--on-fill); font-weight: 600; }
+.button.claude svg.gloop { width: 18px; height: 18px; }
+.button:disabled, .button.primary:disabled { background: var(--bg-strong); border-color: var(--border); color: var(--muted); cursor: default; }
+.link { padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; }
+.link:hover { text-decoration: underline; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.icon-button:hover, .icon-button.on { background: var(--bg-strong); color: var(--text); }
+textarea, input { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+textarea { width: 100%; resize: none; display: block; }
+.gloop { flex: none; width: 16px; height: 16px; display: block; }
+.working .gloop { animation: breathe 1.1s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes breathe { 50% { transform: scale(1.14, .88); } }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* Top bar: tickets as tabs, then what is watched all the time */
+.top { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px 0 8px; flex: none; background: var(--bg-soft); }
+.tab { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.tab:hover { background: var(--bg-strong); color: var(--text); }
+.tab b { color: var(--text); font-weight: 600; }
+.tab.on { background: var(--bg-strong); color: var(--text); flex: 0 1 430px; min-width: 0; font-size: 13px; }
+.tab.on .state { color: var(--muted); font-size: 12px; }
+.st { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); }
+.st.you { background: var(--warn); border-color: var(--warn); }
+.st.wait { border-color: var(--ok); background: linear-gradient(90deg, var(--ok) 50%, transparent 50%); }
+.st.merged { background: var(--merged); border-color: var(--merged); }
+.watch { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: none; font-size: 12.5px; white-space: nowrap; color: var(--text); }
+.watch:hover { background: var(--bg-strong); }
+.watch svg.i { width: 14px; height: 14px; }
+.live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.meter { width: 44px; height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--muted); }
+
+/* The line */
+.line-box { flex: none; background: var(--bg-soft); border-bottom: 1px solid var(--border); }
+.line { position: relative; height: 76px; margin: 0 24px; user-select: none; touch-action: none; }
+.seg { position: absolute; top: 25px; height: 3px; border-radius: 2px; background: #59626d; pointer-events: none; }
+.seg.local { background: var(--ly-local); } .seg.unc { background: var(--ly-unc); }
+.seg.ahead { background: repeating-linear-gradient(90deg, #59626d 0 4px, transparent 4px 9px); height: 2px; }
+.band { position: absolute; top: 7px; height: 38px; border-radius: 12px; background: rgba(230, 237, 243, .085); box-shadow: inset 0 0 0 1px rgba(230, 237, 243, .34); transition: left .22s ease, width .22s ease; pointer-events: none; }
+.dragging .band { transition: none; }
+.band.hint { background: none; box-shadow: inset 0 0 0 1px rgba(230, 237, 243, .22); }
+.grip { position: absolute; top: 9px; width: 14px; height: 35px; margin-left: -7px; padding: 0; border: 0; background: none; cursor: ew-resize; z-index: 3; transition: left .22s ease; }
+.dragging .grip { transition: none; }
+.grip::after { content: ''; position: absolute; left: 5px; top: 10px; width: 4px; height: 15px; border-radius: 2px; background: var(--text); }
+.bead { position: absolute; top: 0; height: 76px; width: 84px; margin-left: -42px; padding: 0; border: 0; background: none; z-index: 2; }
+.bead .dot { flex: none; display: flex; align-items: center; justify-content: center; position: absolute; top: 15px; left: 50%; margin-left: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg-soft); color: var(--muted); box-shadow: 0 0 0 1.5px #59626d; }
+.bead .dot svg.i { width: 12px; height: 12px; stroke-width: 2.2; }
+.bead .dot .gloop { width: 19px; height: 19px; }
+.bead .dot.claude { box-shadow: none; }
+.bead .dot.you { color: var(--ch-local); box-shadow: 0 0 0 1.5px var(--ch-local); }
+.bead .dot.gitlab { color: var(--ch-gitlab); box-shadow: 0 0 0 1.5px var(--ch-gitlab); }
+.bead .dot.live-run { color: var(--ok); box-shadow: 0 0 0 1.5px var(--ok); }
+.bead .dot.failed { color: var(--bad); box-shadow: 0 0 0 1.5px var(--bad); }
+.bead .dot.now { width: 12px; height: 12px; top: 20px; margin-left: -6px; background: var(--text); box-shadow: 0 0 0 3px var(--bg-soft), 0 0 0 4.5px var(--text); }
+.bead .lab { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); display: block; font-size: 12px; line-height: 14px; color: var(--muted); white-space: nowrap; }
+.bead:hover .dot { background: var(--bg-strong); }
+.bead:hover .lab, .bead.on .lab { color: var(--text); }
+.bead.on .lab { font-weight: 600; }
+.fold { position: absolute; top: 14px; height: 24px; padding: 0 11px; border: 1px solid #59626d; border-radius: 12px; background: var(--bg-soft); color: var(--text); font-size: 12px; white-space: nowrap; z-index: 2; }
+.fold:hover { background: var(--bg-strong); }
+.fold-lab { position: absolute; top: 46px; white-space: nowrap; display: flex; justify-content: center; font-size: 12px; line-height: 14px; color: var(--muted); text-align: center; pointer-events: none; }
+.next { position: absolute; top: 11px; height: 30px; z-index: 2; border-radius: 15px; }
+.ghost { position: absolute; top: 0; width: 84px; height: 76px; margin-left: -42px; padding: 46px 0 0; border: 0; background: none; z-index: 2; color: var(--muted); font-size: 12px; line-height: 14px; display: flex; justify-content: center; align-items: flex-start; }
+.ghost::before { box-sizing: border-box; content: ''; position: absolute; top: 20px; left: 36px; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #6e7681; background: var(--bg-soft); }
+.ghost:hover { color: var(--text); }
+.ghost.warn-step::before { border: 1.5px solid var(--warn); }
+.more-steps { position: absolute; top: 16px; border: 0; background: var(--bg-soft); color: var(--muted); font-size: 12px; z-index: 2; white-space: nowrap; }
+
+/* Which span, in words */
+.spans { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 16px 6px; white-space: nowrap; }
+.span { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: 13px; background: none; color: var(--muted); font-size: 12.5px; }
+.span:hover { color: var(--text); background: var(--bg-strong); }
+.span.on { background: var(--text); color: var(--bg); font-weight: 600; }
+.span i { width: 10px; height: 3px; border-radius: 2px; }
+.says { margin-left: 12px; font-size: 12.5px; color: var(--text); }
+
+/* Body */
+.body { display: flex; flex: 1; min-height: 0; }
+.main { flex: 1; min-width: 0; display: flex; }
+.page { flex: 1; min-width: 0; overflow-y: auto; }
+.chat { width: var(--chat); flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+
+/* Files */
+.files { width: var(--files); flex: none; overflow-y: auto; padding: 10px 8px 20px; border-right: 1px solid var(--border); }
+.progress { padding: 0 6px 8px; font-size: 12.5px; }
+.progress .bar { height: 4px; margin-top: 5px; border-radius: 2px; background: var(--bg-strong); overflow: hidden; }
+.progress .bar i { display: block; height: 100%; background: var(--ok); }
+.file-row { display: block; width: 100%; padding: 5px 6px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 12.5px; line-height: 17px; }
+.file-row:hover { background: var(--bg-soft); } .file-row.on { background: var(--bg-strong); }
+.file-row .r1 { display: flex; align-items: center; gap: 5px; }
+.file-row .r2 { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; }
+.file-row svg.i { width: 12px; height: 12px; }
+.file-row.done { padding: 3px 6px; color: var(--muted); }
+.fold-files { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 6px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--muted); font-size: 12.5px; }
+.fold-files:hover { color: var(--text); }
+
+/* Diff */
+.file { border-bottom: 1px solid var(--border); }
+.file-head { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; background: var(--bg-soft); border-bottom: 1px solid var(--border); font-size: 13px; }
+.path { display: flex; min-width: 0; flex: 0 1 auto; font-family: var(--mono); font-size: 12px; }
+.path .dir { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1000 auto; min-width: 20px; }
+.path .name { font-weight: 600; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 80px; }
+.mark { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 12.5px; font-weight: 600; }
+.mark:hover { border-color: var(--ok); } .mark.on { color: var(--ok); border-color: var(--ok); background: rgba(31,136,61,.15); }
+.mark .box { display: flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 4px; } .mark.on .box { background: var(--ok); border-color: var(--ok); color: var(--on-fill); } .mark svg.i { width: 11px; height: 11px; stroke-width: 3.4; }
+.since { display: flex; gap: 8px; font-size: 12.5px; white-space: nowrap; }
+.row { display: grid; grid-template-columns: 40px 40px 18px minmax(0, 1fr); font: 12.5px/20px var(--mono); position: relative; }
+.row .n { text-align: right; padding-right: 8px; color: var(--muted); user-select: none; font-size: 11.5px; }
+.row .s { text-align: center; color: var(--muted); user-select: none; }
+.row .c { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 12px; color: #ccc; }
+.row.add { background: var(--add-bg); } .row.add .n { background: var(--add-num); color: #c5d0da; }
+.row.del { background: var(--del-bg); } .row.del .n { background: var(--del-num); color: #dcc7c7; }
+.row.ly-local .n:first-child { box-shadow: inset 3px 0 0 var(--ly-local); } .row.ly-unc .n:first-child { box-shadow: inset 3px 0 0 var(--ly-unc); }
+.plus { position: absolute; left: 4px; top: 1px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--ch-local); color: var(--on-fill); font: 700 13px/18px sans-serif; opacity: 0; }
+.row:hover .plus, .half:hover .plus, .plus:focus-visible { opacity: 1; }
+.hunk { display: flex; gap: 8px; padding: 3px 12px 3px 98px; background: rgba(56,139,253,.07); color: var(--muted); font: 11.5px/18px var(--mono); }
+.rest { padding: 6px 12px 8px 98px; color: var(--muted); font-size: 12.5px; }
+.split2 { display: grid; grid-template-columns: 1fr 1fr; }
+.half { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); font: 12px/20px var(--mono); min-width: 0; border-right: 1px solid var(--border); }
+.half .n { text-align: right; padding-right: 8px; color: var(--muted); font-size: 11.5px; } .half .c { white-space: pre-wrap; overflow-wrap: anywhere; color: #ccc; padding: 0 8px; }
+.half.add { background: var(--add-bg); } .half.del { background: var(--del-bg); } .half.none { background: var(--bg-soft); }
+.k { color: #569cd6; } .f { color: #c586c0; } .str { color: #ce9178; } .com { color: #6a9955; } .nu { color: #b5cea8; } .ty { color: #4ec9b0; } .fn { color: #dcdcaa; }
+
+/* Threads: two channels that never look alike */
+.thread { margin: 8px 16px 10px 98px; max-width: 690px; font-size: 13px; border-radius: 10px; }
+.thread.private { border: 1px dashed rgba(229,137,106,.6); background: var(--ch-local-soft); }
+.thread.public { border: 1px solid var(--border); border-left: 4px solid var(--ch-gitlab); border-radius: 4px 10px 10px 4px; background: var(--bg-soft); }
+.t-head { display: flex; align-items: center; gap: 8px; padding: 7px 12px 0; font-size: 12px; color: var(--muted); }
+.ch { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; } .ch svg.i { width: 12px; height: 12px; stroke-width: 2.2; }
+.private .ch { color: var(--ch-local); } .public .ch { color: var(--ch-gitlab); }
+.say { display: flex; gap: 9px; padding: 7px 12px 2px; } .say p { margin: 0; } .say > div:last-child { min-width: 0; }
+.ava { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg-strong); font-size: 10px; font-weight: 700; }
+.ava .gloop { width: 22px; height: 22px; }
+.t-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 10px; }
+.t-foot input { flex: 1; min-width: 160px; height: 30px; font-size: 13px; }
+.who2 { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); }
+.who2 button { height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font-size: 12px; color: var(--muted); }
+.who2 .on.p { background: var(--ch-local); color: var(--on-fill); font-weight: 600; } .who2 .on.g { background: var(--ch-gitlab); color: var(--on-fill); font-weight: 600; }
+
+/* Reading pages: text, steps, run, pipeline */
+.read { max-width: 780px; margin: 0 auto; padding: 28px 32px 60px; }
+.read.wide { max-width: 960px; }
+h1 { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 650; } h2 { margin: 0; font-size: 15px; }
+[contenteditable] { border-radius: 6px; outline: none; } [contenteditable]:hover { box-shadow: 0 0 0 6px var(--bg-soft); background: var(--bg-soft); } [contenteditable]:focus { box-shadow: 0 0 0 6px var(--bg), 0 0 0 7.5px var(--accent); background: var(--bg); }
+.sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.sect { margin-top: 24px; } .sect-head { display: flex; align-items: center; gap: 10px; min-height: 28px; } .sect p, .sect ol, .sect ul { margin: 6px 0; } .sect ol, .sect ul { padding-left: 22px; }
+.sect .ask { opacity: 0; } .sect:hover .ask, .sect .ask:focus-visible { opacity: 1; }
+.empty-sect { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; }
+.drafted { margin-top: 6px; padding: 8px 16px 12px; border-left: 3px solid var(--ok); background: rgba(63,185,80,.07); border-radius: 4px 10px 10px 4px; }
+.drafted .acts { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; }
+.save { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; margin-top: 28px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--border); font-size: 13px; }
+.steps { position: relative; margin-top: 22px; }
+.steps::before { content: ''; position: absolute; left: 10px; top: 14px; bottom: 30px; width: 2px; background: repeating-linear-gradient(#59626d 0 4px, transparent 4px 9px); }
+.step { position: relative; padding: 0 0 20px 40px; }
+.step::before { content: ''; position: absolute; left: 4px; top: 9px; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #6e7681; background: var(--bg); }
+.step.first::before { border: 0; background: var(--ok); box-shadow: 0 0 0 4px rgba(63,185,80,.2); }
+.step-head { display: flex; align-items: center; gap: 12px; min-height: 32px; } .step-head b { font-size: 14.5px; }
+.step .detail { margin-top: 6px; font-size: 13px; }
+.mini { display: flex; gap: 10px; padding: 3px 0; font-size: 12.5px; min-width: 0; } .mini code { flex: none; }
+.hand { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: var(--bg-soft); } .hand .gloop { width: 34px; height: 34px; } .hand .button .gloop { width: 18px; height: 18px; }
+.facts { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px 14px; align-items: center; margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13px; }
+.facts code { background: none; padding: 0; }
+
+.run-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); font-size: 13px; white-space: nowrap; } .pick:hover { border-color: var(--muted); } .pick svg.i { width: 14px; height: 14px; color: var(--muted); }
+.run-body { display: grid; grid-template-columns: 280px 1fr; gap: 36px; margin-top: 20px; }
+.phone { width: 270px; height: 540px; padding: 9px; border-radius: 34px; background: #2b3138; box-shadow: 0 0 0 1px #48515b; } .screen { height: 100%; border-radius: 26px; overflow: hidden; background: #fbf8f3; color: #23201c; font-size: 12px; }
+.books { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 10px 16px; } .cover { height: 116px; padding: 10px 7px; border-radius: 6px; color: #fff; font: 600 12px/1.25 Georgia, serif; }
+.shots { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .shot { width: 52px; height: 100px; border-radius: 7px; border: 1px solid var(--border); background: linear-gradient(#fbf8f3 22%, #2f5d62 22% 48%, #fbf8f3 48% 54%, #a4503c 54% 82%, #fbf8f3 82%); }
+.notice { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-soft); font-size: 13px; }
+.jobs { margin-top: 18px; border-top: 1px solid var(--border); } .job { display: grid; grid-template-columns: 20px 150px 1fr 60px auto; gap: 12px; align-items: center; min-height: 42px; border-bottom: 1px solid var(--border); font-size: 13px; } .job .t { height: 4px; border-radius: 2px; background: var(--border); } 
+.log { margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: #010409; font: 12px/19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #c5d0da; }
+
+/* All tickets: each one a line */
+.group { margin: 26px 0 4px; font-size: 13px; font-weight: 600; }
+.tline { display: grid; grid-template-columns: minmax(0, 1fr) 300px 160px; gap: 24px; align-items: center; width: 100%; min-height: 62px; padding: 8px 12px; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; }
+.tline:hover { background: var(--bg-soft); }
+.tline .ti { font-weight: 550; } .tline small { color: var(--muted); font-size: 12px; }
+.way { position: relative; height: 34px; font-size: 12px; } .way i { position: absolute; top: 9px; height: 3px; border-radius: 2px; background: #59626d; } .way i.a { background: repeating-linear-gradient(90deg, #444c56 0 4px, transparent 4px 9px); height: 2px; }
+.way u { position: absolute; top: 5px; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: #59626d; } .way u.h { background: var(--bg); border: 1.5px solid #59626d; } .way .st { position: absolute; top: 3px; width: 15px; height: 15px; margin-left: -7px; background-color: var(--bg); } .way .st.you { background: var(--warn); }
+.way span { position: absolute; top: 19px; transform: translateX(-50%); white-space: nowrap; }
+
+/* Chat */
+.chat-head { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-bottom: 1px solid var(--border); font-size: 13px; flex: none; }
+.chat-log { flex: 1; overflow-y: auto; padding: 14px 14px 8px; font-size: 13.5px; } .chat-log p { margin: 8px 0; }
+.me { margin: 14px 0 12px 40px; padding: 8px 12px; border-radius: 12px; background: #14243b; } .me.review::before { content: 'Review'; display: inline-block; margin-right: 8px; padding: 0 7px; border-radius: 5px; background: var(--ok); color: var(--on-fill); font-size: 11.5px; font-weight: 700; }
+.tool { display: flex; gap: 8px; margin: 6px 0; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; } .tool .cut { font-family: var(--mono); color: var(--muted); flex: 1; }
+.turn { position: relative; } .turn.lit::before { content: ''; position: absolute; left: -9px; top: 0; bottom: 8px; width: 3px; border-radius: 2px; background: var(--text); }
+.done { display: flex; justify-content: center; gap: 6px; margin: 10px 0 16px; padding-top: 8px; border-top: 1px dashed var(--border); color: var(--muted); font-size: 12px; }
+.composer { display: flex; align-items: center; gap: 8px; margin: 8px 12px 12px; padding: 5px 6px 5px 12px; border: 1px solid var(--border); border-radius: 22px; background: var(--bg-soft); } .composer input { flex: 1; min-width: 0; border: 0; background: none; padding: 4px 0; outline: none; } .composer .send { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--accent-strong); color: var(--on-fill); display: flex; align-items: center; justify-content: center; }
+
+.menu { position: fixed; z-index: 60; min-width: 250px; padding: 5px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: none; text-align: left; font-size: 13px; } .menu button:hover { background: var(--bg-strong); } .menu small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.tip { position: fixed; z-index: 50; max-width: 320px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 12.5px; pointer-events: none; }
+.toast { position: fixed; left: 24px; bottom: 20px; z-index: 70; padding: 10px 14px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; max-width: 460px; }
+.drawer { position: fixed; top: 44px; right: 0; bottom: 0; z-index: 40; width: min(760px, 70vw); display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); box-shadow: -20px 0 60px rgba(0,0,0,.6); transform: translateX(105%); visibility: hidden; transition: transform .2s ease, visibility .2s; } .drawer.open { transform: none; visibility: visible; }
+.drawer .log { flex: 1; margin: 0; border-radius: 0; overflow-y: auto; }
+@media (max-width: 1400px) {
+  :root { --chat: 360px; --files: 196px; }
+  .tab .word { display: none; }
+  .tab.on { flex-basis: 380px; }
+  .span { padding: 0 7px; } .spans { padding: 0 12px 6px; }
+  .tline { grid-template-columns: minmax(0, 1fr) 270px 130px; gap: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="line-box" id="lineBox"><div class="line" id="line"></div><div class="spans" id="spans"></div></section>
+<div class="body"><main class="main" id="main"></main><aside class="chat" id="chat" aria-label="Chat with Claude"></aside></div>
+<section class="drawer" id="drawer" aria-label="App log"></section>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const P = {
+  menu: 'M4 7h16M4 12h16M4 17h16', text: 'M5 6h14M5 11h14M5 16h8', branch: 'M7 4v16M7 14c7 0 10-2 10-7M17 7V5', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
+  commit: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 12h6M16 12h6', up: 'M12 20V5M5 12l7-7 7 7', merge: 'M6 4v5c0 5 12 3 12 11M18 4v5c0 2-2 3-4 4', check: 'M5 13l4 4L19 7', x: 'M6 6l12 12M18 6L6 18', phone: 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 19h2',
+  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18', chev: 'M6 9l6 6 6-6', split: 'M4 5h16v14H4zM12 5v14', bubble: 'M4 5h16v11H10l-5 4v-4H4z', plus: 'M12 5v14M5 12h14', play: 'M7 5l12 7-12 7z', image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4' };
+const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const gloop = '<svg class="gloop" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c6 0 9 4 9 9.500S18 21 12 21 3 18 3 12.500 6 3 12 3z" fill="#3fb950"/><ellipse cx="9" cy="11.500" rx="1.500" ry="2.200" fill="#0d1117"/><ellipse cx="15" cy="11.500" rx="1.500" ry="2.200" fill="#0d1117"/></svg>';
+const pm = (a, d) => `<span class="num"><span class="ok">+${a}</span> <span class="bad">−${d}</span></span>`;
+const files = n => `${n} file${n === 1 ? '' : 's'}`;
+
+/* ───── Sample data. A moment: id, day, time, kind, label, what happened. Files say which moments changed them. ───── */
+const D = 'lib/features/developer/', L = 'lib/features/library/';
+const f = (path, seen, by, isNew) => ({ path, seen, by, isNew });
+const T355 = {
+  n: 355, title: 'Fall back to the artifact service URL when a Cloudflare download or cover fails', short: 'Fall back to the artifact service URL', repo: 'optimi-app', mr: 177, target: 'develop', mark: 'you', word: 'with reviewers', cost: '$6.82', at: 3, behind: 3, run: true, branch: '355-fall-back-to-the-artifact-service-url-when-a-cloudflare-download-or-cover-fails',
+  M: [
+    { id: 'text', day: 'start', kind: 'text', label: 'Ticket', time: 'Mon', what: 'The ticket’s text' },
+    { id: 'branch', day: 'Mon 7 Dec', time: '09:12', kind: 'branch', label: 'Branch', what: 'Branch started from develop' },
+    { id: 'c1', day: 'Mon 7 Dec', time: '09:31', kind: 'claude', label: 'Claude', what: 'Built the fallback and the developer setting' },
+    { id: 'r1', day: 'Mon 7 Dec', time: '10:50', kind: 'you', label: 'You, round 1', what: 'You sent 4 comments' },
+    { id: 'c2', day: 'Mon 7 Dec', time: '11:10', kind: 'claude', label: 'Claude', what: 'Answered round 1' },
+    { id: 'k1', day: 'Mon 7 Dec', time: '11:34', kind: 'commit', label: '3 commits', what: '3 commits, the last one 91c04be', takes: ['c1', 'c2'] },
+    { id: 'p1', day: 'Mon 7 Dec', time: '11:36', kind: 'push', label: 'Opened !177', what: 'Pushed 3 commits and opened !177' },
+    { id: 'pipe1', day: 'Mon 7 Dec', time: '11:49', kind: 'failed', label: 'Pipeline', what: 'Pipeline failed: 2 tests' },
+    { id: 'c3', day: 'Tue 8 Dec', time: '09:20', kind: 'claude', label: 'Claude', what: 'Fixed the 2 failing tests' },
+    { id: 'm1', day: 'Tue 8 Dec', time: '09:44', kind: 'merge', label: 'Develop in', what: 'Brought in 5 commits from develop, no conflicts' },
+    { id: 'r2', day: 'Tue 8 Dec', time: '13:40', kind: 'you', label: 'You, round 2', what: 'You sent 3 comments' },
+    { id: 'c4', day: 'Tue 8 Dec', time: '14:05', kind: 'claude', label: 'Claude', what: 'Answered round 2' },
+    { id: 'k2', day: 'Tue 8 Dec', time: '16:22', kind: 'commit', label: 'Commit', what: 'c83d5f0 Tidy the failure rate setting', takes: ['c3', 'c4'] },
+    { id: 'p2', day: 'Tue 8 Dec', time: '16:24', kind: 'push', label: 'Push', what: 'Pushed 1 commit and the merge to !177' },
+    { id: 'pipe2', day: 'Tue 8 Dec', time: '16:35', kind: 'pipeline', label: 'Pipeline', what: 'Pipeline passed in 11 min' },
+    { id: 'g1', day: 'Today', time: '09:41', kind: 'gitlab', label: 'Sipho', what: 'Sipho asked about 404s on !177' },
+    { id: 'c5', day: 'Today', time: '09:52', kind: 'claude', label: 'Claude', what: 'Stopped the fallback on a 404' },
+    { id: 'r3', day: 'Today', time: '10:05', kind: 'you', label: 'You, round 3', what: 'You sent 2 comments' },
+    { id: 'c6', day: 'Today', time: '10:14', kind: 'claude', label: 'Claude', what: 'Added the failure simulator' },
+    { id: 'k3', day: 'Today', time: '10:20', kind: 'commit', label: 'Commit', what: '7be21d4 Keep removed books removed, and simulate failures', takes: ['c5', 'c6'] },
+    { id: 'run', day: 'Today', time: 'running', kind: 'run', label: 'Pixel 8', what: 'App running on Pixel 8 since 10:24' },
+    { id: 'c7', day: 'Today', time: '10:38', kind: 'claude', label: 'Claude', what: 'Cancelled covers no longer fall back' },
+  ],
+  F: [
+    f(L + 'data/book_download_service.dart', 'k2', { c1: [28, 15], c2: [8, 3], c5: [10, 3] }),
+    f(L + 'data/book_cover_service.dart', 'k2', { c1: [20, 10], c7: [9, 4] }),
+    f(L + 'presentation/widgets/book_cover_image.dart', 'k2', { c1: [11, 17], c7: [5, 2] }),
+    f('lib/core/network/cloudflare_failure_simulator.dart', null, { c6: [24, 0] }, 1),
+    f('test/features/library/data/book_download_service_test.dart', 'k2', { c1: [8, 2], c3: [4, 4], c5: [7, 2] }),
+    f('test/features/library/data/book_cover_service_test.dart', 'k2', { c1: [8, 0], c6: [6, 0] }),
+    f('config/env/env.example', 'k2', { c1: [1, 0] }),
+    f('docs/developer-menu.md', 'k2', { c4: [3, 3] }),
+    f('lib/core/di/injection.dart', 'k2', { c1: [7, 1] }),
+    f('lib/core/network/artifact_url_resolver.dart', 'k2', { c1: [30, 0], c2: [8, 0] }, 1),
+    f(D + 'data/developer_settings_service.dart', 'k2', { c1: [18, 0] }),
+    f(D + 'domain/usecases/get_developer_cloudflare_download_failure_rate_use_case.dart', 'k2', { c1: [17, 0] }, 1),
+    f(D + 'domain/usecases/set_developer_cloudflare_download_failure_rate_use_case.dart', 'k2', { c1: [19, 0] }, 1),
+    f(D + 'presentation/bloc/developer_bloc.dart', 'k2', { c1: [22, 3] }),
+    f(D + 'presentation/bloc/developer_event.dart', 'k2', { c1: [11, 0] }),
+    f(D + 'presentation/bloc/developer_state.dart', 'k2', { c1: [9, 2] }),
+    f(D + 'presentation/screens/developer_screen.dart', 'k2', { c4: [6, 1] }),
+    f(D + 'presentation/widgets/cloudflare_failure_rate_slider.dart', 'k2', { c1: [33, 0], c4: [8, 0] }, 1),
+    f(L + 'domain/download_source.dart', 'k2', { c1: [12, 0] }, 1),
+    f(L + 'presentation/bloc/download_bloc.dart', 'k2', { c2: [9, 6] }),
+    f('lib/l10n/app_en.arb', 'k2', { c1: [4, 0] }),
+    f('test/core/network/artifact_url_resolver_test.dart', 'k2', { c1: [22, 0] }, 1),
+    f('test/features/developer/developer_bloc_test.dart', 'k2', { c3: [7, 2] }),
+  ],
+  steps: ['send', 'commit', 'develop', 'push', 'merge'],
+};
+/* Hunks: [file name, moment, first line, where, text]. Threads sit under the line that contains `at`. */
+const H = [
+['book_download_service.dart', 'c5', 88, 'class BookDownloadService', `   Stream<DownloadProgress> download(Book book) async* {
+     final source = await _resolver.sourceFor(book);
+     try {
+       yield* _downloadFrom(source.cloudflareUrl, book);
+     } on DioException catch (error) {
+       if (CancelToken.isCancel(error)) rethrow;
+-      _log.warning('Download failed, using the artifact service', error);
+-      yield* _downloadFrom(source.artifactUrl, book);
++      // A 404 means the book was taken down on purpose: don't fetch it elsewhere.
++      if (error.response?.statusCode == HttpStatus.notFound) rethrow;
++      _log.warning('Book \${book.id} failed on Cloudflare', error);
++      await _deletePartialFile(book);
++      yield* _downloadFrom(source.artifactUrl, book, isFallback: true);
+     }
+   }`],
+['book_download_service.dart', 'c5', 117, 'class BookDownloadService', `-  Stream<DownloadProgress> _downloadFrom(Uri url, Book book) async* {
++  Stream<DownloadProgress> _downloadFrom(
++    Uri url,
++    Book book, {
++    bool isFallback = false,
++  }) async* {
+     final file = await _files.partial(book.id);
+     final source = isFallback ? DownloadSource.artifactService : DownloadSource.cloudflare;`],
+['book_download_service.dart', 'c1', 24, 'class BookDownloadService', `   BookDownloadService(
+     this._dio,
+     this._files,
++    this._resolver,
+   );
+ 
+   final Dio _dio;
+   final BookFiles _files;
++  final ArtifactUrlResolver _resolver;`],
+['book_cover_service.dart', 'c7', 41, 'class BookCoverService', `   Future<Uint8List?> loadCover(Book book) async {
+     final cloudflareUrl = _urls.cloudflareCover(book.id);
+     try {
+       return await _fetch(cloudflareUrl);
+-    } catch (error) {
+-      _log.warning('Cover failed, using the artifact service', error);
+-      return _fetch(_urls.artifactCover(book.id));
+-    }
++    } on DioException catch (error) {
++      // Scrolled past: the request was cancelled, it did not fail.
++      if (CancelToken.isCancel(error)) return null;
++      if (!error.canFallBack) rethrow;
++
++      _log.warning('Cover \${book.id} failed on Cloudflare', error);
++      final artifactUrl = _urls.artifactCover(book.id);
++      return _fetch(artifactUrl);
++    }
+   }`],
+['book_cover_service.dart', 'c1', 18, 'class BookCoverService', `   BookCoverService(
+     this._dio,
+-    this._baseUrl,
++    this._urls,
+   );
+ 
+   final Dio _dio;
+-  final Uri _baseUrl;
++  final ArtifactUrlResolver _urls;`],
+['book_cover_image.dart', 'c7', 52, 'class _BookCoverImageState', `     return FutureBuilder<Uint8List?>(
+       future: _cover,
+       builder: (context, snapshot) {
+-        if (!snapshot.hasData) {
+-          return const CoverPlaceholder();
++        if (snapshot.connectionState != ConnectionState.done) {
++          return const CoverPlaceholder(isLoading: true);
+         }
++        if (snapshot.data == null) {
++          return const CoverPlaceholder();
++        }
+         return Image.memory(snapshot.data!, fit: BoxFit.cover);
+       },
+     );`],
+['book_cover_image.dart', 'c8', 58, 'class _BookCoverImageState', `         if (snapshot.data == null) {
+-          return const CoverPlaceholder();
++          final label = context.l10n.bookHasNoCover(widget.book.title);
++          return Semantics(label: label, child: const CoverPlaceholder());
+         }`],
+['book_cover_image.dart', 'c1', 31, 'class _BookCoverImageState', `   @override
+   void initState() {
+     super.initState();
+-    _cover = NetworkAssetBundle(widget.url).load('');
++    _cover = context.read<BookCoverService>().loadCover(widget.book);
+   }`],
+['cloudflare_failure_simulator.dart', 'c6', 1, '', `+import 'dart:math';
++
++import 'package:dio/dio.dart';
++
++/// Makes some Cloudflare requests fail, so the fallback can be tried by hand.
++class CloudflareFailureSimulator extends Interceptor {
++  CloudflareFailureSimulator(this._failureRate, [Random? random])
++      : _random = random ?? Random();
++
++  final Future<double> Function() _failureRate;
++  final Random _random;
++
++  @override
++  Future<void> onRequest(
++    RequestOptions options,
++    RequestInterceptorHandler handler,
++  ) async {
++    final isCloudflare = options.uri.host.endsWith('cloudflarestorage.com');
++    if (!isCloudflare || _random.nextDouble() >= await _failureRate()) {
++      return handler.next(options);
++    }
++    handler.reject(DioException.connectionError(requestOptions: options, reason: 'Simulated'));
++  }
++}`],
+['book_download_service_test.dart', 'c5', 63, 'void main()', `   test('falls back to the artifact service when Cloudflare fails', () async {
+     cloudflare.respondWith(503);
+-    final progress = await service.download(book).toList();
+-    expect(progress.last.isDone, isTrue);
++    final progress = await service.download(book).last;
++    expect(progress.source, DownloadSource.artifactService);
+   });
++
++  test('does not fall back when the book is gone (404)', () {
++    cloudflare.respondWith(404);
++    expect(service.download(book), emitsError(isA<DioException>()));
++  });
+ }`],
+['book_cover_service_test.dart', 'c6', 38, 'void main()', `+  test('a failed cover comes from the artifact service', () async {
++    cloudflare.respondWith(500);
++    final cover = await service.loadCover(book);
++    expect(cover, artifactCoverBytes);
++  });
++
+   test('a working cover comes from Cloudflare', () async {`],
+['env.example', 'c1', 14, '', ` CLOUDFLARE_BASE_URL=
++ARTIFACT_SERVICE_BASE_URL=`],
+['get_developer_cloudflare_download_failure_rate_use_case.dart', 'c1', 1, '', `+import 'package:injectable/injectable.dart';
++
++import '../../data/developer_settings_service.dart';
++
++/// How often Cloudflare downloads fail on purpose, from 0 (never) to 1 (always).
++@injectable
++class GetDeveloperCloudflareDownloadFailureRateUseCase {
++  const GetDeveloperCloudflareDownloadFailureRateUseCase(this._settings);
++
++  final DeveloperSettingsService _settings;
++
++  Future<double> call() async {
++    final rate = await _settings.cloudflareDownloadFailureRate();
++
++    return rate.clamp(0, 1).toDouble();
++  }
++}`],
+['download_source.dart', 'c1', 1, '', `+/// Where a book's file came from.
++enum DownloadSource {
++  cloudflare,
++  artifactService;
++
++  bool get isFallback => this == artifactService;
++}`],
+['developer_bloc_test.dart', 'c3', 44, 'void main()', `   blocTest<DeveloperBloc, DeveloperState>(
+     'shows the saved failure rate',
+-    build: () => DeveloperBloc(settings),
++    build: () => DeveloperBloc(getFailureRate, setFailureRate),
++    setUp: () => when(getFailureRate.call).thenAnswer((_) async => 0.5),`],
+['build-windows.yml', 'a1', 1, '', `+build-windows-staging:
++  stage: build
++  tags: [windows, flutter]
++  rules:
++    - if: $CI_COMMIT_BRANCH == "staging"
++  script:
++    - flutter build windows --release --dart-define-from-file=config/env/staging.env
++  artifacts:
++    paths: [build/windows/x64/runner/Release]`],
+['library_repository.dart', 'a1', 71, 'class LibraryRepository', `   Future<void> syncBooks(List<Book> assigned) async {
+     final assignedIds = assigned.map((book) => book.id).toSet();
+-    await _books.deleteWhere((book) => !assignedIds.contains(book.id));
++    await _books.hideWhere((book) => !assignedIds.contains(book.id));
+     await _books.saveAll(assigned);`],
+['ECUserController.cs', 'a1', 58, 'public class ECUserController', `     [HttpGet("{id}")]
+     public async Task<ActionResult<ECUserDto>> Get(Guid id) => Ok(await _users.GetAsync(id));
+-
+-    [HttpPost("migrate")]
+-    public async Task<IActionResult> Migrate(MigrateECUserRequest request)
+-    {
+-        await _migration.MigrateAsync(request);
+-        return NoContent();
+-    }`],
+];
+let threads = [
+  { id: 't1', file: 'book_download_service.dart', at: '+      if (error.response?.statusCode == HttpStatus.notFound) rethrow;', ch: 'public', says: [['Sipho M', 'SM', '09:41', 'Should a 404 fall back too? If a book was taken down on purpose, we’d fetch it again from the artifact service.']], note: 'Claude changed this at 09:52: a 404 no longer falls back.', state: 'Waiting for your reply' },
+  { id: 't2', file: 'book_cover_service.dart', at: '+      if (CancelToken.isCancel(error)) return null;', ch: 'private', says: [['You', 'AR', 'round 3', 'This catches everything, also a cancelled request. Only fall back when the cover really failed.'], ['Claude', '', '10:38', 'Fixed. A cancelled cover now returns nothing and is asked for again when the book scrolls back. Anything that isn’t a failed request is thrown on.']], state: 'Claude answered' },
+  { id: 't3', file: 'book_cover_image.dart', at: '+          return const CoverPlaceholder();', ch: 'private', draft: true, says: [['You', 'AR', 'not sent', 'Screen readers get nothing here. Say that the book has no cover.']], state: 'Goes with round 4' },
+];
+const small = (o, path, adds, dels, isNew) => Object.assign({ at: 3, behind: 0, branch: `${o.n}-${o.slug}`, M: [
+  { id: 'text', day: 'start', kind: 'text', label: 'Ticket', time: 'Fri', what: 'The ticket’s text' },
+  { id: 'branch', day: 'Today', time: '08:10', kind: 'branch', label: 'Branch', what: `Branch started from ${o.target}` },
+  { id: 'a1', day: 'Today', time: '08:24', kind: 'claude', label: 'Claude', what: 'Built the change' },
+  { id: 'k1', day: 'Today', time: '08:40', kind: 'commit', label: 'Commit', what: 'Committed', takes: ['a1'] },
+  { id: 'p1', day: 'Today', time: '08:41', kind: 'push', label: `Opened !${o.mr}`, what: `Pushed and opened !${o.mr}` },
+  { id: 'pipe2', day: 'Today', time: '08:52', kind: 'pipeline', label: 'Pipeline', what: 'Pipeline passed in 11 min' },
+], F: [f(path, o.mark === 'wait' ? 'k1' : null, { a1: [adds, dels] }, isNew)], steps: ['merge'] }, o);
+const T = [T355,
+  small({ n: 353, slug: 'library-hide-unassigned-books', title: 'Library: Hide unassigned books instead of deleting them', repo: 'optimi-app', mr: 175, target: 'develop', mark: 'wait', word: 'with reviewers', cost: '$3.66' }, L + 'data/library_repository.dart', 1, 1),
+  small({ n: 352, slug: 'project-add-a-windows-build-runner', title: 'Project: Add a Windows build runner for staging builds', repo: 'optimi-app', mr: 174, target: 'develop', mark: 'you', word: 'your review', cost: '$0.00', steps: ['approve', 'merge'] }, '.gitlab/build-windows.yml', 9, 0, 1),
+  small({ n: 14, slug: 'ecuser-remove-the-ec-migration-endpoints', title: 'ECUser: Remove the EC migration endpoints', repo: 'optimi-app-api', mr: 15, target: 'staging', mark: 'wait', word: 'with reviewers', cost: '$1.66' }, 'src/Optimi.Api/Controllers/ECUserController.cs', 0, 7),
+  { n: 1166, title: 'Fw: Android miEbooks - Removal by 26 April 2026', repo: 'miebooks-android', target: 'develop', mark: 'none', word: 'not started', cost: '$0.00', at: 0, behind: 0, branch: '1166-android-miebooks-removal', M: [{ id: 'text', day: 'start', kind: 'text', label: 'Ticket', time: 'May', what: 'The ticket’s text' }], F: [], steps: ['start', 'mr', 'merge'] },
+];
+const MERGED = [[354, 'Login: Remove EC migration', 176], [348, 'Login: Add forgot password', 171], [347, 'Reader: Add EPUB searching', 170], [346, 'Help: Rebuild the help screen', 169], [15, 'Scalar API reference requests fail: OpenAPI servers URL has wrong scheme', 16], [13, 'Project: Log requests and failures to files', 14]];
+
+/* ───── State ───── */
+const S = { t: T355, view: 'diff', a: 'branch', b: 'now', span: 'whole', moment: null, open: null, split: false, all: {}, showDone: false, expand: {}, composer: null, step: null, working: false, chat: [], device: 'Pixel 8', config: 'Local Debug', stopped: false, how: 'empty', testing: 'draft', dirty: false, merged: false, find: '' };
+const idx = id => id === 'now' ? S.t.M.length : S.t.M.findIndex(m => m.id === id);
+const mom = id => S.t.M.find(m => m.id === id);
+const last = (...kinds) => [...S.t.M].reverse().find(m => kinds.includes(m.kind));
+const base = p => p.split('/').pop();
+const before = id => S.t.M[idx(id) - 1].id;
+const drafts = () => S.t === T355 ? threads.filter(t => t.draft) : [];
+
+const SPANS = {
+  whole: { name: 'Whole ticket', r: () => ['branch', 'now'], says: () => `Where the branch left ${S.t.target} → your files now` },
+  gitlab: { name: 'On GitLab', r: () => ['branch', last('push').id], says: () => `${S.t.target} → what you last pushed to !${S.t.mr}` },
+  unpushed: { name: 'Not pushed', ly: '--ly-local', r: () => [last('push').id, 'now'], says: () => 'Your last push → your files now' },
+  uncommitted: { name: 'Uncommitted', ly: '--ly-unc', r: () => [last('commit').id, 'now'], says: () => 'Your last commit → your files now' },
+  since: { name: 'Since my review', r: () => last('you') && [last('you').id, 'now'], says: () => `When you sent ${last('you').label.replace('You, ', '')} → your files now` },
+  turn: { name: 'Claude’s last turn', r: () => [before(last('claude').id), last('claude').id], says: () => `Before Claude’s ${last('claude').time} reply → after it` },
+};
+const codeIn = (a, b) => S.t.M.filter((m, i) => i > idx(a) && i <= idx(b) && m.kind === 'claude').map(m => m.id);
+const changed = ids => S.t.F.map(x => {
+  const hit = ids.filter(i => x.by[i]);
+  return hit.length && { x, ids: hit, add: hit.reduce((s, i) => s + x.by[i][0], 0), del: hit.reduce((s, i) => s + x.by[i][1], 0) };
+}).filter(Boolean);
+const isSeen = x => x.seen && !Object.keys(x.by).some(i => idx(i) > idx(x.seen));
+const current = () => { const m = S.moment && mom(S.moment); return changed(m && m.takes ? m.takes : codeIn(S.a, S.b)); };
+const sum = list => [list.reduce((s, c) => s + c.add, 0), list.reduce((s, c) => s + c.del, 0)];
+
+/* ───── Getting around: every screen has a hash ───── */
+function go(hash) { if (location.hash === '#' + hash) route(); else location.hash = hash; }
+function setSpan(name) { const r = SPANS[name].r(); Object.assign(S, { view: 'diff', span: name, moment: null, a: r[0], b: r[1] }); }
+function pick(id) {
+  if (id === 'now') return show('next');
+  const m = mom(id); S.moment = id; S.span = null; S.b = id; S.a = id === 'text' ? id : before(id);
+  if (m.day !== 'start') S.open = groupOf(m);
+  S.view = { text: 'text', claude: 'diff', commit: 'diff', you: 'round', run: 'run', pipeline: 'pipe', failed: 'pipe' }[m.kind] || 'info';
+  if (m.kind === 'gitlab') { setSpan('whole'); S.moment = id; return 't1'; }
+  if (m.takes) S.a = before(m.takes[0]);
+}
+function show(view) { S.view = view; S.moment = 'now'; S.span = null; S.a = S.b = 'now'; S.open = null; }
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1)) || 'review';
+  const names = { review: 'whole', unpushed: 'unpushed', uncommitted: 'uncommitted', since: 'since', turn: 'turn', gitlab: 'gitlab' };
+  const moments = { start: 'text', run: 'run', log: 'run', pipeline: 'pipe2', 'pipeline-failed': 'pipe1', commit: 'k3', round: 'r3', comment: 'g1' };
+  let jump = null; S.composer = null; closeMenus();
+  const [head, rest] = h.split('/');
+  if (/^\d+$/.test(head)) { const t = T.find(x => x.n == head); if (t) { if (S.t !== t) S.open = null; S.t = t; } }
+  else if (h !== 'tickets' && S.t !== T355 && (moments[h] ? !mom(moments[h]) : names[h] ? !S.t.F.length : false)) S.t = T355;
+  const key = /^\d+$/.test(head) ? rest || (S.t.F.length ? 'review' : 'start') : h;
+  if (key === 'tickets') S.view = 'tickets';
+  else if (key === 'next') show('next');
+  else if (key === 'span') { S.view = 'diff'; S.span = null; S.moment = null; }
+  else if (names[key]) { S.open = null; setSpan(names[key]); }
+  else jump = pick(moments[key] || (mom(key) ? key : 'text'));
+  draw();
+  $('#drawer').style.transition = document.hidden ? 'none' : ''; // a hidden window never runs transitions
+  $('#drawer').classList.toggle('open', h === 'log');
+  if (jump) { const el = document.getElementById(jump); if (el) el.scrollIntoView({ block: 'center' }); }
+}
+const groupOf = m => m.day === 'Today' ? (early().includes(m) ? 'Earlier today' : null) : m.day;
+const MAXOPEN = 8;
+const early = () => { const d = S.t.M.filter(m => m.day === 'Today'); return d.length > MAXOPEN ? d.slice(0, d.length - MAXOPEN + 1) : []; };
+
+/* ───── Top bar ───── */
+function drawTop() {
+  const t = S.t, all = S.view === 'tickets', thr = threads.some(x => x.id === 't1' && !x.resolved && !x.replied);
+  const pipe = last('pipeline', 'failed', 'piperun');
+  $('#top').innerHTML = `<button class="icon-button" data-do="nav" aria-label="Workbench menu" title="Dashboard, Board, Pipelines…">${ic('menu')}</button>` +
+    T.map(x => `<button class="tab ${x === t && !all ? 'on' : ''}" data-go="${x.n}" title="#${x.n} ${esc(x.title)}: ${x.word}"><span class="st ${x.mark}"></span><b>#${x.n}</b>${x === t && !all ? `<span class="cut grow" style="text-align:left">${esc(x.title)}</span><span class="state">${x.word}</span>` : `<span class="word">${x.word}</span>`}</button>`).join('') +
+    `<button class="tab ${all ? 'on' : ''}" style="flex:none" data-go="tickets">All tickets</button><span class="grow"></span>` +
+    (t.run && !S.stopped ? `<button class="watch" data-go="run" title="The app is running for #355"><span class="live"></span>${S.device}</button>` : `<button class="watch muted" data-do="${t.run ? 'run' : 'norun'}" title="No app is running for #${t.n}">${ic('phone')}No app</button>`) +
+    (t.mr ? `<button class="watch" data-go="${t.n}/next" title="!${t.mr} → ${t.target}: pipeline ${pipe.kind === 'piperun' ? 'running' : 'passed'}${t.behind ? `, ${t.behind} commits behind` : ''}"><span class="${pipe.kind === 'piperun' ? 'muted' : 'ok'}" style="display:flex">${ic(pipe.kind === 'piperun' ? 'play' : 'check')}</span>!${t.mr}${t.behind ? `<span class="warn">${t.behind} behind</span>` : '<span class="muted">up to date</span>'}${t === T355 && thr ? `<span style="color:var(--ch-gitlab);display:flex;align-items:center;gap:3px" title="1 open GitLab thread">${ic('bubble')}1</span>` : ''}</button>` : `<span class="watch muted">No MR yet</span>`) +
+    `<button class="watch" data-do="usage" title="This ticket, and how much of your 5-hour limit is used"><span class="num">${t.cost}</span><span class="meter"><i style="width:41%"></i></span><span class="muted num">41%</span></button>`;
+}
+
+/* ───── The line ───── */
+let stops = [];
+const STEP = { send: () => `Send round ${roundNo()}`, commit: () => 'Commit', develop: () => `Bring develop in`, push: () => 'Push', merge: () => steps()[0] !== 'merge' ? 'Merge' : S.t === T355 && !threads[0].replied && !threads[0].resolved ? 'Sipho asked you' : 'Waiting for review', start: () => 'Start the branch', mr: () => 'Open the MR', approve: () => `Approve !${S.t.mr}` };
+const GHOST = { ...STEP, develop: () => 'Develop in' };
+const roundNo = () => S.t.M.filter(m => m.kind === 'you').length + 1;
+const steps = () => S.t.steps.filter(s => s !== 'send' || drafts().length);
+function drawLine() {
+  const el = $('#line'); $('#lineBox').hidden = S.view === 'tickets';
+  if (S.view === 'tickets') return;
+  const W = innerWidth - 48, M = S.t.M, st = steps(), wide = W > 1380, shown = wide ? st.slice(1) : [];
+  const btnW = { send: 126, commit: 92, develop: 140, push: 78, merge: S.t.mr ? 158 : 80, start: 138, mr: 122, approve: 124 }[st[0]] || 90;
+  const endW = st.length ? 34 + btnW + (wide ? shown.length * 84 + 14 : st.length > 1 ? 92 : 0) : 20;
+  const nowX = W - endW, e = early();
+  const groups = []; // folded days and open moments, left to right
+  for (const m of M) {
+    const g = m.day === 'Today' ? (e.includes(m) ? 'Earlier today' : 'now') : m.day;
+    const open = g === 'start' || (S.open ? S.open === g : g === 'now');
+    if (open) groups.push({ m });
+    else if (groups.length && groups.at(-1).g === g) groups.at(-1).ms.push(m);
+    else groups.push({ g, ms: [m], name: g === 'now' ? 'Today' : g });
+  }
+  const foldW = g => 24 + g.name.length * 6.6;
+  const free = nowX - 22 - groups.reduce((s, g) => s + (g.g ? foldW(g) : 0), 0);
+  const gap = Math.min(128, free / groups.length);
+  let x = 22, html = ''; stops = []; const pos = {};
+  groups.forEach((g, i) => {
+    if (i) x += gap;
+    if (g.g) {
+      const w = foldW(g); g.x = x - gap * .18; 
+      g.ms.forEach((m, j) => pos[m.id] = g.x + (g.ms.length > 1 ? j / (g.ms.length - 1) : 1) * w);
+      stops.push({ id: g.ms[0].id, x: g.x }, { id: g.ms.at(-1).id, x: g.x + w });
+      html += `<button class="fold" style="left:${g.x}px;width:${w}px" data-open="${g.g}" data-tip="${g.ms.map(m => `${m.time} ${m.what}`).slice(-4).join('|')}">${g.name}</button><span class="fold-lab" style="left:${g.x}px;width:${w}px">${g.ms.length} moment${g.ms.length > 1 ? 's' : ''}</span>`;
+      x += w - gap * .18;
+    } else {
+      pos[g.m.id] = x; if (g.m.id !== 'text') stops.push({ id: g.m.id, x });
+      const k = g.m.kind, on = S.moment === g.m.id || (S.span === 'turn' && S.b === g.m.id);
+      const cls = { claude: 'claude', you: 'you', gitlab: 'gitlab', failed: 'failed', run: S.stopped ? '' : 'live-run', pipeline: '' }[k] || '';
+      const icon = { claude: gloop, text: ic('text'), branch: ic('branch'), you: ic('eye'), commit: ic('commit'), push: ic('up'), merge: ic('merge'), failed: ic('x'), pipeline: `<span class="ok" style="display:flex">${ic('check')}</span>`, piperun: ic('play'), gitlab: ic('bubble'), run: ic('phone') }[k];
+      const time = k === 'run' && S.stopped ? 'stopped' : g.m.time;
+      html += `<button class="bead ${on ? 'on' : ''} ${g.m.live ? 'working' : ''}" style="left:${x}px;width:${Math.min(84, gap)}px;margin-left:${-Math.min(84, gap) / 2}px" data-m="${g.m.id}" data-tip="${esc(g.m.what)}${statTip(g.m)}" aria-label="${esc(g.m.label)}, ${time}: ${esc(g.m.what)}"><span class="dot ${cls}">${icon}</span><span class="lab">${esc(g.m.label)}<br>${time}</span></button>`;
+    }
+  });
+  pos.now = nowX; stops.push({ id: 'now', x: nowX });
+  html += `<button class="bead ${S.view === 'next' ? 'on' : ''}" style="left:${nowX}px;width:40px;margin-left:-20px" data-m="now" data-tip="What’s next, and everything about the branch"><span class="dot now"></span><span class="lab">Now</span></button>`;
+  const seg = (a, b, c) => b > a ? `<i class="seg ${c}" style="left:${a}px;width:${b - a}px"></i>` : '';
+  const push = last('push'), com = last('commit'), hasUnc = com && codeIn(com.id, 'now').length, hasLocal = push && com && idx(com.id) > idx(push.id);
+  const pX = push ? pos[push.id] : 22, cX = hasLocal ? pos[com.id] : pX;
+  let segs = seg(22, push ? pX : nowX, '');
+  if (push) segs += hasLocal ? seg(pX, cX, 'local') : '';
+  if (push) segs += seg(cX, nowX, hasUnc ? 'unc' : '');
+  if (st.length) segs += seg(nowX + 8, W - (wide && shown.length ? 42 : 60), 'ahead');
+  if (st.length) {
+    html += `<button class="button ${st[0] === 'merge' ? '' : 'primary'} next" style="left:${nowX + 34}px;width:${btnW}px;padding:0" data-step="${st[0]}" data-tip="${{ send: `${drafts().length} private comment${drafts().length > 1 ? 's' : ''} to Claude`, commit: 'See the files and the message first' }[st[0]] || ''}">${STEP[st[0]]()}</button>`;
+    shown.forEach((s, i) => html += `<button class="ghost ${s === 'develop' && S.t.behind ? 'warn-step' : ''}" style="left:${nowX + 34 + btnW + 48 + i * 84}px" data-next="${s}">${GHOST[s]()}${s === 'develop' ? `<br>${S.t.behind} behind` : s === 'commit' ? `<br>${files(changed(codeIn(com.id, 'now')).length)}` : s === 'push' ? `<br>to !${S.t.mr}` : s === 'merge' && S.t.mr ? `<br>!${S.t.mr}` : ''}</button>`);
+    if (!wide && st.length > 1) html += `<button class="more-steps" style="left:${nowX + 34 + btnW + 12}px" data-next="${st[1]}">then ${st.length - 1} more</button>`;
+  }
+  // A span starts just after its first moment and takes in its last one.
+  const inFold = id => groups.find(g => g.g && g.ms.some(m => m.id === id));
+  el.edge = (from, to) => {
+    const g = inFold(from), h = inFold(to), quiet = (id, g) => !codeIn(id, g.ms.at(-1).id).length;
+    const l = from === 'branch' ? (g ? g.x - 12 : pos.branch - 17) : g ? (quiet(from, g) ? g.x + foldW(g) + 8 : pos[from]) : pos[from] + 18;
+    const r = h ? (quiet(to, h) ? h.x + foldW(h) + 8 : pos[to]) : pos[to] + 18;
+    return [l, Math.max(r - l, 16)];
+  };
+  const m = S.moment && mom(S.moment), isSpan = S.view === 'diff';
+  const [bl, bw] = isSpan ? el.edge(S.a, S.b) : [pos[S.b] - 18, 36];
+  html += `<div class="band" id="band" style="left:${bl}px;width:${bw}px"></div>`;
+  if (isSpan) html += `<button class="grip" data-grip="a" style="left:${bl}px" aria-label="Start of the span"></button><button class="grip" data-grip="b" style="left:${bl + bw}px" aria-label="End of the span"></button>`;
+  el.innerHTML = segs + html;
+
+  // The same line in words
+  const has = S.t.F.length;
+  let says;
+  const c = current(), [ad, de] = sum(c);
+  if (S.view === 'diff') {
+    const nm = id => id === 'now' ? 'your files now' : id === 'branch' ? `where the branch left ${S.t.target}` : `after ${mom(id).label}, ${mom(id).time}`;
+    const words = m && m.takes ? `Commit ${esc(m.what)}` : S.span ? SPANS[S.span].says() : m && m.kind === 'claude' ? `Before Claude’s ${m.time} reply → after it` : `${nm(S.a)[0].toUpperCase() + nm(S.a).slice(1)} → ${nm(S.b)}`;
+    says = `<span class="says cut">${words}</span><span class="grow"></span><span class="num" style="font-size:12.5px">${files(c.length)} ${pm(ad, de)}</span><button class="icon-button ${S.split ? 'on' : ''}" data-do="split" title="Side by side" aria-label="Side by side" aria-pressed="${S.split}">${ic('split')}</button>`;
+  } else says = `<span class="says cut">${S.view === 'next' ? 'What’s next for this ticket' : m ? `${esc(m.what)}${m.kind === 'text' || m.kind === 'run' ? '' : `, ${m.day === 'Today' ? 'today' : m.day} ${m.time}`}` : ''}</span>`;
+  $('#spans').innerHTML = (has ? Object.entries(SPANS).map(([k, s]) => {
+    const r = s.r(), n = r ? changed(codeIn(r[0], r[1])).length : 0;
+    if (!n && S.span !== k) return ''; // a span with nothing in it isn't offered
+    return `<button class="span ${S.span === k && S.view === 'diff' ? 'on' : ''}" data-span="${k}">${s.ly ? `<i style="background:var(${s.ly})"></i>` : ''}${s.name} <span class="num">${n}</span></button>`;
+  }).join('') : '') + says;
+}
+function statTip(m) { const c = changed(m.takes || (m.kind === 'claude' ? [m.id] : [])); if (!c.length) return ''; const [a, d] = sum(c); return `|${files(c.length)} +${a} −${d}`; }
+
+/* ───── The diff ───── */
+const KW = /^(import|final|const|class|extends|return|if|else|async|await|yield|try|catch|on|rethrow|void|bool|double|enum|get|public|this|super|true|false|null|new|var|isA)$/;
+function hl(s) {
+  return s.replace(/(\/\/.*$)|('(?:[^'\\]|\\.)*'|"[^"]*")|\b(\d+(?:\.\d+)?)\b|([A-Za-z_]\w*)(\()?|[&<>]/g, (all, com, str, nu, id, par) => {
+    if (com) return `<span class="com">${esc(com)}</span>`; if (str) return `<span class="str">${esc(str)}</span>`; if (nu) return `<span class="nu">${nu}</span>`;
+    if (!id) return esc(all);
+    const c = /^(return|if|else|await|yield|try|catch|on|rethrow)$/.test(id) ? 'f' : KW.test(id) ? 'k' : /^_?[A-Z]/.test(id) ? 'ty' : par ? 'fn' : '';
+    return (c ? `<span class="${c}">${id}</span>` : id) + (par || '');
+  });
+}
+const layer = id => { const p = last('push'), k = last('commit'); return k && idx(id) > idx(k.id) ? 'ly-unc' : p && idx(id) > idx(p.id) ? 'ly-local' : ''; };
+function drawHunk(name, h) {
+  const [, by, start, where, text] = h; let o = start, n = start; const isNew = start === 1 && !/^[ -]/m.test(text), out = [];
+  const rows = text.split('\n').map(l => { const k = l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''; return { k, raw: l, code: l.slice(1), o: k === 'add' ? '' : o++, n: k === 'del' ? '' : n++ }; });
+  const after = r => threads.filter(t => t.file === name && t.at === r.raw && !t.used && (t.used = 1)).map(drawThread).join('') + (S.composer && S.composer.key === name + by + start + (r.n || 'o' + r.o) ? drawComposer() : '');
+  const plus = r => `<button class="plus" data-plus="${name}${by}${start}${r.n || 'o' + r.o}" data-file="${name}" data-raw="${esc(r.raw)}" aria-label="Comment on line ${r.n || r.o}">+</button>`;
+  if (where) out.push(`<div class="hunk">${esc(where)}</div>`);
+  const ly = layer(by);
+  if (!S.split) rows.forEach(r => out.push(`<div class="row ${r.k} ${r.k === 'add' ? ly : ''}"><span class="n">${r.o}</span><span class="n">${r.n}</span><span class="s">${{ add: '+', del: '−' }[r.k] || ''}</span><span class="c">${hl(r.code) || ' '}</span>${plus(r)}</div>${after(r)}`));
+  else {
+    for (let i = 0; i < rows.length;) {
+      if (!rows[i].k) { const r = rows[i++]; out.push(`<div class="split2">${half(r, r.o)}${half(r, r.n, plus(r))}</div>${after(r)}`); continue; }
+      const d = [], a = []; while (rows[i] && rows[i].k === 'del') d.push(rows[i++]); while (rows[i] && rows[i].k === 'add') a.push(rows[i++]);
+      for (let j = 0; j < Math.max(d.length, a.length); j++) out.push(`<div class="split2">${half(d[j], d[j] && d[j].o)}${half(a[j], a[j] && a[j].n, a[j] ? plus(a[j]) : '')}</div>${a[j] ? after(a[j]) : ''}`);
+    }
+  }
+  return out.join('');
+}
+const half = (r, n, p = '') => r ? `<div class="half ${r.k}"><span class="n">${n}</span><span class="c">${hl(r.code) || ' '}</span>${p}</div>` : '<div class="half none"></div>';
+function drawThread(t) {
+  if (t.resolved) return `<div class="thread ${t.ch}" id="${t.id}"><div class="t-head" style="padding-bottom:7px"><span class="ch">${ic('check')}Resolved</span><span class="cut grow">${esc(t.says[0][3])}</span><button class="link" data-reopen="${t.id}">Open again</button></div></div>`;
+  const pub = t.ch === 'public';
+  const foot = t.draft ? `<button class="button small primary" data-step="send">Send round ${roundNo()} to Claude</button><button class="link" data-drop="${t.id}" style="color:var(--muted);font-size:12.5px">Delete</button>`
+    : t.waiting ? `<span class="muted working" style="display:flex;gap:8px;align-items:center">${gloop}Claude is on it</span>`
+    : pub ? `<input placeholder="Reply to Sipho on GitLab" id="in-${t.id}" aria-label="Reply on GitLab"><button class="button small claude" data-draft="${t.id}">${gloop}Draft with Claude</button><button class="button small gitlab" data-post="${t.id}">Post to GitLab</button>`
+    : `<input placeholder="Answer Claude" id="in-${t.id}" aria-label="Answer Claude"><button class="button small" data-answer="${t.id}">Add to round ${roundNo()}</button><button class="button small" data-resolve="${t.id}">${ic('check')}Resolve</button>`;
+  return `<div class="thread ${t.ch}" id="${t.id}"><div class="t-head"><span class="ch">${ic(pub ? 'globe' : 'lock')}${pub ? 'GitLab' : 'Private'}</span><span>${pub ? `everyone on !${S.t.mr} sees this` : 'you and Claude'}</span><span class="grow"></span><span>${t.state}</span></div>` +
+    t.says.map(s => `<div class="say"><span class="ava">${s[1] || gloop}</span><div><b>${s[0]}</b> <span class="muted" style="font-size:12px">${s[2]}</span><p>${esc(s[3])}</p></div></div>`).join('') +
+    (t.note ? `<div class="say" style="align-items:center;font-size:12.5px"><span style="width:22px;display:flex;justify-content:center;color:var(--ch-local)">${ic('lock')}</span><div><b style="color:var(--ch-local)">Private</b> ${t.note} <button class="link" data-go="c5">See that change</button></div></div>` : '') +
+    `<div class="t-foot">${foot}${pub && !t.waiting ? `<button class="link" data-hand="${t.id}" style="font-size:12.5px">Handle it, Claude</button>` : ''}</div></div>`;
+}
+function drawComposer() {
+  const g = S.composer.ch === 'public';
+  return `<div class="thread ${g ? 'public' : 'private'}"><div class="t-head"><span class="who2"><button class="p ${g ? '' : 'on'}" data-ch="private">Private</button><button class="g ${g ? 'on' : ''}" data-ch="public">GitLab</button></span><span>${g ? `everyone on !${S.t.mr} sees this` : 'only you and Claude'}</span></div><div style="padding:8px 12px 0"><textarea rows="3" id="newText" placeholder="${g ? 'Write to your colleagues' : 'What should Claude change here?'}">${esc(S.composer.text || '')}</textarea></div><div class="t-foot"><button class="button small ${g ? 'gitlab' : 'primary'}" data-do="add">${g ? 'Post to GitLab' : `Add to round ${roundNo()}`}</button><button class="button small" data-do="cancel">Cancel</button></div></div>`;
+}
+function drawFile({ x, ids, add, del }) {
+  const name = base(x.path), seen = isSeen(x), open = S.expand[x.path] ?? !seen;
+  const old = x.seen ? ids.filter(i => idx(i) <= idx(x.seen)) : [], fresh = ids.filter(i => !old.includes(i));
+  const only = !seen && old.length && fresh.length && !S.all[x.path], use = only ? fresh : ids;
+  const hs = H.filter(h => h[0] === name && use.includes(h[1])).sort((a, b) => a[2] - b[2]);
+  const drawn = hs.reduce((s, h) => s + (h[4].match(/^[+-]/gm) || []).length, 0), total = use.reduce((s, i) => s + x.by[i][0] + x.by[i][1], 0);
+  const dir = x.path.slice(0, -name.length), part = k => fresh.reduce((s, i) => s + x.by[i][k], 0);
+  const sinceBit = `<span style="font-size:12px">${only ? pm(part(0), part(1)) : pm(add, del)}</span>` + (!seen && old.length && fresh.length ? `<span class="since">${only ? '<span class="warn">since you reviewed it</span>' : ''}<button class="link" data-all="${x.path}" title="${only ? 'Show everything this span changed in the file' : 'Show only what changed after you reviewed it'}">${only ? 'Show all' : 'Only what’s new'}</button></span>` : '');
+  return `<section class="file" id="f-${name}"><div class="file-head"><button class="icon-button" style="width:22px;height:22px;margin-right:-4px" data-fold="${x.path}" aria-label="${open ? 'Fold' : 'Open'} ${name}" aria-expanded="${open}"><span style="display:flex;${open ? '' : 'transform:rotate(-90deg)'}">${ic('chev')}</span></button><span class="path" title="${x.path}"><span class="dir">${dir}</span><span class="name">${name}</span></span>${x.isNew ? '<span class="ok" style="font-size:12px">new</span>' : ''}${sinceBit}<span class="grow"></span><button class="mark ${seen ? 'on' : ''}" data-mark="${x.path}" aria-pressed="${!!seen}"><span class="box">${seen ? ic('check') : ''}</span>Reviewed</button></div>` +
+    (open ? 
+      hs.map(h => drawHunk(name, h)).join('') + (total > drawn ? `<div class="rest">${total - drawn} more changed lines, left out of this mockup</div>` : '') : '') + '</section>';
+}
+function drawDiff() {
+  threads.forEach(t => t.used = 0);
+  const c = current(), todo = c.filter(y => !isSeen(y.x)), done = c.filter(y => isSeen(y.x));
+  const row = (y, d) => { const n = base(y.x.path), th = threads.filter(t => t.file === n && !t.resolved), dir = y.x.path.split('/').slice(0, -1).filter(p => !['lib', 'features', 'presentation', 'test'].includes(p)).join('/');
+    return `<button class="file-row ${d ? 'done' : ''}" data-jump="${n}" title="${y.x.path}"><span class="r1">${d ? `<span class="ok" style="display:flex">${ic('check')}</span>` : ''}<span class="cut grow">${n}</span>${th.map(t => `<span style="display:flex;color:var(--ch-${t.ch === 'public' ? 'gitlab' : 'local'})">${ic(t.ch === 'public' ? 'globe' : 'lock')}</span>`).join('')}</span>${d ? '' : `<span class="r2"><span class="cut grow">${(y.x.path.startsWith('test') ? 'test/' : '') + dir}</span>${pm(y.add, y.del)}</span>`}</button>`; };
+  const pct = c.length ? done.length / c.length * 100 : 0;
+  return (S.split ? '' : `<nav class="files" id="files" aria-label="Files"><div class="progress">${todo.length ? `<b>${todo.length} to review</b> <span class="muted">of ${c.length}</span>` : `<b class="ok">All ${c.length} reviewed</b>`}<div class="bar"><i style="width:${pct}%"></i></div></div>${todo.map(y => row(y)).join('')}${done.length ? `<button class="fold-files" data-do="done" aria-expanded="${S.showDone}"><span style="display:flex;${S.showDone ? '' : 'transform:rotate(-90deg)'}">${ic('chev')}</span>${done.length} reviewed</button>${S.showDone ? done.map(y => row(y, 1)).join('') : ''}` : ''}</nav>`) +
+    `<div class="page" id="page">${c.length ? [...todo, ...done].map(drawFile).join('') : '<div class="read" style="text-align:center;padding-top:120px"><b>No code changed in this span.</b><p class="muted">Drag either end of the span on the line to widen it.</p></div>'}</div>`;
+}
+
+/* ───── The beginning of the line: the ticket's text ───── */
+const TEXT = {
+  355: { wrong: '<p>When Cloudflare is down or slow, book downloads stop with “Something went wrong” and covers stay grey. The same files are on our own artifact service, but the app never asks it.</p>', should: '<ul><li>A download that fails on Cloudflare continues from the artifact service, without the learner noticing.</li><li>The same goes for covers.</li><li>A book we took down (404) stays down.</li><li>Developers can make Cloudflare fail on purpose, from the developer menu.</li></ul>' },
+  353: { wrong: '<p>A book that is no longer assigned is deleted with its notes and highlights.</p>', should: '<p>Hide the book. Show it again, with its notes, when it is assigned again.</p>' },
+  352: { wrong: '<p>Windows staging builds are made by hand on one laptop.</p>', should: '<p>A runner builds them on every push to staging.</p>' },
+  14: { wrong: '<p>The EC migration is finished, but its endpoints are still open.</p>', should: '<p>Remove the endpoints, their service and their tests.</p>' },
+  1166: { wrong: '<p>Google removes the old Android miEbooks app from the Play Store on 26 April 2026 unless it targets a newer Android version.</p>', should: '' },
+};
+const HOW = '<p>BookDownloadService and BookCoverService try Cloudflare first. When the request fails, ArtifactUrlResolver gives the same file’s address on the artifact service and they try that once. Cancelled requests and 404s don’t fall back.</p>';
+const TESTING = '<ol><li>Open <b>Developer menu</b> and set <b>Cloudflare failure rate</b> to 100%.</li><li>Download a book. It finishes, and the log says it came from the artifact service.</li><li>Go to the library and pull to refresh. Every cover still shows.</li><li>Scroll up and down fast. No cover stays grey.</li><li>Set the rate back to 0%.</li></ol>';
+function section(key, title, html, state) {
+  const body = state === 'draft' ? `<div class="drafted"><div contenteditable="true">${html}</div><div class="acts"><button class="button small primary" data-keep="${key}">Keep</button><button class="button small" data-write="${key}">Try again</button><button class="button small" data-discard="${key}">Discard</button><span class="muted">Claude’s draft. You can edit it first.</span></div></div>`
+    : state === 'writing' ? `<div class="drafted working"><div style="display:flex;gap:10px;align-items:center">${gloop}<span id="typing" class="grow muted">Reading the changes…</span></div></div>`
+    : !html || state === 'empty' ? `<div class="empty-sect"><span class="grow">Nothing here yet.</span><button class="button small" data-self="${key}">Write it myself</button><button class="button small claude" data-write="${key}">${gloop}Write it, Claude</button></div>`
+    : `<div contenteditable="true" data-text aria-label="${title}">${html}</div>`;
+  return `<section class="sect" id="s-${key}"><div class="sect-head"><h2>${title}</h2>${html && !['draft', 'writing', 'empty'].includes(state) ? `<button class="button small claude ask" data-write="${key}">${gloop}Rewrite</button>` : ''}</div>${body}</section>`;
+}
+function drawText() {
+  const t = S.t, x = TEXT[t.n], main = t === T355;
+  x.st = x.st || { how: 'empty', test: main ? 'draft' : 'empty', should: x.should ? '' : 'empty' };
+  return `<div class="page"><article class="read"><h1 contenteditable="true" data-text aria-label="Title">${esc(t.title)}</h1><p class="sub">#${t.n} in ${t.repo}, assigned to you. <button class="link" data-toast="Opens #${t.n} in GitLab">Open in GitLab</button></p>` +
+    section('wrong', 'What’s wrong', x.wrong, x.st.wrong) + section('should', 'What should happen', x.st.should === 'empty' ? '' : x.should || '<p>Remove the app from the store listing and send learners to the new one.</p>', x.st.should) +
+    section('how', 'How it works', x.st.how === 'empty' ? '' : HOW, x.st.how) + section('test', 'Testing steps', x.st.test === 'empty' ? '' : main ? TESTING : '<p>Run the build and check the result.</p>', x.st.test) +
+    `<div class="save"><span class="grow muted" id="saveWords">${S.dirty ? 'You changed the text. Colleagues still see the old one.' : 'Click any text to edit it.'}</span><button class="button claude" data-write="all">${gloop}Fill in the rest, Claude</button><button class="button primary" id="saveText" data-do="save" ${S.dirty ? '' : 'disabled'}>Save to GitLab</button></div></article></div>`;
+}
+
+/* ───── The growing end ───── */
+const msg = 'Don’t fall back for covers that were cancelled';
+function drawNext() {
+  const t = S.t, st = steps(), open = st.includes(S.step) ? S.step : st[0], com = last('commit'), c = com ? changed(codeIn(com.id, 'now')) : [], unp = last('push') && last('commit') && idx(last('commit').id) > idx(last('push').id);
+  const b = (s, label, extra = '') => `<button class="button ${s === st[0] ? 'primary' : ''}" data-act="${s}">${label}</button>${extra}`;
+  const K = {
+    send: ['Send round ' + roundNo() + ' to Claude', () => `${drafts().length} private comment${drafts().length > 1 ? 's' : ''}`, () => b('send', 'Send'), () => drafts().map(d => `<div class="mini"><span style="color:var(--ch-local);display:flex;margin-top:2px">${ic('lock')}</span><span class="grow">${esc(d.says.at(-1)[3])}<br><span class="muted">${d.file}</span></span></div>`).join('') + '<textarea rows="2" style="margin-top:8px" placeholder="Anything about the whole change? (optional)"></textarea>'],
+    commit: ['Commit', () => `${files(c.length)} not committed`, () => b('commit', 'Commit'), () => c.map(y => `<div class="mini"><span class="cut grow" style="font-family:var(--mono)" title="${y.x.path}">${base(y.x.path)}</span>${pm(y.add, y.del)}</div>`).join('') + `<div style="display:flex;gap:8px;margin-top:8px"><input class="grow" id="msg" value="${esc(msg)}" aria-label="Commit message"><button class="button claude" data-do="message">${gloop}Write it, Claude</button></div><p style="margin:8px 0 0"><button class="link" data-go="uncommitted">See these changes</button></p>`],
+    develop: [`Bring ${t.target} in`, () => `<span class="warn">${t.behind} commits behind</span>, no conflicts`, () => b('develop', 'Bring it in'), () => '<div class="mini"><code>e09ab12</code><span class="cut">Login: Remove EC migration</span></div><div class="mini"><code>4c7710d</code><span class="cut">Login: Add forgot password</span></div><div class="mini"><code>b25f6e8</code><span class="cut">Project: Update Flutter to 3.38</span></div>'],
+    push: [`Push to !${t.mr}`, () => unp ? '1 commit not pushed' : 'After the commit', () => b('push', 'Push'), () => 'Colleagues see it and a pipeline starts. <button class="link" data-go="unpushed">See what goes out</button>'],
+    merge: [t.mr ? `Merge !${t.mr}` : 'Merge', () => !t.mr ? 'Once a colleague has approved' : t === T355 ? 'Lerato approved, ' + (threads[0].replied ? 'Sipho has your answer' : 'Sipho has an open thread') : 'Waiting for a reviewer', () => t.mr ? `<button class="button" data-toast="Opens !${t.mr} in GitLab">Open in GitLab</button>` : '', () => t === T355 ? '<button class="link" data-go="comment">Go to Sipho’s thread</button>' : 'Nothing for you to do.'],
+    approve: [`Approve !${t.mr}`, () => 'You are the reviewer', () => b('approve', 'Approve'), () => `<button class="link" data-go="${t.n}/review">Read the change first</button>`],
+    start: ['Start the branch', () => `From ${t.target}, in its own worktree`, () => b('start', 'Start'), () => `<input style="width:100%;font-family:var(--mono);font-size:12.5px" value="${t.branch}" aria-label="Branch name">`],
+    mr: ['Open the merge request', () => `Into ${t.target}, as a draft`, () => b('mr', 'Open it'), () => `<input style="width:100%" value="${esc(t.title)}" aria-label="MR title"><p class="muted" style="margin:8px 0 0">The description comes from the ticket’s text. Reviewers: Sipho, Lerato.</p>`],
+  };
+  const hand = t === T355 && st.some(s => ['commit', 'develop', 'push'].includes(s)) ? ['Commits in sensible commits, brings develop in, then pushes. Stops and asks if something conflicts.', 'all'] : st.includes('start') ? ['Starts the branch, reads the ticket and builds a first version. Nothing is pushed.', 'start'] : null;
+  return `<div class="page"><div class="read"><h1>What’s next</h1>` +
+    (hand ? `<div class="hand">${gloop}<span class="grow" style="font-size:13px">${hand[0]}</span><button class="button" data-act="${hand[1]}">Handle it, Claude</button></div>` : '') +
+    `<div class="steps">${st.map((s, i) => { const k = K[s]; return `<div class="step ${i ? '' : 'first'}"><div class="step-head"><button class="link" style="color:var(--text)" data-next="${s}" aria-expanded="${s === open}"><b>${k[0]}</b></button><span class="muted grow cut" style="font-size:13px">${k[1]()}</span>${k[2]()}</div>${s === open ? `<div class="detail">${k[3]()}</div>` : ''}</div>`; }).join('')}</div>` +
+    (mom('branch') ? `<h2 style="margin-top:14px">Branch and worktree</h2><div class="facts"><span class="muted">Branch</span><code>${t.branch}</code><button class="button small" data-toast="Branch name copied">Copy</button><span class="muted">Worktree</span><code>~/Development/Worktrees/${t.repo}/${t.n}</code><button class="button small" data-toast="Opens the worktree in VS Code">Open in VS Code</button><span class="muted">Came from</span><span>${t.target}, ${mom('branch').day === 'Today' ? 'today' : mom('branch').day} ${mom('branch').time}</span><span></span></div>` : '') + '</div></div>';
+}
+
+/* ───── An app run ───── */
+function drawRun() {
+  const off = S.stopped, newer = codeIn('run', 'now').length && !S.restarted, cov = [['#2f5d62', 'Natural Sciences 7'], ['#a4503c', 'Die Wit Olifant'], ['#4b4a7a', 'Maths Literacy 11'], ['#8a6a2f', 'Life Orientation 9'], ['#38603f', 'Izinganekwane'], ['#6d3b52', 'English FAL 8']];
+  return `<div class="page"><div class="read wide"><h1>${off ? 'App stopped' : `Running on ${S.device}`}</h1><div class="run-bar"><button class="pick" data-do="config" title="From .vscode/launch.json">${S.config}${ic('chev')}</button><button class="pick" data-do="device">${ic('phone')}${S.device}${ic('chev')}</button>${off ? `<button class="button primary" data-do="run">${ic('play')}Run</button>` : `<button class="button" data-do="restart">Restart</button><button class="button" data-do="stop">Stop</button>`}<button class="button" data-go="log">Log</button></div>
+    <div class="run-body"><div class="phone"><div class="screen">${off ? '<div style="height:100%;background:#15181c"></div>' : `<div style="display:flex;justify-content:space-between;padding:9px 20px 4px;font-weight:600;font-size:11px"><span>10:52</span><span>87%</span></div><div style="padding:8px 16px 2px;font-size:20px;font-weight:700">My library</div><div class="books">${cov.map(c => `<div class="cover" style="background:${c[0]}">${c[1]}</div>`).join('')}</div>`}</div></div>
+    <div>${!off && newer ? `<div class="notice"><span class="grow">Claude changed 2 files after this app started. They aren’t in it yet.</span><button class="link" data-go="turn">See them</button><button class="button small primary" data-do="restart">Restart</button></div>` : !off ? `<div class="notice"><span class="ok" style="display:flex">${ic('check')}</span>The app has your latest files.</div>` : ''}
+    <section class="sect"><div class="sect-head"><h2 class="grow">Testing steps</h2><button class="link" style="font-size:13px" data-go="start">Edit in the ticket</button></div>${TESTING}</section>
+    <section class="sect"><div class="sect-head"><h2 class="grow">Screenshots</h2><button class="button small" data-do="shot">${ic('image')}Take one</button><button class="button small claude" data-ask="Take a screenshot of every screen this ticket changed">${gloop}Take them all, Claude</button></div><div class="shots" id="shots"><div class="shot"></div><div class="shot"></div></div><p class="muted" style="font-size:12.5px">Drag one into a message to a colleague.</p></section></div></div></div></div>`;
+}
+function drawLog() {
+  $('#drawer').innerHTML = `<div class="chat-head"><span class="live"></span><b>${S.device}</b><span class="muted">${S.config}</span><span class="grow"></span><button class="button small claude" data-ask="Look at the app’s log. Is anything wrong?">${gloop}Ask Claude</button><button class="icon-button" data-go="run" aria-label="Close the log">${ic('x')}</button></div><div class="log">Launching lib/main.dart on Pixel 8 in debug mode...
+✓ Built build/app/outputs/flutter-apk/app-local-debug.apk (41.2s)
+Installing build/app/outputs/flutter-apk/app-local-debug.apk...  3.8s
+Syncing files to device Pixel 8...                              112ms
+
+I/flutter (14207): [config] environment: local
+I/flutter (14207): [library] 24 books assigned
+I/flutter (14207): [cover] 318 loaded from Cloudflare in 86ms
+<span class="warn">W/flutter (14207): [cover] 322 failed on Cloudflare: Simulated</span>
+I/flutter (14207): [cover] 322 loaded from the artifact service in 140ms
+I/flutter (14207): [download] 318 started from Cloudflare
+<span class="warn">W/flutter (14207): [download] 318 failed on Cloudflare: 503 Service Unavailable</span>
+I/flutter (14207): [download] 318 continues from the artifact service
+I/flutter (14207): [download] 318 done, 48.2 MB in 6.1s</div>`;
+}
+
+/* ───── A pipeline ───── */
+function drawPipe() {
+  const m = mom(S.moment), bad = m.kind === 'failed', run = m.kind === 'piperun';
+  const jobs = [['Analyse', 62, 1, 0], ['Test', 204, 1, 8], ['Build Android', 371, 1, 36], ['Build iOS', 402, 1, 36], ['Upload to testers', 48, 1, 90]];
+  const t = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const push = [...S.t.M].slice(0, idx(m.id)).reverse().find(x => x.kind === 'push');
+  return `<div class="page"><div class="read"><h1>${bad ? 'Pipeline failed: 2 tests' : run ? 'Pipeline running' : 'Pipeline passed'}</h1><p class="sub">It tested your ${push.time} push to !${S.t.mr}. <button class="link" data-go="${S.t.n}/gitlab">See ${push === last('push') ? 'what it tested' : 'what is on GitLab now'}</button></p>
+    ${bad ? `<div class="notice" style="margin-top:16px"><span class="ok" style="display:flex">${ic('check')}</span><span class="grow">Claude fixed this on Tuesday at 09:20, and the next pipeline passed.</span><button class="button small" data-go="c3">See the fix</button></div>` : ''}
+    <div class="jobs">${jobs.map((j, i) => { const s = bad ? (i === 1 ? 'x' : i > 1 ? '-' : 'v') : run ? (i ? '-' : 'r') : 'v'; return `<div class="job"><span class="${s === 'x' ? 'bad' : s === 'v' ? 'ok' : 'muted'}" style="display:flex">${s === '-' ? '' : ic(s === 'x' ? 'x' : s === 'r' ? 'play' : 'check')}</span><span class="${s === '-' ? 'muted' : ''}">${j[0]}</span><span>${s === '-' ? '' : `<span class="t" style="display:block;margin-left:${j[3]}%;width:${Math.max(3, Math.min(j[1] / 7, 100 - j[3]))}%;background:${s === 'x' ? 'var(--bad)' : '#59626d'}"></span>`}</span><span class="num muted">${s === '-' ? (run ? 'waiting' : 'skipped') : s === 'r' ? 'running' : t(j[1])}</span><button class="link" style="font-size:12.5px" data-toast="Opens the job’s log" ${s === '-' ? 'disabled hidden' : ''}>Log</button></div>${s === 'x' ? `<div class="log"><span class="bad">✗ DeveloperBloc shows the saved failure rate</span>
+  Expected: [DeveloperState:DeveloperState(failureRate: 0.5)]
+    Actual: []
+  test/features/developer/developer_bloc_test.dart 44:5
+<span class="bad">✗ BookDownloadService keeps the partial file</span>
+  Bad state: No element
+  test/features/library/data/book_download_service_test.dart 91:7
+
++212 −2: Some tests failed.</div>` : ''}`; }).join('')}</div>
+    ${bad || run ? '' : `<p class="muted" style="margin-top:16px;font-size:13px">${S.t === T355 && last('commit').id === 'k3' ? 'Your 10:20 commit isn’t pushed, so no pipeline has tested it yet.' : 'This is the latest push.'}</p>`}</div></div>`;
+}
+
+/* ───── Review rounds and small moments ───── */
+function drawRound() {
+  const m = mom(S.moment), three = m.id === 'r3', r = three ? [threads[1].says[0][3], 'I can’t try this by hand. Give developers a way to make Cloudflare fail.'] : m.id === 'r4' ? [S.sent] : ['Use the resolver for covers too, don’t build the URL twice.', 'Delete the half-finished file before trying again.', 'Name the setting after what it does.'];
+  const ans = three ? ['Fixed at 10:38. A cancelled cover no longer falls back.', 'Added CloudflareFailureSimulator. Its rate is in the developer menu.'] : m.id === 'r4' ? [S.working ? 'Claude is on it.' : 'Fixed. Screen readers now hear that the book has no cover.'] : ['Done.', 'Done.', 'Renamed to “Cloudflare failure rate”.'];
+  return `<div class="page"><div class="read"><h1>${m.label.replace('You, r', 'Your review, r')}</h1><p class="sub">Private: you and Claude.${m.id === last('you').id ? ' <button class="link" data-go="since">See everything that changed since</button>' : ''}</p>${r.map((x, i) => `<div class="thread private" style="margin:16px 0 0;max-width:none;padding-bottom:10px"><div class="say"><span class="ava">AR</span><div><p>${esc(x)}</p></div></div><div class="say"><span class="ava">${gloop}</span><div><p>${ans[i]}</p></div></div></div>`).join('')}</div></div>`;
+}
+function drawInfo() {
+  const m = mom(S.moment);
+  const more = { branch: `<code>${S.t.branch}</code>`, push: `<button class="button" data-go="${S.t.n}/gitlab">See what is on GitLab</button>`, merge: `These are colleagues’ changes, so they never show up in your diff.` }[m.kind] || '';
+  return `<div class="page"><div class="read"><h1>${esc(m.what)}</h1><p class="sub">${m.day === 'Today' ? 'Today' : m.day}, ${m.time}</p><p style="margin-top:18px">${more}</p></div></div>`;
+}
+
+/* ───── All tickets ───── */
+function drawTickets() {
+  const names = ['Ticket', 'Branch', 'MR', 'Reviewers', 'Merged'], hit = s => s.toLowerCase().includes(S.find.toLowerCase());
+  const way = t => { const x = i => 22 + i * 60, at = t.at; return `<span class="way" style="display:block"><i style="left:${x(0)}px;width:${at * 60}px"></i><i class="a" style="left:${x(at)}px;width:${(4 - at) * 60}px"></i>${names.map((n, i) => i === at ? `<b class="st ${t.mark}" style="left:${x(i)}px"></b><span style="left:${x(i)}px">${n}</span>` : `<u class="${i > at ? 'h' : ''}" style="left:${x(i)}px"></u>`).join('')}</span>`; };
+  const nxt = { 355: 'Send round 4, answer Sipho', 352: 'Review !174', 1166: 'Start the branch', 353: 'Waiting for a reviewer', 14: 'Waiting for a reviewer' };
+  const row = t => `<button class="tline" data-go="${t.n}"><span style="min-width:0"><span class="ti cut" style="display:block"><span class="muted">#${t.n}</span> ${esc(t.title)}</span><small>${t.repo}${t.mr ? `, !${t.mr}` : ''}${t.run && !S.stopped ? ', <span class="ok">app running</span>' : ''}${t.behind ? `, <span class="warn">${t.behind} behind</span>` : ''}</small></span>${way(t)}<span style="font-size:13px" class="${t.mark === 'wait' ? 'muted' : ''}">${t === T355 && !drafts().length ? 'Answer Sipho' : nxt[t.n]}</span></button>`;
+  const g = (name, l) => { l = l.filter(t => hit(t.n + t.title)); return l.length ? `<div class="group">${name}</div>${l.map(row).join('')}` : ''; };
+  const by = n => T.find(t => t.n === n), mer = MERGED.filter(m => hit(m[0] + m[1]));
+  return `<div class="page"><div class="read" style="max-width:none;padding:24px 28px 60px"><div style="display:flex;align-items:center;gap:16px"><h1 class="grow">Your tickets</h1><input id="find" placeholder="Find a ticket" value="${esc(S.find)}" style="width:220px" aria-label="Find a ticket"></div>${g('Your move', [by(355), by(352), by(1166)])}${g('Waiting for colleagues', [by(353), by(14)])}${mer.length ? `<div class="group"><button class="link" style="color:var(--muted);display:flex;align-items:center;gap:6px;font-weight:600" data-do="merged" aria-expanded="${S.merged || !!S.find}"><span style="display:flex;${S.merged || S.find ? '' : 'transform:rotate(-90deg)'}">${ic('chev')}</span>${mer.length} merged</button></div>${S.merged || S.find ? mer.map(m => `<button class="tline" style="min-height:40px" data-toast="Merged tickets keep their line. Left out of this mockup."><span class="cut"><span class="muted">#${m[0]}</span> ${esc(m[1])}</span><span class="muted" style="font-size:13px">!${m[2]} merged</span><span></span></button>`).join('') : ''}` : ''}</div></div>`;
+}
+
+/* ───── Chat ───── */
+function drawChat() {
+  const main = S.t === T355, lit = id => S.view === 'diff' && S.b === id && (S.moment === id || S.span === 'turn') ? 'lit' : '';
+  $('#chat').innerHTML = `<div class="chat-head ${S.working ? 'working' : ''}"><button class="pick" style="height:28px;font-size:12.5px" data-toast="Lists this ticket’s chats">Chat 1${ic('chev')}</button>${gloop}<span>${S.working ? 'Working' : 'Ready'}</span><span class="grow"></span><button class="pick" style="height:28px;font-size:12.5px" data-toast="Auto, Ask first or Plan">Auto${ic('chev')}</button><button class="icon-button" data-toast="Starts a new chat on this ticket" aria-label="New chat">${ic('plus')}</button></div><div class="chat-log" id="log">` +
+    (main ? `<div class="me review">Round 3, 2 comments.</div><div class="turn ${lit('c6')}"><div class="tool"><b>Write</b><span class="cut">lib/core/network/cloudflare_failure_simulator.dart</span><span class="ok">✓</span></div><div class="tool"><b>Bash</b><span class="cut">flutter test test/features/library</span><span class="ok">✓</span></div><p>You can now make Cloudflare fail on purpose. Set <b>Cloudflare failure rate</b> in the developer menu: at 100%, every download and cover comes from the artifact service.</p><div class="done">10:14, changed 2 files <button class="link" data-go="c6">See them</button></div></div>
+    <div class="me">Covers flash grey when I scroll fast. You also left my comment on the cover service open.</div><div class="turn ${lit('c7')}"><div class="tool"><b>Edit</b><span class="cut">lib/features/library/data/book_cover_service.dart</span><span class="ok">✓</span></div><div class="tool"><b>Edit</b><span class="cut">lib/features/library/presentation/widgets/book_cover_image.dart</span><span class="ok">✓</span></div><div class="tool"><b>Bash</b><span class="cut">flutter test test/features/library/data/book_cover_service_test.dart</span><span class="ok">✓</span></div><p>Both were the same bug. Scrolling past a book cancels its cover request, and I treated that as a failure, so the app asked the artifact service for a cover nobody was looking at.</p><p>A cancelled cover now returns nothing and loads when the book is back on screen. The placeholder also tells “loading” from “no cover”.</p><p>The app on your Pixel 8 started before this change. Restart it to try it.</p><div class="done">10:38, changed 2 files <button class="link" data-go="turn">See them</button></div></div>` : `<p class="muted" style="text-align:center;padding-top:40px">${S.t.n === 1166 ? 'Ask about this ticket, or let Claude start it.' : 'Nothing new since the last push.'}</p>`) +
+    S.chat.filter(c => c.t === S.t).map(c => c.me ? `<div class="me ${c.review ? 'review' : ''}">${esc(c.me)}</div>` : `<p>${esc(c.say)}</p><div class="done">Done${c.go ? ` <button class="link" data-go="${c.go}">See what changed</button>` : ''}</div>`).join('') + (S.working ? `<p class="working muted" style="display:flex;gap:8px;align-items:center">${gloop}Working on it…</p>` : '') +
+    `</div><form class="composer" id="composer"><input placeholder="Message Claude about #${S.t.n}" aria-label="Message Claude" id="chatIn"><button class="send" aria-label="Send">${ic('up')}</button></form>`;
+  const log = $('#log'); log.scrollTop = log.scrollHeight;
+}
+
+/* ───── Draw ───── */
+let lastKey = '';
+function draw() {
+  const key = [S.t.n, S.view, S.a, S.b, S.moment].join(), keep = key === lastKey && $('#main .page') ? $('#main .page').scrollTop : 0, keepF = key === lastKey && $('#files') ? $('#files').scrollTop : 0; lastKey = key;
+  drawTop(); drawLine();
+  $('#main').innerHTML = { diff: drawDiff, text: drawText, next: drawNext, run: drawRun, pipe: drawPipe, round: drawRound, info: drawInfo, tickets: drawTickets }[S.view]();
+  drawChat(); drawLog(); hideTip();
+  $('#main .page').scrollTop = keep; if ($('#files')) $('#files').scrollTop = keepF;
+  const pg = $('#page'); if (pg) { pg.onscroll = spy; spy(); }
+}
+function spy() { const pg = $('#page'); if (!pg) return; let cur; const top = pg.getBoundingClientRect().top + 60; pg.querySelectorAll('.file').forEach(s => { if (s.getBoundingClientRect().top < top) cur = s.id.slice(2); }); document.querySelectorAll('.file-row').forEach(r => r.classList.toggle('on', r.dataset.jump === cur)); }
+let toastT; function toast(s) { document.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = s; document.body.append(d); clearTimeout(toastT); toastT = setTimeout(() => d.remove(), 3500); }
+function closeMenus() { document.querySelector('.menu')?.remove(); }
+function menu(at, items) { closeMenus(); const d = document.createElement('div'); d.className = 'menu'; items.forEach(([l, s, fn]) => { const b = document.createElement('button'); b.innerHTML = `${l}<small>${s || ''}</small>`; b.onclick = e => { e.stopPropagation(); closeMenus(); fn && fn(); }; d.append(b); }); document.body.append(d); const r = at.getBoundingClientRect(); d.style.top = r.bottom + 6 + 'px'; d.style.left = Math.min(r.left, innerWidth - d.offsetWidth - 10) + 'px'; }
+function hideTip() { document.querySelector('.tip')?.remove(); }
+
+/* ───── Steps make the line grow ───── */
+let clock = 653; const tick = () => { clock += 2; return `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')}`; };
+const add = m => S.t.M.push({ day: 'Today', time: tick(), ...m });
+const drop = s => S.t.steps = S.t.steps.filter(x => x !== s);
+function act(s) {
+  const t = S.t, uniq = p => p + t.M.length;
+  if (s === 'send') {
+    const d = drafts(), n = roundNo(); if (!d.length) return; S.sent = d.map(x => x.says.at(-1)[3]).join(' ');
+    d.forEach(x => { x.draft = false; x.waiting = true; x.state = `Sent with round ${n}`; x.says.at(-1)[2] = `round ${n}`; });
+    add({ id: 'r' + n, kind: 'you', label: `You, round ${n}`, what: `You sent ${d.length} comment${d.length > 1 ? 's' : ''}` });
+    S.chat.push({ t, me: `Round ${n}, ${d.length} comment${d.length > 1 ? 's' : ''}.`, review: true }); S.working = true;
+    setTimeout(() => {
+      S.working = false; const now = S.t; S.t = T355; const fix = d.some(x => x.id === 't3');
+      if (fix) { const x = T355.F[2]; x.by.c8 = [2, 1]; add({ id: 'c8', kind: 'claude', label: 'Claude', what: 'Screen readers hear that a book has no cover' }); if (!T355.steps.includes('push')) T355.steps.unshift('push'); if (!T355.steps.includes('commit')) T355.steps.unshift('commit'); }
+      d.forEach(x => { x.waiting = false; x.state = 'Claude answered'; x.says.push(['Claude', '', 'just now', x.id === 't3' ? 'Fixed. The placeholder now says “This book has no cover”, with the title.' : 'You’re right. I answered this in the chat.']); });
+      S.chat.push({ t: T355, say: fix ? 'Done. An empty cover is now read out as “no cover”, with the book’s title.' : 'I looked at your comments and answered each one in its thread.', go: fix ? 'turn' : '' });
+      S.t = now; refresh();
+    }, 5000);
+    toast(`Round ${n} sent to Claude`);
+  }
+  if (s === 'commit') { const ids = codeIn(last('commit').id, 'now'); add({ id: uniq('k'), kind: 'commit', label: 'Commit', what: '5fd0c3a ' + ($('#msg')?.value || msg), takes: ids }); drop('commit'); toast('Committed. Next: bring develop in.'); }
+  if (s === 'develop') { add({ id: uniq('m'), kind: 'merge', label: 'Develop in', what: `Brought in ${t.behind} commits from develop, no conflicts` }); t.behind = 0; drop('develop'); toast('develop is in. No conflicts.'); }
+  if (s === 'push') { if (t.steps.includes('commit')) toast('Pushed. Your uncommitted files stayed here.'); else toast('Pushed. The pipeline has started.'); add({ id: uniq('p'), kind: 'push', label: 'Push', what: `Pushed to !${t.mr}` }); add({ id: uniq('q'), kind: 'piperun', label: 'Pipeline', what: 'Pipeline running', time: 'running' }); drop('push'); }
+  if (s === 'all') { S.chat.push({ t, me: 'Commit in sensible commits, bring develop in, then push.' }); ['commit', 'develop', 'push'].forEach(x => t.steps.includes(x) && act(x)); S.chat.push({ t, say: 'One commit, develop merged in without conflicts, and pushed to !177. The pipeline is running.' }); }
+  if (s === 'start') { add({ id: 'branch', kind: 'branch', label: 'Branch', what: `Branch started from ${t.target}` }); drop('start'); t.word = 'started'; t.at = 1; toast('Branch and worktree are ready.'); }
+  if (s === 'mr') { t.mr = 31; t.at = 2; t.word = 'draft MR'; add({ id: uniq('p'), kind: 'push', label: 'Opened !31', what: 'Pushed the branch and opened !31 as a draft' }); add({ id: uniq('q'), kind: 'piperun', label: 'Pipeline', time: 'running', what: 'Pipeline running' }); drop('mr'); toast('!31 is open as a draft.'); }
+  if (s === 'approve') { drop('approve'); t.mark = 'wait'; t.word = 'approved'; toast('You approved !174.'); }
+}
+function refresh() { const was = S.view; if (S.span && was === 'diff') { const r = SPANS[S.span].r(); if (r) [S.a, S.b] = r; } if (was === 'pipe' && !mom(S.moment)) show('next'); draw(); }
+
+/* ───── Events ───── */
+document.addEventListener('click', e => {
+  const el = e.target.closest('button'); if (!el) { if (!e.target.closest('.menu')) closeMenus(); return; }
+  if (el.closest('.menu')) return; closeMenus();
+  const d = el.dataset, th = id => threads.find(t => t.id === id);
+  if (dragged && el.closest('#line')) return;
+  if (d.go) return go(d.go);
+  if (d.toast) return toast(d.toast);
+  if (d.m) return go(S.t === T355 ? ({ text: 'start', now: 'next', run: 'run', pipe2: 'pipeline', pipe1: 'pipeline-failed', k3: 'commit', r3: 'round', g1: 'comment' }[d.m] || d.m) : `${S.t.n}/${d.m === 'now' ? 'next' : d.m}`);
+  if (d.open) { S.open = d.open === 'now' ? null : d.open; return drawLine(); }
+  if (d.span) return go({ whole: 'review' }[d.span] ? (S.t === T355 ? 'review' : `${S.t.n}/review`) : S.t === T355 ? d.span : `${S.t.n}/${d.span}`);
+  if (d.step) { if (['send', 'develop', 'push'].includes(d.step)) { act(d.step); return refresh(); } S.step = d.step; return go(d.step === 'merge' && S.t === T355 ? 'comment' : `${S.t.n}/next`); }
+  if (d.next) { S.step = d.next; return S.view === 'next' ? draw() : go(`${S.t.n}/next`); }
+  if (d.act) { act(d.act); S.step = null; return refresh(); }
+  if (d.mark) { const x = S.t.F.find(y => y.path === d.mark), was = isSeen(x); x.seen = was ? null : S.t.M.at(-1).id; delete S.expand[x.path]; draw(); return; }
+  if (d.fold) { const x = S.t.F.find(y => y.path === d.fold); S.expand[x.path] = !(S.expand[x.path] ?? !isSeen(x)); return draw(); }
+  if (d.all) { S.all[d.all] = !S.all[d.all]; return draw(); }
+  if (d.jump) { const x = S.t.F.find(y => base(y.path) === d.jump); if (isSeen(x)) { S.expand[x.path] = true; draw(); } $('#page').scrollTop += document.getElementById('f-' + d.jump).getBoundingClientRect().top - $('#page').getBoundingClientRect().top; return; }
+  if (d.plus) { S.composer = { key: d.plus, file: d.file, raw: d.raw, ch: 'private' }; draw(); return $('#newText').focus(); }
+  if (d.ch) { S.composer.text = $('#newText').value; S.composer.ch = d.ch; draw(); return $('#newText').focus(); }
+  if (d.resolve) { th(d.resolve).resolved = true; return draw(); } if (d.reopen) { th(d.reopen).resolved = false; return draw(); }
+  if (d.drop) { threads = threads.filter(t => t.id !== d.drop); return draw(); }
+  if (d.draft) { const i = $('#in-' + d.draft); i.value = 'Good catch. A 404 no longer falls back, so a removed book stays removed.'; return i.focus(); }
+  if (d.post) { const i = $('#in-' + d.post), t = th(d.post); if (!i.value.trim()) return i.focus(); t.says.push(['You', 'AR', 'just now', i.value]); t.state = 'You replied'; t.replied = true; draw(); return toast(`Posted to !${S.t.mr}`); }
+  if (d.answer) { const i = $('#in-' + d.answer), t = th(d.answer); if (!i.value.trim()) return i.focus(); t.says.push(['You', 'AR', 'not sent', i.value]); t.draft = true; t.state = `Goes with round ${roundNo()}`; return draw(); }
+  if (d.hand || d.ask) { const ask = d.ask || 'Look at Sipho’s comment on book_download_service.dart and handle it.'; S.chat.push({ t: S.t, me: ask }, { t: S.t, say: d.hand ? 'A 404 already stops the fallback since 09:52, and a test covers it. Nothing left to change. Use Draft with Claude if you want an answer for Sipho.' : /log/.test(ask) ? 'Nothing wrong. The two warnings are failures you asked for, and both continued from the artifact service.' : 'I took 2 screenshots: the library and the developer menu.' }); if (location.hash === '#log') go('run'); return drawChat(); }
+  const x = TEXT[S.t.n], dirty = () => { S.dirty = true; draw(); };
+  if (d.keep) { x.st[d.keep] = ''; return dirty(); } if (d.discard) { x.st[d.discard] = 'empty'; return draw(); }
+  if (d.self) { x.st[d.self] = ''; if (d.self === 'should') x.should = '<p>…</p>'; draw(); return $(`#s-${d.self} [contenteditable]`).focus(); }
+  if (d.write) { const keys = d.write === 'all' ? Object.keys(x.st).filter(k => x.st[k] === 'empty') : [d.write]; if (!keys.length) return toast('Every section has text already.'); keys.forEach(k => x.st[k] = 'writing'); draw(); $('#s-' + keys[0]).scrollIntoView({ block: 'nearest' }); return setTimeout(() => { keys.forEach(k => x.st[k] = 'draft'); if (S.view === 'text') draw(); }, 1800); }
+  const DO = {
+    nav: () => menu(el, ['Dashboard', 'Loose ends', 'Chat', 'Board', 'Agents', 'Pipelines', 'Packages', 'Settings'].map(n => [n, n === 'Loose ends' ? '9' : '', () => toast(`${n} stays as it is today.`)])),
+    usage: () => menu(el, [['This ticket', S.t.cost], ['Today', '$58.13'], ['5-hour limit', '41%, resets 13:00'], ['Weekly limit', '28%']]),
+    split: () => { S.split = !S.split; draw(); }, done: () => { S.showDone = !S.showDone; draw(); }, merged: () => { S.merged = !S.merged; draw(); },
+    cancel: () => { S.composer = null; draw(); },
+    add: () => { const v = $('#newText').value.trim(), c = S.composer; if (!v) return $('#newText').focus(); const pub = c.ch === 'public'; threads.push({ id: 'n' + threads.length + Date.now(), file: c.file, at: c.raw, ch: c.ch, draft: !pub, says: [['You', 'AR', pub ? 'just now' : 'not sent', v]], state: pub ? 'Posted' : `Goes with round ${roundNo()}` }); S.composer = null; draw(); },
+    save: () => { S.dirty = false; draw(); toast(`#${S.t.n} saved to GitLab`); }, message: () => { $('#msg').value = 'Library: Load a cancelled cover again instead of falling back'; },
+    stop: () => { S.stopped = true; draw(); }, run: () => { S.stopped = false; S.restarted = true; go('run'); draw(); }, restart: () => { S.restarted = true; draw(); toast('Restarted with your latest files'); },
+    norun: () => toast(S.t.repo === 'optimi-app-api' ? 'Runs “API (staging)” from launch.json. No device needed.' : 'Choose a device and run the app here.'),
+    shot: () => { $('#shots').insertAdjacentHTML('beforeend', '<div class="shot"></div>'); toast('Screenshot saved'); },
+    config: () => menu(el, ['Local Debug', 'Staging Debug', 'Staging Profile', 'Prod Release'].map(n => [n, n === S.config ? 'now' : '', () => { S.config = n; draw(); }])),
+    device: () => menu(el, [['Pixel 8', 'USB'], ['Galaxy Tab A9', 'Wi-Fi'], ['iPhone 16 simulator', 'off'], ['macOS', 'this Mac']].map(([n, s]) => [n, s, () => { S.device = n; const r = mom('run'); if (r) { r.label = n.split(' ').slice(0, 2).join(' '); r.what = `App running on ${n}`; } draw(); }])),
+  };
+  if (d.do) DO[d.do]();
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'find') { S.find = e.target.value; draw(); const i = $('#find'); i.focus(); i.setSelectionRange(99, 99); }
+  if (e.target.matches('[data-text]')) { S.dirty = true; $('#saveText').disabled = false; $('#saveWords').textContent = 'You changed the text. Colleagues still see the old one.'; }
+});
+document.addEventListener('submit', e => { e.preventDefault(); const v = $('#chatIn').value.trim(); if (!v) return; S.chat.push({ t: S.t, me: v }, { t: S.t, say: 'This is a mockup, so I can’t really answer.' }); drawChat(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeMenus(); if (location.hash === '#log') go('run'); else if (S.composer) { S.composer = null; draw(); } return; }
+  const g = document.activeElement?.dataset?.grip;
+  if (/^Arrow(Left|Right)$/.test(e.key) && document.activeElement?.closest?.('#line')) {
+    e.preventDefault(); const step = e.key === 'ArrowLeft' ? -1 : 1;
+    if (g) { const i = stops.findIndex(s => s.id === S[g]), n = stops[i + step]; if (n && (g === 'a' ? idx(n.id) < idx(S.b) : idx(n.id) > idx(S.a))) { S[g] = n.id; dropSpan(); document.querySelector(`[data-grip=${g}]`).focus(); } }
+    else { const b = [...document.querySelectorAll('#line button:not(.grip)')], n = b[b.indexOf(document.activeElement) + step]; n && n.focus(); }
+  }
+});
+/* Drag anywhere on the line, or drag either end of the span. Ends snap to moments. */
+let drag = null, dragged = false;
+const near = x => stops.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a);
+const lineX = e => e.clientX - $('#line').getBoundingClientRect().left;
+$('#line').addEventListener('pointerdown', e => { if (e.button || !S.t.F.length) return; dragged = false; if (e.target.closest('.next, .ghost, .more-steps')) return; const g = e.target.dataset.grip; drag = { x: lineX(e), from: g ? S[g === 'a' ? 'b' : 'a'] : near(lineX(e)).id }; });
+addEventListener('pointermove', e => {
+  if (!drag) return; const x = lineX(e); if (!dragged && Math.abs(x - drag.x) < 6) return; dragged = true; hideTip();
+  const to = near(x).id, [a, b] = idx(to) < idx(drag.from) ? [to, drag.from] : [drag.from, to]; if (a === b) return;
+  if (S.a !== a || S.b !== b || S.span || S.view !== 'diff') { Object.assign(S, { a, b, span: null, moment: null, view: 'diff' }); $('#lineBox').classList.add('dragging'); drawLine(); }
+});
+addEventListener('pointerup', () => { if (drag && dragged) { dropSpan(); setTimeout(() => dragged = false, 0); } drag = null; $('#lineBox').classList.remove('dragging'); });
+function dropSpan() { S.moment = null; S.view = 'diff'; S.span = Object.keys(SPANS).find(k => { const r = SPANS[k].r(); return r && r[0] === S.a && r[1] === S.b; }) || null; history.replaceState(null, '', S.t === T355 ? '#span' : `#${S.t.n}/span`); draw(); }
+/* Hover: what happened; hovering a shortcut shows where it sits on the line */
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-tip]'); hideTip();
+  if (t && t.dataset.tip && !drag) { const d = document.createElement('div'); d.className = 'tip'; d.innerHTML = t.dataset.tip.split('|').map(esc).join('<br>'); document.body.append(d); const r = t.getBoundingClientRect(); d.style.top = '124px'; d.style.left = Math.max(8, Math.min(r.left + r.width / 2 - d.offsetWidth / 2, innerWidth - d.offsetWidth - 8)) + 'px'; }
+  document.querySelector('.band.hint')?.remove(); const s = e.target.closest('[data-span]');
+  if (s && !s.disabled && !s.classList.contains('on')) { const [l, w] = $('#line').edge(...SPANS[s.dataset.span].r()), h = document.createElement('div'); h.className = 'band hint'; h.style.left = l + 'px'; h.style.width = w + 'px'; $('#line').append(h); }
+});
+addEventListener('hashchange', route); addEventListener('resize', draw); route();
+</script>
+</body>
+</html>

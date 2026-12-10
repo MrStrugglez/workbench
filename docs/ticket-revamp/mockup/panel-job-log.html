@@ -1,0 +1,217 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Side panel: a job’s log</title><style>
+:root{--bg:#0d1117;--bg-soft:#161b22;--bg-strong:#21262d;--border:#30363d;--text:#e6edf3;--muted:#8d96a0;--accent:#4493f8;--accent-soft:rgba(56,139,253,.15);--ok:#3fb950;--bad:#f85149;--warn:#d29922;--on-fill:#0d1117;--accent-strong:#3fb950;--accent-strong-hover:#56d364;--ch-gitlab:#a994ea;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(139,148,158,.3) transparent}html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--bg);color:var(--text);font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}button{cursor:pointer}svg{flex:none}:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.muted{color:var(--muted)}.spacer{flex:1}.mono{font-family:var(--mono);font-size:12px}.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.lk{border:0;background:none;color:var(--accent);padding:0;font-size:12.5px}.lk:hover{text-decoration:underline}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);white-space:nowrap;font-size:13px;flex:none}.button:hover{background:var(--bg-strong)}
+.button.primary{background:var(--accent-strong);border-color:transparent;color:var(--on-fill);font-weight:600}.button.primary:hover{background:var(--accent-strong-hover)}
+.icon-button{width:28px;height:28px;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted);display:grid;place-items:center;padding:0}.icon-button:hover{color:var(--text);background:var(--bg-strong)}
+input[type=text]{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:5px 9px;width:100%}::placeholder{color:var(--muted);opacity:1}
+.blob{width:13px;height:13px;border-radius:52% 48% 55% 45%/58% 52% 48% 42%;background:radial-gradient(circle at 34% 28%,#aff5b4,#3fb950 45%,#1a7f37);flex:none;display:inline-block}
+.gl-link{display:inline-flex;gap:5px;align-items:center;height:24px;padding:0 8px;border:1px solid #30363d;border-radius:6px;color:#8d96a0;font-size:12px;flex:none;cursor:pointer;text-decoration:none;white-space:nowrap}.gl-link:hover{color:var(--text);background:var(--bg-strong)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;width:max-content;max-width:calc(100% - 40px);background:var(--text);color:var(--bg);border-radius:9px;padding:8px 14px;display:none;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5)}#toast.on{display:block}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* The rest up to "Only here" is modules/pipelines/web/pipelines.css, as it is today */
+.ci-s-success { --st: var(--ok); }
+.ci-s-failed { --st: var(--bad); }
+.ci-s-warning { --st: var(--warn); }
+.ci-s-running { --st: var(--accent); }
+.ci-s-manual { --st: var(--text); }
+.ci-s-pending, .ci-s-created, .ci-s-canceled, .ci-s-skipped, .ci-s-scheduled { --st: var(--muted); }
+.ci-ico { --ci-ink: var(--bg); flex: none; width: 16px; height: 16px; color: var(--st, var(--muted)); vertical-align: middle; }
+.ci-ico.ci-lg { width: 20px; height: 20px; }
+.ci-ico.ci-xl { width: 28px; height: 28px; }
+.ci-ico.ci-sm { width: 13px; height: 13px; }
+.ci-ico.ci-s-running { animation: ci-spin 1.1s linear infinite; }
+@keyframes ci-spin { to { transform: rotate(360deg); } }
+.ci-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 6px; border-radius: 12px; background: color-mix(in srgb, var(--st) 14%, transparent); color: var(--st); font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+.ci-pill.ci-s-manual, .ci-pill.ci-s-pending, .ci-pill.ci-s-created, .ci-pill.ci-s-canceled, .ci-pill.ci-s-skipped, .ci-pill.ci-s-scheduled { background: var(--bg-strong); }
+.ci-pill .ci-ico { --ci-ink: color-mix(in srgb, var(--st) 14%, var(--bg)); }
+@keyframes ci-march { to { background-position: 11.3px 0; } }
+.ci-ref { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--bg-strong); color: var(--text); font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-ref svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.ci-ref > span { overflow: hidden; text-overflow: ellipsis; }
+.ci-ref.ci-mr { background: color-mix(in srgb, var(--ch-gitlab) 14%, transparent); color: var(--ch-gitlab); font-weight: 600; }
+.ci-ref.ci-mr svg { stroke: currentColor; }
+.ci-sha { color: var(--muted); font: 12px var(--mono); }
+.ci-num { font-variant-numeric: tabular-nums; }
+.ci-k { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.ci-k-play { fill: currentColor; stroke: none; }
+@keyframes ci-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+.ci-s-manual .ci-tile-count { color: var(--text); }
+@keyframes ci-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.jd-head { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px 14px; box-shadow: inset 0 3px 0 var(--st); }
+.jd-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.jd-title h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 18px var(--mono); letter-spacing: -0.01em; }
+.jd-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--muted); font-size: 12.5px; }
+.jd-facts b { color: var(--text); font-weight: 600; }
+.jd-actions { display: flex; flex: none; gap: 8px; align-items: center; }
+.jd-spark { width: 14px; height: 14px; }
+.jd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.jd-extra { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; max-height: 42%; overflow: auto; }
+.jd-reason { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--text); font-size: 13px; }
+.jd-reason b { color: var(--bad); }
+.jd-reason .jd-exit { margin-left: auto; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); font: 600 11.5px var(--mono); }
+.jd-tests { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.jd-tests-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg-soft); font-size: 12.5px; font-weight: 650; }
+.jd-tests-head .muted { font-weight: 400; }
+.jd-test { border-top: 1px solid var(--border); }
+.jd-test-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; }
+.jd-test-row:hover { background: var(--bg-soft); }
+.jd-test-name { flex: 1; min-width: 0; font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jd-test-name span { color: var(--muted); }
+.jd-test-file { color: var(--muted); font: 11.5px var(--mono); white-space: nowrap; }
+.jd-test pre { margin: 0 12px 10px 38px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bad) 7%, var(--bg-soft)); border-left: 2px solid var(--bad); font: 12px/1.5 var(--mono); white-space: pre-wrap; color: var(--text); }
+.jd-logbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 18px; background: #161b22; border-bottom: 1px solid #262c36; color: #c9d1d9; }
+.jd-logbar .jd-logname { font-size: 12.5px; font-weight: 650; }
+.jd-logbar .jd-loginfo { color: #8b949e; font-size: 12px; }
+.jd-find { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 9px; border: 1px solid #30363d; border-radius: 7px; background: #0d1117; }
+.jd-find svg { width: 13px; height: 13px; fill: none; stroke: #8b949e; stroke-width: 2; stroke-linecap: round; }
+.jd-find input { width: 150px; padding: 0; border: 0; background: none; color: #e6edf3; font-size: 12.5px; outline: none; }
+.jd-find small { color: #8b949e; font-size: 11.5px; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.jd-logbtn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid #30363d; border-radius: 7px; background: #21262d; color: #c9d1d9; font-size: 12px; cursor: pointer; }
+.jd-logbtn:hover { background: #30363d; }
+.jd-logbtn.jd-icon { width: 26px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+.jd-logbtn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.jd-logbtn.jd-err { border-color: rgba(248, 81, 73, 0.5); color: #ff7b72; background: rgba(248, 81, 73, 0.1); }
+.jd-log { flex: 1; min-height: 0; overflow: auto; }
+.jl { background: #0d1117; color: #c9d1d9; font: 12px/1.65 var(--mono); }
+.jl-lines { padding: 6px 0 24px; }
+.jl-row { display: flex; gap: 14px; padding: 0 16px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jl-row:hover { background: rgba(255, 255, 255, 0.035); }
+.jl-n { flex: none; width: 56px; text-align: right; color: #484f58; user-select: none; }
+.jl-row:hover .jl-n { color: #8b949e; }
+.jl-text { flex: 1; min-width: 0; padding-left: calc(var(--d, 0) * 18px); }
+.jl-lines > .jl-row + .jl-section, .jl-lines > .jl-section + .jl-row { margin-top: 6px; }
+.jl-lines > .jl-section.closed + .jl-section > .jl-head { border-top-color: transparent; }
+.jl-head { padding-top: 3px; padding-bottom: 3px; background: #161b22; cursor: pointer; }
+.jl-lines > .jl-section > .jl-head { border-top: 1px solid #21262d; border-bottom: 1px solid #21262d; }
+.jl-head:hover { background: #1c2129; }
+.jl-head .jl-n { color: #6e7681; }
+.jl-head .jl-text { display: flex; align-items: center; gap: 7px; color: #e6edf3; font-weight: 600; }
+.jl-title { min-width: 0; overflow-wrap: anywhere; }
+.jl-count { flex: none; color: #6e7681; font-weight: 400; font-size: 11px; }
+.jl-caret { flex: none; width: 14px; height: 14px; fill: none; stroke: #8b949e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); transition: transform 0.12s; }
+.jl-head:hover .jl-caret { stroke: #e6edf3; }
+.jl-section.closed > .jl-head .jl-caret { transform: none; }
+.jl-section.closed > .jl-body { display: none; }
+.jl-section:has(> .jl-head .jl-sec-bad) > .jl-head { background: rgba(248, 81, 73, 0.1); }
+.jl-body { position: relative; padding: 2px 0 6px; }
+.jl-body::before { content: ""; position: absolute; top: 0; bottom: 6px; left: calc(56px + 14px + 6px + (var(--d) - 1) * 18px); width: 1px; background: #30363d; pointer-events: none; }
+.jl-section:has(> .jl-head .jl-sec-bad) > .jl-body::before { background: rgba(248, 81, 73, 0.45); }
+.jl-cmd:not(:first-child) { margin-top: 8px; }
+.jl-time { flex: none; align-self: center; padding: 0 7px; border-radius: 9px; background: rgba(110, 118, 129, 0.18); color: #8b949e; font-size: 11px; line-height: 17px; }
+.jl-time.jl-slow { background: rgba(210, 153, 34, 0.16); color: #e3b341; }
+.jl-sec-ok { color: #3fb950; }
+.jl-sec-bad { color: #f85149; }
+.jl-err .jl-text { color: #ffa198; }
+.jl-error { position: relative; background: rgba(248, 81, 73, 0.14); box-shadow: inset 3px 0 0 #f85149; }
+.jl-error .jl-n { color: #f85149; }
+.jl-ask { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 5px; margin: 2px 0; padding: 0 9px; border: 0; border-radius: 6px; background: #3fb950; color: #0d1117; font: 650 11.5px/22px -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; }
+.jl-ask:hover { background: #56d364; }
+.jl-ask { width: 26px; height: 22px; padding: 0; justify-content: center; }
+.jl-ask svg { width: 14px; height: 14px; }
+.jl-found { background: rgba(210, 153, 34, 0.22); border-radius: 2px; }
+.jl-here { background: rgba(210, 153, 34, 0.55); color: #fff; border-radius: 2px; }
+.jl-b { font-weight: 700; }
+.jl-fg30, .jl-fg90 { color: #8b949e; }
+.jl-fg31, .jl-fg91 { color: #ff7b72; }
+.jl-fg32, .jl-fg92 { color: #7ee787; }
+.jl-fg33, .jl-fg93 { color: #e3b341; }
+.jl-fg34, .jl-fg94 { color: #79c0ff; }
+.jl-fg35, .jl-fg95 { color: #d2a8ff; }
+.jl-fg36, .jl-fg96 { color: #56d4dd; }
+.ci-pill-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ci-ref.ci-mr .ci-k, .ci-ref .ci-k { width: 12px; height: 12px; }
+.jd-cut { margin: 0; padding: 6px 18px; background: #161b22; color: #8b949e; font-size: 12px; }
+.jd-artifacts { display: flex; gap: 12px; align-items: center; font-size: 12.5px; }
+.jd-test-row .button.small { flex: none; }
+.jd-tests pre { max-height: 260px; overflow: auto; }
+.jl-i { font-style: italic; }
+.jl-u { text-decoration: underline; }
+.jl-fg37, .jl-fg97 { color: #f0f6fc; }
+.jl-bg41 { background: #8e1519; }
+.jl-bg42 { background: #0f5323; }
+.jl-bg43 { background: #6c4400; }
+.jl-bg44 { background: #0c2d6b; }
+.jd-facts a, .ci-callout a { color: var(--accent); text-decoration: none; }
+.jl { background: #0d1117; color: #c9d1d9; font: 12px/1.65 var(--mono); }
+/* Only here */
+.jd-actions{margin-left:auto}
+#app{display:flex;flex-direction:column;height:100%}.jd-head{flex-wrap:wrap}.jd-title{flex:1 1 260px}.jd-title h2{font-size:16px;flex-wrap:wrap;gap:4px 10px}.jd-reason{margin:0 18px 14px}.jd-reason .t{flex:1;min-width:0}.jd-reason .t span{display:block;font:12px/1.5 var(--mono);color:#b1bac4;overflow-wrap:anywhere}
+.jl-n,.jl-row:hover .jl-n,.jl-head .jl-n,.jl-count{color:#8b949e}.jl-n{width:40px}.jl-row{gap:10px}.jl-body::before{left:calc(40px + 10px + 6px + (var(--d) - 1) * 18px)}.jd-find input{width:120px;background:none;border:0;padding:0}.jl-error .jl-n{color:#ff7b72}.jd-reason b{color:#ff7b72}
+@media(max-width:520px){.jd-find input{width:80px}.jd-loginfo{display:none}}
+</style></head><body><svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-pipelines" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 11 9.8 7.4M7.5 13l2.3 3.6M14.2 7.4 16.5 11M14.2 16.6 16.5 13"/></symbol>
+  <symbol id="ci-success" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M6 10.4l2.7 2.6L14.2 7.4" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ci-failed" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M7 7l6 6M13 7l-6 6" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round"/></symbol>
+  <symbol id="ci-warning" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M10 5.6v5" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round"/><circle cx="10" cy="14" r="1.35" style="fill:var(--ci-ink)"/></symbol>
+  <symbol id="ci-running" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="2.6" opacity=".22"/><path d="M10 2.4a7.6 7.6 0 0 1 7.6 7.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></symbol>
+  <symbol id="ci-pending" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6.6" cy="10" r="1.2" fill="currentColor"/><circle cx="10" cy="10" r="1.2" fill="currentColor"/><circle cx="13.4" cy="10" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="ci-created" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.3"/></symbol>
+  <symbol id="ci-manual" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.3 6.7v6.6l5.2-3.3z" fill="currentColor"/></symbol>
+  <symbol id="ci-canceled" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.4 13.6l7.2-7.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="ci-skipped" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.8 7.2l2.8 2.8-2.8 2.8M10.6 7.2l2.8 2.8-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ci-scheduled" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 6v4.3l2.9 1.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ci-r-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.7"/><circle cx="4.5" cy="12.5" r="1.7"/><circle cx="11.5" cy="5" r="1.7"/><path d="M4.5 5.2v5.6M11.5 6.7c0 3-4 2.6-6.6 4.4"/></symbol>
+  <symbol id="ci-r-mr" viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="12.5" r="1.7"/><path d="M4 5.2v5.6M12 10.8V6.5a2 2 0 0 0-2-2H7.5M9 3l-1.5 1.5L9 6"/></symbol>
+  <symbol id="ci-r-tag" viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r="1"/></symbol>
+  <symbol id="ci-r-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></symbol>
+  <symbol id="ci-r-retry" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></symbol>
+  <symbol id="ci-r-play" viewBox="0 0 16 16"><path d="M5 3.2v9.6l7.4-4.8z"/></symbol>
+  <symbol id="ci-r-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="ci-r-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></symbol>
+  <symbol id="ci-r-chev" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></symbol>
+  <symbol id="ci-r-ext" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+  <symbol id="ci-r-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="ci-r-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="ci-r-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="ci-r-arrow" viewBox="0 0 40 14"><path d="M2 7h34M30 2l6 5-6 5"/></symbol>
+  <symbol id="ci-r-box" viewBox="0 0 24 24"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/><path d="M4 7.2l8 4.4 8-4.4M12 11.6v9.6"/></symbol>
+  <symbol id="ci-r-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+</svg>
+<div id="app"></div><div id="toast" role="status"></div><script src="gloop-parts.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tt;function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),3800)}
+const post=m=>{if(parent!==window)parent.postMessage(m,'*');else toast(m.wb=='say'?`To the chat: ${m.text}`:m.wb=='tab'?`Opens the ${m.tab[0].toUpperCase()+m.tab.slice(1)} tab`:m.wb=='drawer'?m.src?`Side panel: ${m.src}`:'Closes the side panel':m.wb=='close'?'Closes this panel':m.text)};
+const gl=(ref,what)=>`<a class="gl-link" href="#" data-a="gl" data-v="${what}" title="Open ${what} on GitLab"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="m12 21 4-12H8zM2 13l10 8L5 9zm20 0-10 8 7-12zM5 9h3L6 3zm14 0h-3l2-6z"/></svg>${ref}</a>`;
+const blob='<span class="blob"></span>',LABEL={success:'Passed',failed:'Failed',running:'Running',pending:'Pending',created:'Waiting',manual:'Manual',canceled:'Canceled',skipped:'Skipped'};
+const ico=(s,z='')=>`<svg class="ci-ico ci-s-${s} ${z&&'ci-'+z}" aria-hidden="true"><use href="#ci-${s}"/></svg>`,gy=n=>`<svg class="ci-k ci-k-${n}" viewBox="0 0 16 16" aria-hidden="true"><use href="#ci-r-${n}"/></svg>`;
+const pill=s=>`<span class="ci-pill ci-s-${s}">${ico(s)}${LABEL[s]}</span>`,dur=t=>t==null?'':t>=60?`${Math.floor(t/60)}m ${String(t%60).padStart(2,'0')}s`:`${t}s`;
+const SAY='The pipeline job `macos-staging` (stage build) failed on this branch, pipeline 84757. Find out why. If the cause is in this branch, fix it; if it looks flaky or like the runner, say so instead of changing code.';
+
+const env='config/env/env.staging',PRE=r=>[['Running with gitlab-runner 18.5.0',2,[`on ${r}`,'Resolving secrets']],['Getting source from Git repository',6,['Fetching changes with git depth set to 20...','Checking out a41f0c2 as detached HEAD...','Skipping Git submodules setup']],['$ flutter pub get',21,['Resolving dependencies...','Downloading packages...','Got dependencies!']]];
+const J={
+ 'macos-staging':{st:'failed',stage:'build',t:153,run:'mac-mini-2',id:512338,err:`${env} has no ARTIFACT_SERVICE_URL`,s:[...PRE('mac-mini-2'),[`$ dart run tool/check_env.dart ${env}`,1,['Reading config/env/env.example: 14 names',`Reading ${env}: 13 names`]],[`$ flutter build macos --release --dart-define-from-file=${env}`,118,['Building macOS application...','Running pod install...                                          14.2s','Compiling the Dart code for arm64 and x86_64...',`!Error: ${env} has no ARTIFACT_SERVICE_URL, which config/env/env.example asks for.`,'#0      Env._required (package:optimi_app/core/config/env.dart:41:7)','#1      Env.load (package:optimi_app/core/config/env.dart:22:24)','Build process failed.']],['Cleaning up project directory',1,['ERROR: Job failed: exit code 1']]]},
+ widget:{st:'success',stage:'test',t:185,run:'linux-4',id:512335,err:'3 tests failed in book_cover_image_test.dart',s:[...PRE('linux-4'),['$ flutter test test/features',149,['00:41 +88: library: shows the cover from Cloudflare','01:12 +133: library: shows the skeleton while a cover loads','02:29 +214: All tests passed!']],['Job succeeded',1,['Uploading artifacts: junit.xml']]],bad:['$ flutter test test/features',149,['00:41 +88: library: shows the cover from Cloudflare','!01:12 +132 -1: shows the cover from the artifact service when Cloudflare fails [E]','  Expected: exactly one matching candidate','    Actual: _TypeWidgetFinder:<Found 0 widgets with type "Image": []>','02:29 +211 -3: Some tests failed.']]},
+ 'android-staging':{st:'running',stage:'build',t:97,run:'linux-2',id:512336,s:[...PRE('linux-2'),[`$ flutter build apk --release --dart-define-from-file=${env}`,0,["Running Gradle task 'assembleRelease'...",'> Task :app:compileReleaseKotlin']]],more:['> Task :app:mergeReleaseResources','> Task :app:minifyReleaseWithR8','> Task :app:lintVitalAnalyzeRelease','> Task :app:packageRelease']},
+ setup:{st:'failed',name:'flutter pub get',setup:1,t:9,err:'Couldn’t reach pub.dev',s:[['$ flutter pub get',9,['Resolving dependencies...','!Got socket error trying to find package epub_view at https://pub.dev.','Failed to update packages.']]]}};
+const other=(n,st)=>({st,stage:{analyze:'check',format:'check',unit:'test','deploy-staging':'deploy'}[n]||'build',t:{analyze:72,format:18,unit:281,'ios-staging':370,'deploy-staging':41}[n]||153,run:/ios|macos/.test(n)?'mac-mini-2':'linux-4',id:512330+n.length,s:[...PRE(/ios|macos/.test(n)?'mac-mini-2':'linux-4'),[{analyze:'$ flutter analyze --fatal-infos',format:'$ dart format --set-exit-if-changed .',unit:'$ flutter test test/unit'}[n]||`$ ./tool/ci/${n}.sh`,30,[{analyze:'No issues found!',format:'Formatted 612 files (0 changed)',unit:'04:12 +486: All tests passed!'}[n]||'Done.']],...(st=='success'?[['Job succeeded',1,['Cleaning up project directory']]]:[])]});
+let S,iv;const CL={};
+function load(){clearInterval(iv);const[n0,s]=location.hash.slice(1).split('/'),n=({failed:'macos-staging',running:'android-staging',passed:'widget'})[n0]||n0||'macos-staging';let j=J[n]&&(!s||J[n].st==s||n=='widget')?{...J[n]}:other(n,s||'success');if(s)j.st=s;if(n=='widget'&&s=='failed')j.s=[...j.s.slice(0,3),j.bad];
+ S={n,j,closed:new Set(j.s.map((x,i)=>i).filter(i=>i<j.s.length-1&&!x0(j.s[i]))),q:'',at:0,tail:j.st=='running'};draw();if(j.st=='failed')toErr();
+ if(j.more&&j.st=='running'){let i=0;iv=setInterval(()=>{if(S.j!=j||i>=j.more.length)return clearInterval(iv);const l=j.s[j.s.length-1];j.s[j.s.length-1]=[l[0],l[1],[...l[2],j.more[i++]]];lines()},1600)}}
+const x0=s=>s[2].some(l=>l[0]=='!');
+function toErr(){$('.jl-error')?.scrollIntoView({block:'center'})}
+function lines(){let n=0,hit=0;const q=S.q.toLowerCase(),mark=t=>{t=esc(t);if(!q)return t;const i=t.toLowerCase().indexOf(q);if(i<0)return t;const c=hit++==S.at?'jl-here':'jl-found';return t.slice(0,i)+`<span class="${c}">${t.slice(i,i+q.length)}</span>`+t.slice(i+q.length)},box=$('#log'),end=box.scrollTop+box.clientHeight>box.scrollHeight-30;
+ box.innerHTML=`<div class="jl-lines">${S.j.s.map((s,i)=>{const c=S.closed.has(i)&&!(q&&(s[0]+s[2].join()).toLowerCase().includes(q)),bad=x0(s);return`<div class="jl-section ${c?'closed':''}"><div class="jl-row jl-head" role="button" tabindex="0" aria-expanded="${!c}" data-a="fold" data-v="${i}"><span class="jl-n">${++n}</span><span class="jl-text"><svg class="jl-caret" viewBox="0 0 16 16"><use href="#ci-r-chev"/></svg><span class="jl-title ${bad?'jl-sec-bad':''}">${mark(s[0])}</span></span>${s[1]?`<span class="jl-time ${s[1]>60?'jl-slow':''}">${dur(s[1])}</span>`:''}</div><div class="jl-body" style="--d:1">${s[2].map(l=>{n++;const e=l[0]=='!';return`<div class="jl-row ${e?'jl-error':/^ERROR|failed\.$/.test(l)?'jl-err':''}" style="--d:1"><span class="jl-n">${n}</span><span class="jl-text">${mark(e?l.slice(1):l)}</span></div>`}).join('')}</div></div>`}).join('')}</div>`;
+ S.hits=hit;$('#hits').textContent=q?`${hit?S.at+1:0}/${hit}`:'';$('#cnt').textContent=n+' lines';if(S.tail&&end)box.scrollTop=box.scrollHeight}
+function draw(){const{j,n}=S,run=j.st=='running';$('#app').innerHTML=`<div class="jd-head ci-s-${j.st}">${ico(j.st,'xl')}<div class="jd-title"><h2><span>${j.name||n}</span>${pill(j.st)}</h2><div class="jd-facts">${j.setup?'<span>This ticket’s worktree</span>':`<span>stage <b>${j.stage}</b></span>`}<span>${run?'running':'ran'} <b class="ci-num">${dur(j.t)}</b></span>${j.run?`<span>runner <b>${j.run}</b></span>`:''}</div></div><div class="jd-actions">${run?`<button class="button ci-danger" data-a="cancel">${gy('x')}Cancel</button>`:j.st=='manual'?'':`<button class="button" data-a="retry">${gy('retry')}${j.setup?'Run again':'Retry'}</button>`}${j.setup?'':gl('#'+j.id,'job #'+j.id)}</div></div>
+ ${j.st=='failed'?`<div class="jd-reason"><div class="t"><b>First error</b><span>${esc(j.err||'Exit code 1')}</span></div>${Gloop.arm('fix',{key:'job-'+S.n,attrs:'data-a="claude"',about:j.setup?'the worktree’s setup failed':S.n+' failed',line:j.setup?'Finds out why flutter pub get failed and runs it again, on this Mac.':`Finds out why ${S.n} failed and changes the code on this Mac. You commit it.`})}</div>`:''}
+ <div class="jd-logbar"><span class="jd-logname">Log</span><span class="jd-loginfo" id="cnt"></span><div class="spacer"></div>${j.st=='failed'?'<button class="jd-logbtn jd-err" data-a="err">Go to error</button>':''}<label class="jd-find"><svg viewBox="0 0 16 16"><use href="#ci-r-search"/></svg><input type="text" id="q" placeholder="Find" aria-label="Find in the log"><small id="hits"></small></label><button class="jd-logbtn" data-a="copy">Copy</button></div><div class="jd-log jl" id="log"></div>`;lines()}
+/* With the frame: what is true now, how tall this is, and the keys this has no use for */
+const told={};function frame(k,m){const j=JSON.stringify(m);if(parent!==window&&told[k]!==j){told[k]=j;parent.postMessage({wb:k,...m},'*')}}
+addEventListener('keydown',e=>{if(parent===window||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.key.length!==1||/ /.test(e.key)||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||document.querySelector('.dlg'))return;e.preventDefault();parent.postMessage({wb:'key',key:e.key},'*')});
+const changed=()=>{if(!S.j.setup)frame('state',{job:{n:S.n,st:S.j.st}})};
+const A={gl:v=>toast(`Opens ${v} on GitLab`),fold:v=>{v=+v;S.closed.has(v)?S.closed.delete(v):S.closed.add(v);lines();$(`[data-v="${v}"]`).focus({preventScroll:true})},err:()=>{S.j.s.forEach((s,i)=>x0(s)&&S.closed.delete(i));lines();toErr()},copy:()=>post({wb:'toast',text:'Log copied'}),
+ retry:()=>{S.j.st='running';S.j.t=1;draw();changed();post({wb:'toast',text:S.j.setup?'Running flutter pub get':`Retrying ${S.n}`})},cancel:()=>{clearInterval(iv);S.j.st='canceled';draw();changed();post({wb:'toast',text:`Cancelled ${S.n}`})},
+ claude:()=>post({wb:'say',text:S.j.setup?'The worktree’s setup failed (flutter pub get). Find out why, fix it and run it again.':S.n=='macos-staging'?SAY:`The pipeline job \`${S.n}\` failed on this branch: ${S.j.err}. Find out why, and fix it if the cause is in this branch.`})};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t){e.preventDefault();A[t.dataset.a](t.dataset.v)}});
+document.addEventListener('input',e=>{if(e.target.id=='q'){S.q=e.target.value;S.at=0;lines();$('.jl-here')?.scrollIntoView({block:'center'})}});
+document.addEventListener('keydown',e=>{if(e.target.id=='q'&&e.key=='Enter'&&S.hits){S.at=(S.at+(e.shiftKey?S.hits-1:1))%S.hits;lines();$('.jl-here')?.scrollIntoView({block:'center'})}else if(e.key=='Escape'){if(S.q){S.q=$('#q').value='';lines()}else post({wb:'drawer',src:null})}else if(/Enter| /.test(e.key)&&e.target.dataset.a=='fold'){e.preventDefault();A.fold(e.target.dataset.v)}});
+addEventListener('hashchange',load);load();
+</script></body></html>

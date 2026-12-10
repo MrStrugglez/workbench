@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Stations: ticket mockup</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d1117; --bg-soft: #161b22; --bg-strong: #21262d; --border: #30363d;
+  --text: #e6edf3; --muted: #8d96a0; --accent: #4493f8; --accent-soft: rgba(56,139,253,.15);
+  --ok: #3fb950; --bad: #f85149; --warn: #d29922; --warn-soft: rgba(187,128,9,.18);
+  --add-bg: rgba(46,160,67,.15); --add-num: rgba(63,185,80,.3); --del-bg: rgba(248,81,73,.1); --del-num: rgba(248,81,73,.3);
+  --on-fill: #0d1117; --accent-strong: #3fb950; --accent-strong-hover: #56d364;
+  --ch-local: #e5896a; --ch-local-soft: rgba(229,137,106,.13); --ch-gitlab: #a994ea; --ch-gitlab-soft: rgba(169,148,234,.13);
+  --ly-local: #39c5cf; --ly-unc: #4493f8;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --line: 54px; --stopbar: 44px; --chat: 420px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+code, .mono { font-family: var(--mono); font-size: 12px; }
+p { margin: 0; } h1, h2, h3 { margin: 0; font-weight: 600; }
+.muted { color: var(--muted); } .small { font-size: 12px; } .grow { flex: 1; min-width: 0; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.plus { color: var(--ok); } .minus { color: var(--bad); }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(139,148,158,.3); border: 2px solid transparent; border-radius: 10px; background-clip: content-box; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); white-space: nowrap; font-size: 13px; }
+.button:hover { background: var(--bg-strong); }
+.button.primary { background: var(--accent-strong); border-color: transparent; color: var(--on-fill); font-weight: 600; }
+.button.primary:hover { background: var(--accent-strong-hover); }
+.button.small { height: 26px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
+.button.plain { background: none; border-color: transparent; color: var(--muted); }
+.button.plain:hover { background: var(--bg-strong); color: var(--text); }
+.button.gitlab { background: var(--ch-gitlab); border-color: transparent; color: var(--on-fill); font-weight: 600; }
+.button.private { background: var(--ch-local); border-color: transparent; color: var(--on-fill); font-weight: 600; }
+.button svg.i { width: 14px; height: 14px; }
+.pick { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-soft); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.pick:hover { background: var(--bg-strong); } .pick svg.i { width: 13px; height: 13px; color: var(--muted); }
+.iconb { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.iconb:hover { background: var(--bg-strong); color: var(--text); }
+.link { border: 0; background: none; padding: 0; color: var(--accent); font-size: inherit; } .link:hover { text-decoration: underline; }
+kbd { font: 11px/16px var(--mono); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.primary kbd { color: var(--on-fill); border-color: rgba(13,17,23,.4); }
+textarea, input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); resize: none; display: block; }
+textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* Claude's blob, the app's own mascot */
+.blob { display: inline-block; position: relative; flex: none; width: 16px; height: 15px; border-radius: 52% 48% 46% 54% / 58% 56% 44% 42%; background: radial-gradient(circle at 35% 28%, #7ee787, #3fb950 55%, #238636); }
+.blob::before, .blob::after { content: ""; position: absolute; top: 5px; width: 2.5px; height: 3.5px; border-radius: 2px; background: #0d1117; } .blob::before { left: 4.5px; } .blob::after { right: 4.5px; }
+.blob.big { width: 24px; height: 22px; } .blob.big::before, .blob.big::after { top: 8px; width: 3px; height: 5px; } .blob.big::before { left: 7px; } .blob.big::after { right: 7px; }
+.primary .blob { background: #0d1117; } .primary .blob::before, .primary .blob::after { background: #56d364; }
+.blob.busy { animation: wob 1s ease-in-out infinite; }
+@keyframes wob { 50% { transform: translateY(-2px) scale(1.06,.94); border-radius: 46% 54% 52% 48% / 50% 60% 40% 50%; } }
+
+/* The line: the only chrome a ticket has */
+#app { display: grid; grid-template: var(--line) minmax(0,1fr) / minmax(0,1fr) var(--chat); height: 100%; }
+#line { display: flex; align-items: center; padding: 0 10px 0 8px; background: var(--bg-soft); border-bottom: 1px solid var(--border); min-width: 0; }
+#claude { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; background: var(--bg-soft); border-bottom: 1px solid var(--border); border-left: 1px solid var(--border); min-width: 0; }
+#stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+#chat { min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--bg-soft); }
+.home #claude, .home #chat { display: none; } .home #app { grid-template-columns: minmax(0,1fr); }
+.two { display: flex; flex-direction: column; min-width: 0; text-align: left; line-height: 17px; }
+.two b { font-size: 13px; font-weight: 600; } .two span { font-size: 12px; color: var(--muted); }
+.homeb { width: 34px; height: 38px; flex: none; }
+.tick { flex: 0 1 226px; min-width: 128px; display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 8px; border: 0; border-radius: 8px; background: none; }
+.tick:hover, .tick.on { background: var(--bg-strong); } .tick svg.i { width: 13px; height: 13px; color: var(--muted); }
+.track { flex: 1 1 8px; min-width: 6px; height: 2px; background: var(--border); border-radius: 2px; } .track.go { background: rgba(63,185,80,.55); }
+.stop { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 10px 0 8px; border: 1px solid transparent; border-radius: 10px; background: none; flex: 0 0 auto; }
+.stop:hover { background: var(--bg-strong); }
+.stop.on { background: var(--bg); border-color: #4b535d; }
+.stop:not(.on) b { color: #c3ccd5; font-weight: 500; }
+.two span.t-warn { color: #e0aa3e; } .two span.t-ok { color: var(--ok); } .two span.t-bad { color: #ff7b72; } .two span.t-info { color: #6cb0ff; }
+.mark { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 11px/1 -apple-system, sans-serif; }
+.mark svg.i { width: 12px; height: 12px; stroke-width: 3; }
+.mark.done { background: rgba(63,185,80,.18); color: var(--ok); } .mark.none { border: 2px solid #4b535d; }
+.mark.you { background: var(--warn); color: var(--on-fill); } .mark.fail { background: var(--bad); color: var(--on-fill); }
+.mark.merged { background: rgba(169,148,234,.2); color: var(--ch-gitlab); }
+.mark.live { background: rgba(63,185,80,.2); } .mark.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); } .mark.live::after { content: ""; position: absolute; inset: 1px; border-radius: 50%; border: 2px solid var(--ok); animation: ping 2.2s ease-out infinite; }
+@keyframes ping { 0% { transform: scale(.5); opacity: .9; } 80%, 100% { transform: scale(1.15); opacity: 0; } }
+.mark.ring { background: conic-gradient(var(--c, var(--warn)) calc(var(--v) * 1%), #3a424c 0); } .mark.ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--bg-soft); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Every stop: one sentence on the left, one main action on the right, then the whole canvas */
+.bar { flex: none; height: var(--stopbar); display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); font-size: 13px; white-space: nowrap; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+
+/* Review */
+.review { flex: 1; min-height: 0; display: grid; grid-template-columns: 38px minmax(0,1fr); }
+.rail { border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 4px 0 8px; min-height: 0; }
+.rail .iconb { flex: none; height: 28px; margin-bottom: 2px; }
+.rs { flex: 1 1 0; min-height: 12px; max-height: 34px; width: 37px; border: 0; background: none; padding: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+.rs::before { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.rs:first-of-type::before { top: 50%; }
+.rs i { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--bg); border: 2px solid var(--warn); }
+.rs.read i { background: #2b6a39; border-color: #2b6a39; width: 8px; height: 8px; }
+.rs.off { opacity: .3; }
+.rs.at i { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
+.rs:hover { background: var(--bg-strong); }
+.rs em { position: absolute; right: 3px; top: calc(50% - 4px); width: 7px; height: 7px; border-radius: 2px; background: var(--ch-local); } .rs em.g { background: var(--ch-gitlab); border-radius: 50%; }
+#diff { overflow: auto; min-height: 0; padding-bottom: 50vh; scrollbar-gutter: stable; }
+.run { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--muted); font-size: 12px; text-align: left; } .run:hover { background: var(--bg-soft); color: var(--text); } .run svg.i { width: 13px; height: 13px; color: var(--ok); }
+.fh { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 8px 0 14px; background: var(--bg-soft); border-bottom: 1px solid var(--border); font-size: 12px; }
+.fh .path { font: 12px var(--mono); direction: ltr; } .fh .path span { color: var(--muted); } .fh .path b { font-weight: 600; }
+.kind { font: 700 11px var(--mono); width: 10px; flex: none; } .kind.A { color: var(--ok); } .kind.M { color: #e0aa3e; } .kind.D { color: var(--bad); }
+.layer { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); white-space: nowrap; } .layer::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--ly-unc); } .layer.p::before { background: var(--ly-local); }
+.rev { height: 26px; padding: 0 10px 0 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; flex: none; }
+.rev i { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--muted); display: inline-flex; align-items: center; justify-content: center; } .rev i svg { width: 10px; height: 10px; stroke-width: 3.5; display: none; }
+.rev:hover { border-color: var(--ok); } .rev.on { color: var(--ok); } .rev.on i { background: var(--ok); border-color: var(--ok); color: var(--on-fill); } .rev.on i svg { display: block; }
+.since { display: flex; gap: 8px; align-items: center; padding: 6px 14px; font-size: 12px; background: var(--accent-soft); border-bottom: 1px solid var(--border); }
+.code { font: 12px/20px var(--mono); border-bottom: 1px solid var(--border); tab-size: 2; }
+.hunk { color: var(--muted); background: var(--bg-soft); padding: 0 12px 0 100px; height: 24px; line-height: 24px; white-space: nowrap; overflow: hidden; }
+.l { display: grid; grid-template-columns: 42px 42px minmax(0,1fr); position: relative; }
+.l .n { text-align: right; padding-right: 8px; color: #7d8590; user-select: none; } .l .c { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 12px 0 26px; position: relative; }
+.l .c::before { content: attr(data-s); position: absolute; left: 10px; color: var(--muted); }
+.l.add .c, .c.add { background: var(--add-bg); } .l.add .n, .n.add { background: rgba(63,185,80,.2); color: #b6c2cd; } .l.del .c, .c.del { background: var(--del-bg); } .l.del .n, .n.del { background: rgba(248,81,73,.2); color: #b6c2cd; }
+.l.sbs { grid-template-columns: 40px minmax(0,1fr) 40px minmax(0,1fr); } .l.sbs .c + .n { border-left: 1px solid var(--border); } .c.void, .n.void { background: var(--bg-soft); }
+.addc { position: absolute; left: 73px; top: 0; width: 20px; height: 20px; border: 0; border-radius: 5px; background: var(--accent); color: var(--on-fill); font: 700 15px/18px sans-serif; padding: 0; opacity: 0; z-index: 2; } .sbs .addc { left: calc(50% + 30px); } .l:hover .addc, .addc:focus { opacity: 1; }
+.k { color: #ff7b72; } .s { color: #a5d6ff; } .t { color: #ffa657; } .m { color: #8b949e; } .f { color: #d2a8ff; } .d { color: #79c0ff; }
+.add u { text-decoration: none; background: rgba(63,185,80,.38); border-radius: 2px; } .del u { text-decoration: none; background: rgba(248,81,73,.38); border-radius: 2px; }
+.nocode { padding: 14px 16px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
+
+/* Two channels that never look alike: private is a dashed note, GitLab is a solid card with a public header */
+.thread { font: 13px/1.5 -apple-system, sans-serif; margin: 8px 16px 10px 94px; max-width: 720px; }
+.thread.p { border: 1px dashed rgba(229,137,106,.65); border-radius: 12px; background: #1d1715; padding: 10px 12px; }
+.thread.g { border: 1px solid rgba(169,148,234,.6); border-radius: 6px; background: var(--bg-soft); overflow: hidden; }
+.thread.g > .th { background: #282340; padding: 5px 12px; } .thread.g > .tb { padding: 10px 12px; }
+.th { display: flex; align-items: center; gap: 7px; font-size: 12px; } .th b { color: var(--ch-local); } .g .th b { color: #c3b3f5; } .th svg.i { width: 13px; height: 13px; color: var(--ch-local); } .g .th svg.i { color: #c3b3f5; }
+.say { display: grid; grid-template-columns: 22px 1fr; gap: 8px; margin-top: 8px; } .say .who { font-weight: 600; font-size: 12px; margin-right: 6px; } .thread.g .say:first-child { margin-top: 0; }
+.av { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 9.5px sans-serif; background: #30436a; color: #d7e5ff; flex: none; } .av.l { background: #6a3052; color: #ffdcee; display: inline-flex; } .av.t2 { background: #2f5d50; color: #d3fff0; }
+.acts { display: flex; gap: 6px; margin-top: 10px; align-items: center; flex-wrap: wrap; } .tb textarea, .thread textarea { margin-top: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; } .seg button { border: 0; background: var(--bg); height: 26px; padding: 0 10px; font-size: 12px; } .seg .p.on { background: var(--ch-local); color: var(--on-fill); font-weight: 600; } .seg .g.on { background: var(--ch-gitlab); color: var(--on-fill); font-weight: 600; }
+
+/* Things that open over the page */
+#over { position: fixed; inset: 0; z-index: 20; } #over:empty { display: none; }
+.pop { position: absolute; background: var(--bg-soft); border: 1px solid #444c56; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.6); overflow: hidden; }
+.pop h3 { font-size: 12px; color: var(--muted); padding: 10px 14px 4px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px; border: 0; background: none; text-align: left; } .row:hover, .row.on { background: var(--bg-strong); }
+.sw { display: grid; grid-template-columns: minmax(0,1fr) 118px 138px; gap: 14px; align-items: center; } .sw .two b { font-weight: 500; }
+.mini { display: flex; align-items: center; } .mini i { width: 9px; height: 9px; border-radius: 50%; background: #3a424c; } .mini i + i { margin-left: 0; } .mini s { width: 14px; height: 2px; background: #3a424c; } .mini i.done { background: #2b8a3e; } .mini i.you { background: var(--warn); } .mini i.live { background: var(--ok); box-shadow: 0 0 0 3px rgba(63,185,80,.25); } .mini i.going { background: var(--accent); } .mini i.merged { background: var(--ch-gitlab); } .mini i.part { background: var(--bg-soft); border: 2px solid var(--warn); }
+.lv { display: grid; grid-template-columns: 218px minmax(0,1fr) 128px; align-items: center; gap: 22px; width: 100%; border: 0; background: none; text-align: left; padding: 0 18px; height: 46px; } .lv:hover { background: var(--bg-strong); } .lv.on { background: rgba(63,185,80,.12); }
+.lv .num { text-align: right; font-size: 12px; white-space: nowrap; color: var(--muted); }
+.sp { position: relative; height: 12px; } .sp::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; background: #30363d; } .sp i { position: absolute; top: 3px; height: 6px; border-radius: 4px; background: var(--accent); } .lv.on .sp i { background: var(--ok); } .sp i.dots { background: repeating-linear-gradient(90deg, var(--warn) 0 10px, transparent 10px 24px); }
+.sp i::before, .sp i::after { content: ""; position: absolute; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 50%; background: inherit; border: 2px solid var(--bg-soft); } .sp i::before { left: -6px; } .sp i::after { right: -6px; } .sp i.dots::before, .sp i.dots::after { display: none; }
+.scale { position: relative; height: 34px; font-size: 11.5px; line-height: 14px; color: var(--muted); } .scale span { position: absolute; transform: translateX(-50%); text-align: center; top: 3px; white-space: nowrap; } .scale span b { color: var(--text); font-weight: 600; display: block; }
+.commits { display: grid; grid-template-columns: 1fr 1fr; padding: 0 8px 10px; } .commits .row { padding: 5px 10px; border-radius: 6px; font-size: 12.5px; gap: 8px; } .commits code { color: var(--muted); }
+
+/* Brief */
+.doc { max-width: 900px; margin: 0 auto; padding: 30px 40px 120px; } .doc h1 { font-size: 24px; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; max-width: 720px; border-radius: 8px; }
+.meta { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); margin: 10px 0 22px; flex-wrap: wrap; }
+.sec { display: grid; grid-template-columns: minmax(0,1fr) 110px; column-gap: 18px; padding: 10px 14px; margin: 0 -14px; border-radius: 10px; border: 1px solid transparent; } .sec:hover { background: var(--bg-soft); } .sec h2 { font-size: 15px; margin-bottom: 4px; }
+.sec .body { font-size: 14.5px; line-height: 1.6; color: #d4dce4; grid-column: 1; cursor: text; outline: none; } .sec .body { max-width: 740px; } .sec .body ul, .sec .body ol { margin: 0; padding-left: 20px; } .sec .body li { margin: 2px 0; } .sec .side { grid-column: 2; grid-row: 1 / span 2; text-align: right; opacity: 0; } .sec:hover .side, .sec .side:focus-within { opacity: 1; }
+.sec.edit { background: var(--bg); border-color: var(--accent); } .sec.edit .side { display: none; } .sec.edit { display: block; }
+.sec.fill { display: block; border: 1px dashed rgba(229,137,106,.65); background: #1d1715; } .sec.empty { display: block; border: 1px dashed #4b535d; }
+.caret { display: inline-block; width: 7px; height: 15px; background: var(--ch-local); vertical-align: -2px; animation: bl 1s steps(2) infinite; } @keyframes bl { 50% { opacity: 0; } }
+
+/* Try it */
+.try { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px,1fr) auto minmax(170px,.62fr); gap: 34px; padding: 22px 26px 18px; }
+.try > div { min-height: 0; } .try h2 { font-size: 15px; } .steps { overflow: auto; }
+.step { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 9px 8px; margin: 0 -8px; border: 0; background: none; text-align: left; width: calc(100% + 8px); border-radius: 8px; font-size: 13.5px; } .step:hover { background: var(--bg-soft); } .step > i { width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--muted); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; } .step > i svg { display: none; width: 12px; height: 12px; stroke-width: 3; } .step.on > i { background: var(--ok); border-color: var(--ok); color: var(--on-fill); } .step.on > i svg { display: block; } .step.on span { color: var(--muted); }
+.phone { height: min(calc(100vh - 140px), 790px); justify-self: center; aspect-ratio: 9/19; border: 8px solid #2b313a; border-radius: 40px; background: #faf9f5; color: #1d2321; overflow: hidden; position: relative; display: flex; flex-direction: column; font-size: 12px; box-shadow: 0 0 0 1px #49525d; }
+.phone .stat { display: flex; justify-content: space-between; padding: 8px 20px 4px; font-size: 11px; font-weight: 600; } .phone .cam { position: absolute; left: 50%; top: 9px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #111; }
+.phone h4 { margin: 10px 16px 8px; font-size: 20px; font-weight: 600; } .books { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; flex: 1; min-height: 0; overflow: hidden; align-content: start; } .book .cv { aspect-ratio: 3/3.7; border-radius: 6px; padding: 10px; color: #fff; font-weight: 700; font-size: 13px; line-height: 1.2; display: flex; align-items: flex-end; position: relative; } .book small { display: block; font-size: 11px; margin-top: 4px; color: #4c5753; } .dl { height: 3px; background: #d6dcd9; border-radius: 3px; margin-top: 4px; } .dl i { display: block; height: 3px; width: 62%; background: #0b6e4f; border-radius: 3px; }
+.phone nav { display: flex; justify-content: space-around; padding: 10px 0 18px; border-top: 1px solid #e0e0d8; background: #f1f1ea; font-size: 11px; color: #4c5753; } .phone nav b { color: #0b6e4f; }
+.shots { display: flex; flex-direction: column; gap: 10px; overflow: auto; } .shot { display: grid; grid-template-columns: 42px 1fr; gap: 10px; align-items: center; font-size: 12.5px; } .shot .im { height: 78px; border-radius: 6px; border: 2px solid #2b313a; background: linear-gradient(#faf9f5 22%, transparent 0), repeating-linear-gradient(90deg, #40617a 0 15px, #faf9f5 15px 19px); }
+#drawer { position: absolute; top: var(--line); right: 0; bottom: 0; width: min(760px, 62vw); background: var(--bg); border-left: 1px solid #444c56; box-shadow: -20px 0 50px rgba(0,0,0,.55); display: flex; flex-direction: column; } #drawer.in { animation: slide .18s ease-out; } @keyframes slide { from { transform: translateX(60px); opacity: 0; } }
+.log { flex: 1; overflow: auto; margin: 0; padding: 12px 16px 30px; font: 12px/19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #c5ced7; } .log .w { color: #e0aa3e; } .log .g { color: var(--ok); } .log .r { color: #ff7b72; } .log .m { color: #8d96a0; }
+
+/* Ship */
+.ship { padding: 26px 26px 60px; } .places { display: grid; grid-template-columns: minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,1fr); align-items: stretch; }
+.place { border: 1px solid var(--border); border-radius: 12px; padding: 14px; min-height: 300px; display: flex; flex-direction: column; background: var(--bg-soft); min-width: 0; } .place.calm { background: none; } .place h2 { font-size: 15px; } .place .sub { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+.join { display: flex; align-items: center; justify-content: center; color: var(--muted); } .join svg.i { width: 18px; height: 18px; }
+.it { display: flex; gap: 8px; padding: 4px 0; font-size: 12.5px; align-items: baseline; min-width: 0; } .it code { color: var(--muted); flex: none; } .place .foot { margin-top: auto; padding-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dev { margin-top: 14px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; } .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px; } .facts h2 { font-size: 15px; margin-bottom: 8px; } .fact { display: grid; grid-template-columns: 92px minmax(0,1fr) auto; gap: 10px; padding: 6px 0; font-size: 13px; align-items: center; border-top: 1px solid var(--bg-strong); min-height: 38px; } .fact > span:first-child { color: var(--muted); }
+
+/* Pipeline */
+.pipe { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0,1fr); } .runs { border-right: 1px solid var(--border); overflow: auto; padding: 6px 0; } .runs .row { align-items: flex-start; } .runs .two span { white-space: normal; }
+.jobs { display: flex; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); } .job { display: flex; align-items: center; gap: 8px; padding: 5px 9px 5px 6px; border-radius: 9px; border: 1px solid transparent; background: none; min-width: 0; } .job:hover { background: var(--bg-strong); } .job.on { border-color: #4b535d; background: var(--bg-soft); } .job .two { white-space: nowrap; }
+.pr { display: flex; flex-direction: column; min-height: 0; }
+
+/* Home */
+.homep { max-width: 1440px; margin: 0 auto; padding: 30px 36px 60px; } .homep h1 { font-size: 24px; letter-spacing: -.01em; } .grid { display: grid; grid-template-columns: minmax(250px,1fr) 600px 124px 168px; column-gap: 22px; align-items: center; } .heads { color: var(--muted); font-size: 12.5px; padding: 22px 12px 4px; position: sticky; top: 0; background: var(--bg); z-index: 2; } .five { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); } .heads .five span { text-align: center; }
+.grp { font-size: 15px; padding: 18px 12px 6px; } .tr { padding: 0 12px; height: 78px; border-top: 1px solid var(--bg-strong); border-radius: 0; } .tr:hover { background: var(--bg-soft); } .tt { border: 0; background: none; padding: 0; text-align: left; min-width: 0; } .tt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 19px; } .tt:hover b { text-decoration: underline; text-underline-offset: 3px; } .tt span { font-size: 12.5px; color: var(--muted); }
+.cell { position: relative; height: 62px; border: 0; background: none; padding: 10px 2px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 10px; font-size: 12px; color: var(--muted); line-height: 15px; } .cell:hover { background: var(--bg-strong); } .cell::before { content: ""; position: absolute; top: 19px; left: calc(-50% + 13px); width: calc(100% - 26px); height: 2px; background: #30363d; } .cell.go::before { background: rgba(63,185,80,.5); } .cell:first-child::before { display: none; } .cell .lab { white-space: nowrap; } .cell.here .lab { color: var(--text); font-weight: 600; } .tr .ring::before { background: var(--bg); }
+.places2 button { border: 0; background: none; color: var(--muted); padding: 6px 9px; border-radius: 7px; font-size: 13px; } .places2 button:hover { color: var(--text); background: var(--bg-strong); }
+
+/* Chat, as it is today */
+.msgs { flex: 1; min-height: 0; overflow: auto; padding: 14px 14px 18px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; } .msgs > * { flex: none; } .me { align-self: flex-end; max-width: 88%; background: #12263f; border-radius: 12px; padding: 8px 12px; } .tag { background: var(--accent-strong); color: var(--on-fill); font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 6px; margin-right: 6px; } .tool { display: flex; gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: 7px; padding: 4px 10px; font-size: 12px; } .tool code { color: var(--muted); } .tool .ok { color: var(--ok); } .end { text-align: center; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 6px; } .msgs code { background: var(--bg-strong); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+.composer { flex: none; margin: 10px 12px 14px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 6px 6px 6px 10px; } .composer input { border: 0; background: none; padding: 4px 0; outline: none; } .sendb { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--accent-strong); color: var(--on-fill); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+#toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #2d333b; border: 1px solid #4b535d; border-radius: 9px; padding: 8px 14px; font-size: 13px; z-index: 40; } #toast:empty { display: none; }
+.blank { margin: 12vh auto 0; max-width: 420px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; } .blank h2 { color: var(--text); font-size: 18px; }
+@media (max-width: 1400px) { :root { --chat: 352px; } .stop { gap: 6px; padding: 0 5px 0 4px; } #line { padding-right: 6px; } .tick { flex-basis: 150px; min-width: 112px; } .w { display: none !important; } .log .w { display: inline !important; } .grid { grid-template-columns: minmax(230px,1fr) 530px 112px 160px; column-gap: 16px; } .homep { padding-inline: 22px; } .try { gap: 22px; padding-inline: 18px; } .ship { padding-inline: 18px; } .pipe { grid-template-columns: 196px minmax(0,1fr); } .stop .two span { font-size: 11.5px; } }
+</style>
+</head>
+<body>
+<div id="app"><header id="line"></header><div id="claude"></div><main id="stage"></main><aside id="chat" aria-label="Chat with Claude"></aside></div>
+<div id="over"></div><div id="toast" role="status"></div>
+
+<script type="text/plain" id="d1-since">@@ 58 58 class DeveloperSettingsService
+   /// The share of Cloudflare downloads that should fail, from 0 to 1.
+   double get cloudflareDownloadFailureRate {
+     if (!kDebugMode) return 0;
+-    return _preferences.getDouble(AppKeys.cloudflareDownloadFailureRate) ?? 0;
++    final double? stored = _preferences.getDouble(AppKeys.cloudflareDownloadFailureRate);
++    if (stored == null || stored.isNaN) return 0;
++    return stored.clamp(0, 1).toDouble();
+   }
+</script>
+<script type="text/plain" id="d1">@@ 52 52 class DeveloperSettingsService
+     await _preferences.setBool(AppKeys.developerMode, enabled);
+   }
+ 
++  /// The share of Cloudflare downloads that should fail, from 0 to 1.
++  ///
++  /// Only used to try the artifact service fallback by hand. Always 0 in
++  /// release builds, whatever is stored.
++  double get cloudflareDownloadFailureRate {
++    if (!kDebugMode) return 0;
++    final double? stored = _preferences.getDouble(AppKeys.cloudflareDownloadFailureRate);
++    if (stored == null || stored.isNaN) return 0;
++    return stored.clamp(0, 1).toDouble();
++  }
++
++  Future<void> setCloudflareDownloadFailureRate(double rate) async {
++    await _preferences.setDouble(
++      AppKeys.cloudflareDownloadFailureRate,
++      rate,
++    );
++  }
++
+   Future<void> clear() async {
+     await _preferences.remove(AppKeys.developerMode);
+</script>
+<script type="text/plain" id="d9">@@ 1 1
+ import 'package:flutter/material.dart';
+ import 'package:optimi/features/library/domain/entities/book.dart';
+-import 'package:optimi/features/library/presentation/widgets/book_cover.dart';
++import 'package:optimi/features/library/presentation/widgets/cached_book_cover.dart';
+@@ 41 41 Widget build(BuildContext context)
+       child: ClipRRect(
+         borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+-        child: BookCover(
+-          imageUrl: book.coverUrl,
+-          headers: book.coverHeaders,
+-          placeholder: const BookCoverPlaceholder(),
+-          fit: BoxFit.cover,
++        child: CachedBookCover(
++          book: book,
++          fit: BoxFit.contain,
++          semanticLabel: book.title,
+         ),
+       ),
+     );
+   }
+</script>
+<script type="text/plain" id="d13">@@ 0 1
++import 'package:cached_network_image/cached_network_image.dart';
++import 'package:flutter/material.dart';
++import 'package:optimi/features/library/domain/entities/book.dart';
++import 'package:optimi/features/library/presentation/widgets/book_cover_placeholder.dart';
++import 'package:optimi/shared/config/injection/injection.dart';
++import 'package:optimi/shared/constants/app_log_messages.dart';
++import 'package:optimi/shared/extensions/uri_extensions.dart';
++import 'package:optimi/shared/services/log_service.dart';
++
++/// A book's cover, from the cache, then Cloudflare, then the artifact service.
++class CachedBookCover extends StatefulWidget {
++  const CachedBookCover({
++    required this.book,
++    this.fit = BoxFit.cover,
++    this.semanticLabel,
++    super.key,
++  });
++
++  final Book book;
++  final BoxFit fit;
++  final String? semanticLabel;
++
++  @override
++  State<CachedBookCover> createState() => _CachedBookCoverState();
++}
++
++class _CachedBookCoverState extends State<CachedBookCover> {
++  /// Set once Cloudflare has failed for this cover.
++  bool _useArtifactService = false;
++
++  Uri? get _url {
++    final Uri? cover = widget.book.coverUri;
++    if (cover == null) return null;
++    return _useArtifactService ? cover.toArtifactServiceUri() : cover;
++  }
++
++  @override
++  void didUpdateWidget(CachedBookCover oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (oldWidget.book.coverUri != widget.book.coverUri) {
++      _useArtifactService = false;
++    }
++  }
++
++  /// Shows the artifact service's copy from the next frame on. If that fails
++  /// too, the placeholder stays.
++  void _fallBack(Object error) {
++    if (_useArtifactService) return;
++    getIt<LogService>().warning(
++      AppLogMessages.coverFallback(widget.book.id),
++      error: error,
++    );
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (!mounted) return;
++      setState(() => _useArtifactService = true);
++    });
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final Uri? url = _url;
++    if (url == null) {
++      return BookCoverPlaceholder(title: widget.book.title);
++    }
++
++    return CachedNetworkImage(
++      key: ValueKey<Uri>(url),
++      imageUrl: url.toString(),
++      cacheKey: widget.book.coverCacheKey,
++      fit: widget.fit,
++      fadeInDuration: const Duration(milliseconds: 120),
++      placeholder: (_, __) => BookCoverPlaceholder(
++        title: widget.book.title,
++      ),
++      errorWidget: (_, __, Object error) {
++        _fallBack(error);
++        return BookCoverPlaceholder(
++          title: widget.book.title,
++        );
++      },
++    );
++  }
++}
+</script>
+<script type="text/plain" id="d15">@@ 24 24 class DioClients
+   static Dio downloads(Environment environment) {
+     final Dio dio = Dio(_options(environment));
+-    dio.interceptors.add(LoggingInterceptor());
++    dio.interceptors.addAll(<Interceptor>[
++      CloudflareFallbackInterceptor(
++        dio: dio, settings: getIt(), logs: getIt(),
++      ),
++      LoggingInterceptor(),
++    ]);
+     return dio;
+   }
+</script>
+<script type="text/plain" id="d18">@@ 0 1
++import 'dart:io';
++import 'dart:math';
++
++import 'package:dio/dio.dart';
++import 'package:optimi/features/developer/data/developer_settings_service.dart';
++import 'package:optimi/shared/constants/app_log_messages.dart';
++import 'package:optimi/shared/extensions/uri_extensions.dart';
++import 'package:optimi/shared/services/log_service.dart';
++
++/// Retries a failed Cloudflare request once against the artifact service.
++///
++/// Book files and covers are normally served by Cloudflare. When it can't be
++/// reached, or answers with a server error, the same path is asked of the
++/// artifact service instead, so the reader never notices.
++class CloudflareFallbackInterceptor extends Interceptor {
++  CloudflareFallbackInterceptor({
++    required this.dio,
++    required this.settings,
++    required this.logs,
++    Random? random,
++  }) : _random = random ?? Random();
++
++  /// Marks a request that has already fallen back, so it never does so twice.
++  static const String _retriedKey = 'cloudflare_fallback_retried';
++
++  /// Sends the second request.
++  final Dio dio;
++
++  /// Holds the failure rate a developer can set, which is 0 for everyone
++  /// else.
++  final DeveloperSettingsService settings;
++  final LogService logs;
++  final Random _random;
++
++  @override
++  void onRequest(
++    RequestOptions options,
++    RequestInterceptorHandler handler,
++  ) {
++    if (!options.uri.isCloudflare || !_shouldFailOnPurpose) {
++      return handler.next(options);
++    }
++    handler.reject(
++      DioException.connectionError(
++        requestOptions: options,
++        reason: AppLogMessages.failedOnPurpose,
++      ),
++      true,
++    );
++  }
++
++  @override
++  Future<void> onError(
++    DioException err,
++    ErrorInterceptorHandler handler,
++  ) async {
++    final RequestOptions request = err.requestOptions;
++    final bool retried = request.extra[_retriedKey] == true;
++    if (retried || !request.uri.isCloudflare || !_canFallBack(err)) {
++      return handler.next(err);
++    }
++
++    final Uri fallback = request.uri.toArtifactServiceUri();
++    logs.warning(AppLogMessages.downloadFallback(fallback.path), error: err);
++
++    try {
++      final Response<dynamic> response = await dio.fetch<dynamic>(
++        request.copyWith(
++          baseUrl: fallback.origin,
++          path: fallback.path,
++          queryParameters: fallback.queryParameters,
++          extra: <String, dynamic>{...request.extra, _retriedKey: true},
++        ),
++      );
++      return handler.resolve(response);
++    } on DioException catch (second) {
++      return handler.next(second);
++    }
++  }
++
++  /// Whether to fail this request, to try the fallback by hand.
++  bool get _shouldFailOnPurpose {
++    final double rate = settings.cloudflareDownloadFailureRate;
++    return rate > 0 && _random.nextDouble() < rate;
++  }
++
++  /// Whether the artifact service might do better.
++  ///
++  /// School firewalls often answer 403 or 404 for a blocked address, so those
++  /// count as failures of Cloudflare, not of the file.
++  bool _canFallBack(DioException err) {
++    if (CancelToken.isCancel(err)) return false;
++    final int? status = err.response?.statusCode;
++    if (status == null) return true;
++    return status >= HttpStatus.internalServerError ||
++        status == HttpStatus.forbidden ||
++        status == HttpStatus.notFound;
++  }
++}
+</script>
+<script type="text/plain" id="d18-turn">@@ 91 91 bool _canFallBack(DioException err)
+   bool _canFallBack(DioException err) {
+-    // No answer at all counts as a server error
+-    final int code = err.response?.statusCode ?? 500;
+-    return code >= 500;
++    if (CancelToken.isCancel(err)) return false;
++    final int? status = err.response?.statusCode;
++    if (status == null) return true;
++    return status >= HttpStatus.internalServerError ||
++        status == HttpStatus.forbidden ||
++        status == HttpStatus.notFound;
+   }
+ }
+</script>
+<script type="text/plain" id="d22">@@ 0 1
++import 'package:optimi/shared/config/environment.dart';
++
++/// Tells Cloudflare and artifact service addresses apart, and turns one into
++/// the other.
++extension ArtifactUriExtensions on Uri {
++  static const String _cloudflarePrefix = '/cdn';
++  static const String _artifactPrefix = '/api/v1/artifacts';
++
++  /// Whether this address is served by Cloudflare.
++  bool get isCloudflare {
++    final Uri cloudflare = Uri.parse(Environment.cloudflareUrl);
++    return host == cloudflare.host;
++  }
++
++  /// The same file on the artifact service.
++  ///
++  /// Cloudflare's signature means nothing to the artifact service, so it is
++  /// left out.
++  Uri toArtifactServiceUri() {
++    if (!isCloudflare) return this;
++
++    final Uri service = Uri.parse(Environment.artifactServiceUrl);
++    final String file = path.startsWith(_cloudflarePrefix)
++        ? path.substring(_cloudflarePrefix.length)
++        : path;
++
++    return service.replace(
++      path: '$_artifactPrefix$file',
++      queryParameters: <String, String>{
++        for (final MapEntry<String, String> entry in queryParameters.entries)
++          if (!entry.key.startsWith('verify')) entry.key: entry.value,
++      },
++    );
++  }
++}
+</script>
+
+<script>
+const $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)];
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const P = { down: 'M6 9l6 6 6-6', right: 'M9 6l6 6-6 6', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3', globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4', plus: 'M12 5v14M5 12h14', up: 'M12 19V5M6 11l6-6 6 6', img: 'M4 5h16v14H4zM4 16l5-5 5 5 2-2 4 4', arrow: 'M4 12h16M14 6l6 6-6 6', ext: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', stop: 'M7 7h10v10H7z', play: 'M8 5l11 7-11 7z', reload: 'M20 11a8 8 0 10-2 6M20 4v7h-7', home: 'M4 6h6v5H4zM14 6h6v5h-6zM4 15h6v4H4zM14 15h6v4h-6z', phone: 'M8 3h8v18H8zM11 18h2', cam: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3 3 0 100 6 3 3 0 000-6' };
+const I = n => `<svg class="i" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+const blob = (c = '') => `<span class="blob ${c}"></span>`;
+const cl = t => `${blob()}${t}`;
+
+/* ── Sample data ── */
+const STOPS = [['brief', 'Brief'], ['review', 'Review'], ['try', 'Try it'], ['ship', 'Ship'], ['pipeline', 'Pipeline']];
+const F = `M config/env/env.example 1 0 r|M lib/features/developer/data/developer_settings_service.dart 18 0 u|A lib/features/developer/domain/usecases/get_developer_cloudflare_download_failure_rate_use_case.dart 17 0 r|A lib/features/developer/domain/usecases/set_developer_cloudflare_download_failure_rate_use_case.dart 19 0 r|M lib/features/developer/presentation/bloc/developer_mode/developer_mode_bloc.dart 28 0 r|M lib/features/developer/presentation/bloc/developer_mode/developer_mode_event.dart 11 0 r|M lib/features/developer/presentation/bloc/developer_mode/developer_mode_state.dart 7 1 r|M lib/features/developer/presentation/screens/developer_downloads_screen.dart 15 0 r|D lib/features/library/presentation/widgets/book_cover.dart 0 53 r|M lib/features/library/presentation/widgets/book_details_cover_header.dart 5 6 u|M lib/features/library/presentation/widgets/book_download_tile.dart 2 5 r|M lib/features/library/presentation/widgets/book_grid_item.dart 3 4 r|M lib/features/library/presentation/widgets/book_list_item.dart 2 5 r|A lib/features/library/presentation/widgets/cached_book_cover.dart 83 0 u|M lib/features/settings/presentation/widgets/downloaded_book_tile.dart 2 5 r|M lib/shared/config/dio_clients.dart 6 1 u|M lib/shared/config/environment.dart 3 0 r|M lib/shared/config/injection/injection.dart 24 0 r|A lib/shared/config/interceptors/cloudflare_fallback_interceptor.dart 99 0 u|M lib/shared/constants/app_keys.dart 2 0 r|M lib/shared/constants/app_log_messages.dart 8 0 r|M lib/shared/constants/app_strings.dart 4 0 r|A lib/shared/extensions/uri_extensions.dart 35 0 u`.split('|').map((s, i) => { const [k, p, a, d, r] = s.split(' '); return { i, k, p, a: +a, d: +d, read: r === 'r', base: p.split('/').pop(), dir: p.slice(0, p.lastIndexOf('/') + 1) }; });
+const CODE = { 1: 'd1', 9: 'd9', 13: 'd13', 15: 'd15', 18: 'd18', 22: 'd22' };
+F[1].since = true; F[1].layer = 'u'; F[18].layer = 'u'; F[22].layer = 'p';
+const ALL = F.map(f => f.i);
+const LEVELS = {
+  whole: ['Whole ticket', 'where the branch left develop', 'your files now', 0, 5, ALL, 394, 80],
+  still: ['Still to review', 'what you last marked Reviewed', 'your files now', 0, 5, null, 0, 0],
+  review: ['Since my last review', 'your review at 1:40 PM', 'your files now', 3, 5, [1, 18], 9, 4],
+  turn: ["Claude's last turn", 'just before its 2:31 PM reply', 'just after', 4, 5, [18], 6, 3],
+  unc: ['Uncommitted', 'the last commit, 9f2c41b', 'your files now', 2, 5, [1, 18], 9, 4],
+  unp: ['Not pushed', 'what GitLab has', 'your files now', 1, 5, [1, 18, 22], 44, 4],
+  gitlab: ['As on GitLab', 'where the branch left develop', 'the last push', 0, 1, ALL.filter(i => i !== 22), 354, 80],
+};
+const COMMITS = [['9f2c41b', 'Move URL rewriting into an extension', [22], 'not pushed'], ['8d1e0b7', 'Retry failed downloads on the artifact service', [15, 16, 17, 18]], ['4a7730e', 'Use one cover widget everywhere', [8, 9, 10, 11, 12, 14]], ['c02b9d4', 'Add a cover that falls back by itself', [13]], ['77e51fa', 'Add the failure rate to the downloads screen', [4, 5, 6, 7]], ['2be8c60', 'Add use cases for the failure rate', [2, 3]], ['b19d3a8', 'Store the failure rate', [1, 19]], ['e64f205', 'Add log messages and strings', [0, 20, 21]]];
+const TICKETS = [
+  { n: 355, t: 'Fall back to the artifact service URL when a Cloudflare download or cover fails', repo: 'optimi-app', mr: '!177', state: 'With reviewers', tone: 'ok', grp: 'you', cost: '$6.82', here: 1, next: 'Answer Lerato' },
+  { n: 352, t: 'Project: Add a Windows build runner for staging builds', repo: 'optimi-app', mr: '!174', state: 'Yours to review', tone: 'warn', grp: 'you', cost: '$0.00', here: 1, next: 'Review 4 files', st: [['done', 'Written'], ['you', '4 files to read', 'warn'], ['none', 'Not run'], ['done', 'Up to date'], ['done', 'Passed']] },
+  { n: 353, t: 'Library: Hide unassigned books instead of deleting them', repo: 'optimi-app', mr: '!175', state: 'With reviewers', tone: 'ok', grp: 'wait', cost: '$3.66', here: 3, st: [['done', 'Written'], ['done', 'All read'], ['done', 'Tried yesterday'], ['done', 'Up to date'], ['done', 'Passed']] },
+  { n: 14, t: 'ECUser: Remove the EC migration endpoints', repo: 'optimi-app-api', mr: '!15', state: 'With reviewers', tone: 'ok', grp: 'wait', cost: '$1.66', here: 3, st: [['done', 'Written'], ['done', 'All read'], ['done', 'Tried today'], ['done', 'Up to date'], ['done', 'Passed']] },
+  { n: 1166, t: 'Fw: Android miEbooks - Removal by 26 April 2026', repo: 'miebooks-android', state: 'Not started', grp: 'new', cost: '$0.00', here: 0, next: 'Write the brief', st: [['you', 'Template empty', 'warn'], ['none', 'Nothing yet'], ['none', 'Not run'], ['none', 'No branch'], ['none', 'None yet']] },
+];
+const MERGED = [[354, 'Login: Remove EC migration', '!176'], [15, 'Scalar API reference requests fail: OpenAPI servers URL has wrong scheme', '!16'], [13, 'Project: Log requests and failures to files', '!14'], [348, 'Login: Add forgot password', '!171'], [347, 'Reader: Add EPUB searching', '!170'], [346, 'Help: Rebuild the help screen', '!169']];
+const li = (a, o) => `<${o ? 'ol' : 'ul'}>${a.map(x => `<li>${x}</li>`).join('')}</${o ? 'ol' : 'ul'}>`;
+const AC = ['A book still downloads when Cloudflare answers 403, 404 or 5xx, or cannot be reached.', 'A cover that fails on Cloudflare shows from the artifact service, without a flash of the placeholder.', 'Each request falls back once. If both fail, the reader sees the usual error.', 'Cancelling a download never starts the fallback.'];
+const STEPS = ['Open <b>Settings, Developer, Downloads</b> and set the Cloudflare failure rate to 100%.', 'Go to the library and pull to refresh. Every cover still shows.', 'Download <b>Platinum Physical Sciences</b>. It finishes, and the log says it used the artifact service.', 'Start another download and cancel it. The log shows no second request.', 'Set the failure rate back to 0%.'];
+const SECS = () => [
+  { h: 'Problem', b: '<p>Books and covers come from Cloudflare. At some schools its address is blocked or slow, so a download stops halfway or a cover stays grey, even though the artifact service has the same file.</p>' },
+  { h: 'What should happen', b: '<p>When Cloudflare fails, the app asks the artifact service for the same file straight away. The reader notices nothing.</p>' },
+  { h: 'Acceptance criteria', b: '' },
+  { h: 'Out of scope', b: li(['Remembering which address worked last time.', 'Uploads, and anything the API itself serves.']) },
+  { h: 'How to test', b: li(STEPS, 1) }];
+
+/* ── State ── */
+const S = { tk: 355, stop: 'home', pop: '', level: 'whole', commit: null, sbs: false, open: {}, full: {}, at: 1, compose: null, reply: null, draft: '', claude: 'ready', running: true, device: 'Pixel 8', conf: 'Local Debug', tried: 2, shots: 2, unc: 2, unp: 1, behind: 3, run: 0, job: 4, secs: SECS(), dirty: false, edit: -1, fill: '', fillText: 0, merged: false, q: '', msg: '', steps: [1, 1, 0, 0, 0], editing: false };
+const T = [
+  { id: 'c11', ch: 'p', f: 1, at: 'stored.clamp', say: [['me', 'What happens if an older build stored 50 instead of 0.5?'], ['claude', 'It would have failed every download. I now limit the value to 0 to 1 when reading it, and treat a broken one as 0.']] },
+  { id: 'g1', ch: 'g', f: 9, at: 'fit: BoxFit.contain', say: [['lerato', 'Is the change from cover to contain on purpose? Wide covers get empty bars on tablets.']] },
+  { id: 'c12', ch: 'p', f: 18, at: 'status == HttpStatus.forbidden', unsent: true, say: [['me', 'Add a test for 403. That is what the school firewalls answer.']] }];
+const CHAT = [
+  `<div class="end">Done · 23s</div>`,
+  `<div class="me"><span class="tag">Review</span>Review round 4 (1 comment)</div>`,
+  `<div class="tool">${I('right')}<b>Edit</b><code class="cut grow">developer_settings_service.dart</code><span class="ok">✓</span></div>`,
+  `<p>The stored failure rate is now limited to 0 to 1 when it is read. I answered in your thread.</p>`, `<div class="end">Done · 41s</div>`,
+  `<div class="me">Some schools answer 403 or 404 for blocked files. Does that fall back too?</div>`,
+  `<div class="tool">${I('right')}<b>Read</b><code class="cut grow">cloudflare_fallback_interceptor.dart</code><span class="ok">✓</span></div>`,
+  `<div class="tool">${I('right')}<b>Edit</b><code class="cut grow">cloudflare_fallback_interceptor.dart</code><span class="ok">✓</span></div>`,
+  `<div class="tool">${I('right')}<b>Bash</b><code class="cut grow">flutter analyze lib/shared/config</code><span class="ok">✓</span></div>`,
+  `<p>It didn't. Only server errors did. Now <code>403</code> and <code>404</code> fall back as well, and a download you cancel no longer does.</p><p style="margin-top:8px">The app on the Pixel 8 still runs the old code. Reload it to try this.</p>`,
+  `<p><button class="link" data-a="level:turn">See what this turn changed</button> <span class="muted small">1 file, +6 −3</span></p>`, `<div class="end">Done · 1m 12s</div>`];
+
+const tk = () => TICKETS.find(t => t.n === S.tk);
+const left = () => F.filter(f => !f.read);
+const openT = () => T.filter(t => !t.done);
+const unsent = () => T.filter(t => t.unsent && !t.done);
+const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const jobsDone = 4;
+function status(t) {
+  if (t.n !== 355) return t.st;
+  const r = left().length, th = openT().length, e = S.secs.filter(x => x.b).length, todo = (S.unc > 0) + (S.unp > 0) + (S.behind > 0);
+  const git = S.unc ? `${S.unc} to commit` : S.unp ? `${S.unp} to push` : 'up to date';
+  return [
+    S.dirty ? ['you', 'Not saved yet', 'warn'] : e < 5 ? ['ring', '1 section empty', '', e * 20] : ['done', 'Written'],
+    r ? ['ring', `${s(r, 'file')} left${th ? ` · ${th} open` : ''}`, 'warn', (23 - r) / 23 * 100] : th ? ['you', s(th, 'open thread'), 'warn', 0, th] : ['done', 'All read'],
+    S.running ? ['live', `On ${S.device}`, 'ok'] : ['none', 'Not running'],
+    todo ? ['you', [git !== 'up to date' && git, S.behind && `${S.behind} behind`].filter(Boolean).join(' · '), 'warn'] : ['done', 'Up to date'],
+    ['ring', `Running ${jobsDone} of 6`, 'info', jobsDone / 6 * 100, 0, 'var(--accent)']];
+}
+const mark = m => m[0] === 'ring' ? `<span class="mark ring" style="--v:${m[3]};${m[5] ? `--c:${m[5]}` : ''}"></span>` : `<span class="mark ${m[0]}">${m[0] === 'done' || m[0] === 'merged' ? I('check') : m[0] === 'you' ? m[4] || '!' : m[0] === 'fail' ? I('x') : ''}</span>`;
+
+function sync() { const e = [[], 0, 0], put = (k, v) => { [LEVELS[k][5], LEVELS[k][6], LEVELS[k][7]] = v; }; if (!S.unc) { put('unc', e); LEVELS.unc[1] = 'the last commit'; } if (!S.unp) { put('unp', S.unc ? [[1, 18], 9, 4] : e); put('gitlab', S.unc ? [ALL, 389, 80] : [ALL, 394, 80]); } [1, 18].forEach(i => F[i].layer = S.unc ? 'u' : S.unp ? 'p' : ''); F[22].layer = S.unp ? 'p' : ''; }
+/* ── The line ── */
+function drawLine() {
+  if (S.stop === 'home') {
+    $('#line').innerHTML = `<span style="padding:0 10px;display:flex;gap:9px;align-items:center"><b>Workbench</b></span><button class="pick" data-a="pop:switch" style="font-weight:400;color:var(--muted);margin-left:8px">${I('search')} Go to a ticket <kbd>⌘K</kbd></button><span class="grow"></span><span class="places2">${['Dashboard', 'Loose ends 9', 'Chat', 'Board', 'Agents', 'Pipelines', 'Packages', 'Settings'].map(x => `<button data-say="${x} stays as it is today.">${x}</button>`).join('')}</span><span class="small" style="padding:0 10px 0 16px;white-space:nowrap">$58.13 today</span>`;
+    return;
+  }
+  const t = tk(), st = status(t);
+  $('#line').innerHTML = `<button class="iconb homeb" data-a="go:home" title="All your tickets">${I('home')}</button>
+  <button class="tick ${S.pop === 'switch' ? 'on' : ''}" data-a="pop:switch" title="#${t.n} ${esc(t.t)} (⌘K)"><span class="two grow"><b class="cut">#${t.n} ${esc(t.t)}</b><span class="cut t-${t.tone || ''}">${t.mr ? t.mr + ' ' + t.state.toLowerCase() : t.state}</span></span>${I('down')}</button>` +
+    STOPS.map(([k, n], i) => `<span class="track ${st[i][0] === 'done' || (i && st[i - 1][0] === 'done') ? 'go' : ''}"></span><button class="stop ${S.stop === k ? 'on' : ''}" data-a="go:${k}" title="${n}: ${st[i][1]} (${i + 1})" ${S.stop === k ? 'aria-current="page"' : ''}>${mark(st[i])}<span class="two"><b>${n}</b><span class="t-${st[i][2] || ''}" style="white-space:nowrap">${st[i][1]}</span></span></button>`).join('');
+  const c = { ready: ['Ready', ''], work: ['Working', 'ok'] }[S.fill === 'on' && S.tk === 355 ? 'work' : S.claude];
+  $('#claude').innerHTML = `${blob('big ' + (c[1] ? 'busy' : ''))}<span class="two grow" title="This ticket: 1.2M tokens, $6.82, 15 minutes of Claude working"><b class="cut"><span class="w" style="font-size:13px;color:var(--text)">Claude · </span><span style="font-size:13px" class="t-${c[1]}">${c[0]}</span></b><span class="cut">${t.n === 355 ? '1.2M<span class="w"> tokens</span> · $6.82' : t.cost + ' so far'}</span></span><button class="pick" style="font-weight:400" data-say="Other chats about this ticket.">Chat 1 ${I('down')}</button><button class="pick" style="font-weight:400" data-say="Auto, Ask first or Plan, as today.">Auto ${I('down')}</button><button class="iconb" title="New chat" data-say="Starts a new chat about this ticket.">${I('plus')}</button>`;
+}
+function drawChat() {
+  const t = tk(), el = $('#chat');
+  el.innerHTML = `<div class="msgs">${t.n === 355 ? CHAT.join('') : `<div class="muted" style="margin:auto;text-align:center">No messages about #${t.n} yet.</div>`}</div><form class="composer">${I('img')}<input type="text" aria-label="Message Claude" placeholder="Message Claude about #${t.n}"><button class="sendb" aria-label="Send">${I('up')}</button></form>`;
+  $('.msgs').scrollTop = 1e6;
+  $('.composer').onsubmit = e => { e.preventDefault(); const v = $('.composer input').value.trim(); if (v) ask(esc(v), '<p>This is a mockup, so nothing happens behind it. In Workbench I would answer here.</p>'); };
+}
+let timer;
+function ask(me, reply, then, ms = 3500) {
+  CHAT.push(`<div class="me">${me}</div>`); S.claude = 'work'; drawLine(); drawChat(); clearTimeout(timer);
+  timer = setTimeout(() => { CHAT.push(reply, `<div class="end">Done · ${Math.round(ms / 100)}s</div>`); S.claude = 'ready'; then && then(); draw(); drawChat(); }, ms);
+}
+
+/* ── Brief ── */
+function brief() {
+  const t = tk(), isNew = t.n === 1166;
+  const secs = isNew ? S.secs.map(x => ({ h: x.h, b: '' })) : t.n === 355 ? S.secs : null;
+  if (!secs) return other();
+  const bar = isNew ? `<span class="grow cut">Not started. No branch or worktree yet.</span><button class="button" data-say="Makes the branch and its worktree, and nothing else.">Make the branch</button><button class="button primary" data-ask="Handle it, Claude: fill in the brief, make the branch and its worktree, and start.">${cl('Handle it, Claude')}</button>`
+    : S.dirty ? `<span class="grow cut">Changed here. GitLab still has the old text.</span><button class="button plain" data-a="undo">Undo</button><button class="button primary" data-a="save">Save to GitLab</button>`
+    : `<span class="grow cut">${S.secs[2].b ? 'Same as on GitLab.' : 'One section of the template is empty.'} <span class="muted">Click any text to edit it.</span></span>${S.secs[2].b ? `<button class="button primary" data-ask="Handle it, Claude: check the code against the brief and fix what is missing.">${cl('Handle it, Claude')}</button>` : S.fill ? '' : `<button class="button primary" data-a="fill">${cl('Fill it in, Claude')}</button>`}`;
+  const sec = (x, i) => {
+    if (S.edit === i && !isNew) return `<section class="sec edit"><h2>${x.h}</h2><div class="body" contenteditable="true" id="ed">${x.b || '<p><br></p>'}</div><div class="acts"><button class="button small primary" data-a="keepEdit">Done</button><button class="button small plain" data-a="cancelEdit">Cancel</button><span class="grow"></span><button class="button small" data-a="reword">${cl('Reword it')}</button></div></section>`;
+    if (i === 2 && S.fill && !isNew) { const w = AC.join('\n').slice(0, S.fillText).split('\n'), on = S.fill === 'on';
+      return `<section class="sec fill"><div class="th" style="margin-bottom:4px"><h2 style="margin:0">${x.h}</h2><span class="grow"></span>${blob(on ? 'busy' : '')}<b>${on ? 'Claude is writing' : "Claude's draft"}</b></div><div class="body">${li(w.map((y, j) => y + (on && j === w.length - 1 ? '<span class="caret"></span>' : '')))}</div><div class="acts">${on ? `<button class="button small" data-a="stopFill">Stop</button>` : `<button class="button small primary" data-a="keepFill">Keep it</button><button class="button small" data-a="fill">Try again</button><button class="button small plain" data-a="dropFill">Throw away</button>`}<span class="muted small">From the ticket, your chat and the code</span></div></section>`; }
+    if (!x.b) return `<section class="sec empty"><h2>${x.h}</h2><div class="acts" style="margin-top:4px"><button class="button small" data-a="edit:${i}">Write it</button><button class="button small" data-a="fill">${cl('Claude, write this')}</button></div></section>`;
+    return `<section class="sec"><h2>${x.h}</h2><div class="body" data-a="edit:${i}">${x.b}</div><div class="side"><button class="button small" data-a="edit:${i}">Edit</button></div></section>`; };
+  return `<div class="bar">${bar}</div><div class="scroll"><article class="doc"><h1>${esc(t.t)}</h1><div class="meta"><span>${t.repo} #${t.n}</span>${isNew ? '<span>Opened 7 months ago</span>' : '<span>Bug, Android, iOS</span><span>Opened by you, 2 days ago</span>'}<button class="link" data-say="Opens the ticket in GitLab.">Open in GitLab</button></div>${isNew ? '<p style="margin-bottom:18px">The original is a forwarded email: “Please remove the old Android miEbooks app from the store before 26 April 2026.”</p>' : ''}<div style="display:grid;gap:6px">${secs.map(sec).join('')}</div></article></div>`;
+}
+let ft;
+function fill(all) { clearInterval(ft); S.edit = S.keep ? S.edit : -1; const n = AC.join('\n').length; S.fill = 'on'; S.fillText = all ? 190 : 1; if (S.stop !== 'brief') go('brief'); else draw(); if (all) return; ft = setInterval(() => { S.fillText += 5; if (S.fillText >= n) { clearInterval(ft); S.fill = 'draft'; S.fillText = n; } if (S.stop === 'brief') draw(); }, 45); }
+
+/* ── Review ── */
+const KW = /^(import|class|extends|final|const|static|return|if|else|for|in|try|on|catch|await|async|super|this|required|void|bool|double|int|true|false|null|get|extension|late|new)$/;
+function hl(t) {
+  return t.replace(/(\/\/.*$)|('(?:[^'\\]|\\.)*')|(@\w+)|(\b\d+\b)|([A-Za-z_]\w*)(\s*\()?|([&<>])/g, (m, c, str, an, num, id, par, sym) => c ? `<span class="m">${esc(c)}</span>` : str ? `<span class="s">${esc(str)}</span>` : an || num ? `<span class="d">${m}</span>` : id ? `<span class="${KW.test(id) ? 'k' : /^_?[A-Z]/.test(id) ? 't' : par ? 'f' : ''}">${id}</span>${par || ''}` : esc(sym)); }
+function parse(id) {
+  const out = []; let a = 0, b = 0;
+  $('#' + id).textContent.replace(/\n$/, '').split('\n').forEach(r => {
+    if (r.startsWith('@@')) { const m = r.match(/@@ (\d+) (\d+) ?(.*)/); a = +m[1]; b = +m[2]; out.push({ h: m[3] || (a ? 'Top of the file' : 'New file') }); return; }
+    const k = r[0], t = r.slice(1); out.push({ k, t, a: k !== '+' ? a++ : '', b: k !== '-' ? b++ : '' }); });
+  // Mark the part of a line that changed, for runs with as many lines removed as added
+  for (let i = 0; i < out.length; i++) if (out[i].k === '-') { let j = i; while (out[j] && out[j].k === '-') j++; let e = j; while (out[e] && out[e].k === '+') e++; if (j - i === e - j) for (let x = 0; x < j - i; x++) { const p = out[i + x], q = out[j + x]; let l = 0, r = 0; while (l < p.t.length && p.t[l] === q.t[l]) l++; while (r < Math.min(p.t.length, q.t.length) - l && p.t.at(-1 - r) === q.t.at(-1 - r)) r++; if (l + r > 8) { p.w = [l, p.t.length - r]; q.w = [l, q.t.length - r]; } } i = e - 1; }
+  return out; }
+const txt = r => r.w && r.w[1] > r.w[0] ? hl(r.t.slice(0, r.w[0])) + '<u>' + hl(r.t.slice(...r.w)) + '</u>' + hl(r.t.slice(r.w[1])) : hl(r.t);
+const WHO = { me: ['AR', 'You', ''], lerato: ['LN', 'Lerato Nkosi', 'l'], claude: ['', 'Claude', ''] };
+function thread(t) {
+  const g = t.ch === 'g', rep = S.reply === t.id;
+  const says = t.say.map(([w, x]) => `<div class="say">${w === 'claude' ? `<span style="padding-top:3px">${blob()}</span>` : `<span class="av ${WHO[w][2]}">${WHO[w][0]}</span>`}<div><span class="who">${WHO[w][1]}</span>${x}</div></div>`).join('');
+  const box = rep ? `<textarea rows="2" id="rep" placeholder="${g ? 'Everyone on !177 will see this' : 'Only Claude will see this'}">${esc(S.draft)}</textarea>` : '';
+  const acts = g ? (rep ? `<button class="button small gitlab" data-a="post:${t.id}">Post to GitLab as you</button><button class="button small" data-a="draft:${t.id}">${cl('Draft with Claude')}</button><button class="button small plain" data-a="reply:">Cancel</button>` : `<button class="button small" data-a="reply:${t.id}">Reply on GitLab</button>${t.handed ? `<span class="small muted">Goes to Claude with your next send. <button class="link" data-a="hand:${t.id}">Take back</button></span>` : `<button class="button small" data-a="hand:${t.id}">${cl('Handle it, Claude')}</button>`}<span class="grow"></span><button class="button small plain" data-a="done:${t.id}">Resolve on GitLab</button>`)
+    : rep ? `<button class="button small private" data-a="post:${t.id}">Add to my review</button><button class="button small plain" data-a="reply:">Cancel</button>` : `<button class="button small" data-a="reply:${t.id}">${t.unsent ? 'Add more' : 'Reply'}</button><span class="grow"></span><button class="button small plain" data-a="done:${t.id}">${t.unsent ? 'Delete' : 'Resolve'}</button>`;
+  return g ? `<div class="thread g" data-t="${t.id}"><div class="th">${I('globe')}<b>GitLab</b><span>Everyone on !177 sees this</span></div><div class="tb">${says}${box}<div class="acts">${acts}</div></div></div>`
+    : `<div class="thread p" data-t="${t.id}"><div class="th">${I('lock')}<b>Private</b><span class="muted">You and Claude</span><span class="grow"></span><span class="small">${t.unsent ? 'Not sent yet' : t.sent ? 'Sent to Claude' : 'Claude answered'}</span></div>${says}${box}<div class="acts">${acts}</div></div>`; }
+function composer() { const g = S.compose.ch === 'g'; return `<div class="thread ${g ? 'g' : 'p'}"><div class="${g ? 'th' : 'th'}"><span class="seg"><button class="p ${g ? '' : 'on'}" data-a="ch:p">Private</button><button class="g ${g ? 'on' : ''}" data-a="ch:g">GitLab</button></span><span class="${g ? '' : 'muted'}">${g ? 'Everyone on !177 sees this' : 'Only you and Claude'}</span></div><div class="${g ? 'tb' : ''}"><textarea id="rep" rows="2" placeholder="What about this line?">${esc(S.draft)}</textarea><div class="acts"><button class="button small ${g ? 'gitlab' : 'private'}" data-a="addc">${g ? 'Post to GitLab as you' : 'Add to my review'}</button><button class="button small plain" data-a="nocompose">Cancel</button></div></div></div>`; }
+function variant(f) { const l = S.level; if (f.i === 18 && ['turn', 'unc', 'unp', 'review'].includes(l)) return ['d18-turn', 6, 3]; if (f.i === 1 && (['unc', 'unp', 'review'].includes(l) || (f.since && !S.full[1] && l !== 'gitlab' && l !== 'commit'))) return ['d1-since', 3, 1]; return [CODE[f.i], f.a, f.d]; }
+function codeOf(f) {
+  if (S.level === 'gitlab' && f.layer) return `<div class="nocode">Claude's uncommitted lines are left out at this level. The mockup has no sample code for this version.</div>`;
+  const [id] = variant(f); if (!id) return `<div class="nocode">The mockup has no sample code for this file.</div>`;
+  const rows = parse(id), n = (v, c = '') => `<span class="n ${c}">${v}</span>`, sg = { ' ': '', '+': '+', '-': '−' }, cls = { ' ': '', '+': 'add', '-': 'del' };
+  const after = r => r.k === '-' ? '' : openT().filter(t => t.f === f.i && r.t.includes(t.at)).map(thread).join('') + (S.compose && S.compose.f === f.i && S.compose.b === r.b ? composer() : '');
+  const plus = r => r.b === '' ? '' : `<button class="addc" data-a="comment:${f.i}:${r.b}" aria-label="Comment on line ${r.b}">+</button>`;
+  if (!S.sbs) return `<div class="code">${rows.map(r => r.h !== undefined ? `<div class="hunk">${esc(r.h)}</div>` : `<div class="l ${cls[r.k]}">${n(r.a)}${n(r.b)}<span class="c" data-s="${sg[r.k]}">${txt(r) || ' '}</span>${plus(r)}</div>${after(r)}`).join('')}</div>`;
+  let o = '', i = 0; const c = (r, k) => r ? n(k === '-' ? r.a : r.b, cls[r.k]) + `<span class="c ${cls[r.k]}" data-s="${sg[r.k]}">${txt(r) || ' '}</span>` : n('', 'void') + '<span class="c void"></span>';
+  while (i < rows.length) { const r = rows[i]; if (r.h !== undefined) { o += `<div class="hunk" style="padding-left:66px">${esc(r.h)}</div>`; i++; continue; } if (r.k === ' ') { o += `<div class="l sbs">${c(r, '-')}${c(r, '+')}${plus(r)}</div>${after(r)}`; i++; continue; } const d = [], a = []; while (rows[i] && rows[i].k === '-') d.push(rows[i++]); while (rows[i] && rows[i].k === '+') a.push(rows[i++]); for (let x = 0; x < Math.max(d.length, a.length); x++) o += `<div class="l sbs">${c(d[x], '-')}${c(a[x], '+')}${a[x] ? plus(a[x]) : ''}</div>${a[x] ? after(a[x]) : ''}`; }
+  return `<div class="code">${o}</div>`; }
+function levelFiles() { return S.level === 'commit' ? COMMITS[S.commit][2] : S.level === 'still' ? (S.stillSet || left().map(f => f.i)) : LEVELS[S.level][5]; }
+function levelNow() { if (S.level === 'commit') { const c = COMMITS[S.commit], f = c[2].map(i => F[i]); return [`Commit ${c[0]}`, 'the commit before it', `“${c[1]}”`, 0, 0, c[2], f.reduce((a, x) => a + x.a, 0), f.reduce((a, x) => a + x.d, 0)]; } const l = [...LEVELS[S.level]]; if (S.level === 'still') [l[6], l[7]] = stillSum(); return l; }
+const stillSum = () => left().reduce((a, f) => f.since ? [a[0] + 3, a[1] + 1] : [a[0] + f.a, a[1] + f.d], [0, 0]);
+function review() {
+  if (S.tk !== 355) return other();
+  const l = levelNow(), fs = levelFiles(), n = unsent().length + T.filter(t => t.handed && !t.done).length, th = openT().length;
+  const main = n ? `<button class="button primary" data-a="pop:send">${cl(`Send ${n} to Claude`)}</button>` : left().length ? `<button class="button primary" data-ask="Review this before I do, Claude: ${l[0]}.">${cl('Read it first, Claude')}</button>` : `<button class="button primary" data-a="go:try">All read. Try it ${I('arrow')}</button>`;
+  let o = '', run = [];
+  const flush = () => { if (run.length) { o += `<button class="run" data-a="open:${run.join(',')}">${I('check')}<span class="cut">${run.length === 1 ? `${F[run[0]].base}, reviewed` : `${run.length} reviewed files`}</span><span class="grow"></span><span>Show</span></button>`; run = []; } };
+  fs.map(i => F[i]).forEach(f => {
+    if (f.read && !S.open[f.i]) return run.push(f.i); flush();
+    const [, a, d] = variant(f), since = f.i === 1 && f.since && ['whole', 'still'].includes(S.level);
+    o += `<section data-f="${f.i}"><div class="fh">${(k => `<span class="kind ${k}" title="${{ A: 'Added', M: 'Changed', D: 'Deleted' }[k]}">${k}</span>`)(variant(f)[0] === 'd18-turn' ? 'M' : f.k)}<span class="path cut" title="${f.p}"><b>${f.base}</b> <span>${f.dir}</span></span><span class="grow"></span>${f.layer && S.level !== 'gitlab' ? `<span class="layer ${f.layer}">${f.layer === 'u' && S.unc ? 'Not committed' : 'Not pushed'}</span>` : ''}<span style="white-space:nowrap"><span class="plus">+${a}</span> <span class="minus">−${d}</span></span><button class="rev ${f.read ? 'on' : ''}" data-a="read:${f.i}" aria-pressed="${f.read}"><i>${I('check')}</i>Reviewed</button></div>${since ? `<div class="since"><span class="grow">${S.full[1] ? 'Showing the whole change to this file.' : 'You reviewed this at 1:40 PM. Showing only what changed since.'}</span><button class="link" data-a="full:1">${S.full[1] ? 'Only what changed since' : 'Show the whole change'}</button></div>` : ''}${codeOf(f)}</section>`; });
+  flush();
+  return `<div class="bar" style="padding-left:12px"><button class="pick" data-a="pop:levels" id="lvb">${l[0]} ${I('down')}</button><span class="cut grow" id="says" title="From ${l[1]} to ${l[2]}">From ${l[1]} to ${l[2]}</span><span class="small w">${s(fs.length, 'file')} <span class="plus">+${l[6]}</span> <span class="minus">−${l[7]}</span></span>${th ? `<button class="button plain" data-a="next" title="Go to the next open thread (N)">${s(th, 'thread')}</button>` : ''}<button class="button plain" data-a="sbs">${S.sbs ? 'One column' : 'Side by side'}</button>${main}</div>
+  <div class="review"><div class="rail"><button class="iconb" data-a="pop:files" title="All files (F)">${I('list')}</button>${F.map(f => { const ts = openT().filter(t => t.f === f.i); return `<button class="rs ${f.read ? 'read' : ''} ${fs.includes(f.i) ? '' : 'off'} ${S.at === f.i ? 'at' : ''}" data-a="file:${f.i}" data-i="${f.i}" title="${f.base}${f.read ? ', reviewed' : ''}"><i></i>${ts.length ? `<em class="${ts[0].ch}"></em>` : ''}</button>`; }).join('')}</div><div id="diff">${o || '<div class="blank"><h2>Nothing to read at this level</h2></div>'}</div></div>`;
+}
+function spy() { const d = $('#diff'); if (!d) return; let at = null; for (const x of $$('[data-f]', d)) if (x.offsetTop - d.offsetTop <= d.scrollTop + 60) at = +x.dataset.f; if (at === null) at = +($('[data-f]', d)?.dataset.f ?? 0); if (at !== S.at) { S.at = at; $$('.rs').forEach(r => r.classList.toggle('at', +r.dataset.i === at)); } }
+function toFile(i) { if (!levelFiles().includes(i)) S.level = 'whole'; if (F[i].read) S.open[i] = 1; draw(); const d = $('#diff'), x = $(`[data-f="${i}"]`); if (x) { d.scrollTop = x.offsetTop - d.offsetTop; spy(); } }
+function toThread(t) { if (!levelFiles().includes(t.f)) S.level = 'whole'; if (F[t.f].read) S.open[t.f] = 1; draw(); const d = $('#diff'), x = $(`[data-t="${t.id}"]`); if (x) { d.scrollTop += x.getBoundingClientRect().top - d.getBoundingClientRect().top - 260; spy(); } }
+
+/* ── Try it ── */
+function tryit() {
+  if (S.tk !== 355) return other();
+  const on = S.running, cov = [['#264e70', 'Platinum Physical Sciences'], ['#8a3b2e', 'Via Afrika Geography'], ['#3d6b4f', 'Study & Master Mathematics'], ['#6a4c7d', 'Oxford English First Additional'], ['#8a6a1f', 'Solutions for All Life Sciences'], ['#2d5f66', 'Focus Accounting']];
+  return `<div class="bar"><button class="pick" data-a="pop:conf">${S.conf} ${I('down')}</button><span class="muted">on</span><button class="pick" data-a="pop:device">${I('phone')} ${S.device} ${I('down')}</button><span class="cut grow ${on ? '' : 'muted'}">${on ? (S.fresh ? 'Running your latest code' : 'Running for 12 min. Claude changed 1 file since.') : 'Not running'}</span><button class="button plain" data-a="pop:log">Log</button>${on ? `<button class="button" data-a="stopapp">${I('stop')} Stop</button><button class="button primary" data-a="reload">${I('reload')} Reload</button>` : `<button class="button primary" data-a="runapp">${I('play')} Run</button>`}</div>
+  <div class="try"><div class="steps"><h2>How to test</h2><p class="muted small" style="margin-bottom:8px">From the bottom of the brief. <button class="link" data-a="go:brief">Edit</button></p>${STEPS.map((x, i) => `<button class="step ${S.steps[i] ? 'on' : ''}" data-a="step:${i}"><i>${I('check')}</i><span>${x}</span></button>`).join('')}<div class="acts" style="margin-top:16px"><button class="button" data-ask="Handle it, Claude: go through the test steps on the ${S.device} and take a screenshot of each.">${cl('Handle it, Claude')}</button></div><p class="muted small" style="margin-top:6px">Claude does the steps on this device and takes a screenshot of each.</p></div>
+  ${on ? `<div class="phone"><div class="stat"><span>14:36</span><span>5G 82%</span></div><span class="cam"></span><h4>My library</h4><div class="books">${cov.map(([c, b], i) => `<div class="book"><div class="cv" style="background:${c}">${b}</div><small>${i ? 'Grade 11' : 'Downloading, 62%'}</small>${i ? '' : '<div class="dl"><i></i></div>'}</div>`).join('')}</div><nav><b>Library</b><span>Store</span><span>Notes</span><span>Settings</span></nav></div>` : `<div class="phone" style="background:#05070a;color:var(--muted);align-items:center;justify-content:center">The screen shows here once it runs</div>`}
+  <div class="shots"><h2>Screenshots</h2><button class="button" data-a="shot" style="align-self:flex-start">${I('cam')} Take one</button>${['Library, all covers shown', 'Failure rate at 100%', 'New screenshot', 'New screenshot', 'New screenshot'].slice(0, S.shots).map(x => `<div class="shot"><div class="im"></div><div>${x}<br><button class="link small" data-say="Copied. Paste it to a colleague.">Copy</button></div></div>`).join('')}</div></div>`;
+}
+
+/* ── Ship ── */
+function ship() {
+  if (S.tk !== 355) return other();
+  const todo = [S.unc && `${s(S.unc, 'file')} to commit`, S.unp && `${s(S.unp, 'commit')} to push`, S.behind && `${S.behind} behind develop`].filter(Boolean);
+  const cm = [...(S.newc || []), ...(S.unp ? [COMMITS[0]] : [])].slice(0, S.unp), gl = COMMITS.slice(1);
+  const it = c => `<div class="it"><code>${c[0]}</code><span class="cut" title="${c[1]}">${c[1]}</span></div>`;
+  return `<div class="bar"><span class="cut grow">${todo.length ? todo.join(', ') + '.' : 'Everything is on GitLab. Waiting for 1 more approval.'}</span>${todo.length ? `<span class="muted small w">Brings develop in, commits in sensible commits, pushes</span><button class="button primary" data-a="shipall">${cl('Handle it, Claude')}</button>` : `<button class="button primary" data-a="go:pipeline">Watch the pipeline ${I('arrow')}</button>`}</div>
+  <div class="scroll"><div class="ship"><div class="places">
+  <div class="place ${S.unc ? '' : 'calm'}"><h2>Not committed</h2><p class="sub">In the worktree on this Mac</p>${S.unc ? `${[F[1], F[18]].map(f => `<div class="it"><span class="kind M">M</span><span class="cut" title="${f.p}">${f.base}</span></div>`).join('')}<div class="foot">${S.commitBox ? `<textarea rows="3" id="cmsg">Limit the failure rate and fall back on 403 and 404</textarea><button class="button small" data-a="commit">Commit</button><button class="button small plain" data-a="commitBox">Cancel</button>` : `<button class="button" data-a="commitBox">Commit 2 files</button><button class="button plain" data-a="level:unc">See them</button>`}</div>` : '<p class="muted">Nothing. All committed.</p>'}</div>
+  <div class="join">${I('arrow')}</div>
+  <div class="place ${S.unp ? '' : 'calm'}"><h2>Not pushed</h2><p class="sub">Committed on this Mac only</p>${S.unp ? `${cm.map(it).join('')}<div class="foot"><button class="button" data-a="push">Push ${s(S.unp, 'commit')}</button><button class="button plain" data-a="level:unp">See them</button></div>` : '<p class="muted">Nothing. All pushed.</p>'}</div>
+  <div class="join">${I('arrow')}</div>
+  <div class="place calm"><h2>On GitLab</h2><p class="sub">!177, open, no conflicts</p>${(S.pushed || []).concat(gl).slice(0, 7).map(it).join('')}<div class="foot"><button class="button plain" style="margin-left:-12px" data-a="level:gitlab">See it as reviewers do</button></div></div></div>
+  <div class="dev">${S.behind ? `<span class="mark you">${S.behind}</span><span class="grow"><b>develop is 3 commits ahead of this branch.</b> <span class="muted">They come in without conflicts.</span></span><button class="button" data-a="bring">Bring develop in</button>` : `<span class="mark done">${I('check')}</span><span class="grow"><b>The latest develop is in.</b></span>`}</div>
+  <div class="facts"><div><h2>Merge request !177</h2><div class="fact"><span>Goes to</span><span class="mono">develop</span><button class="link" data-say="Opens !177 in GitLab.">Open in GitLab</button></div><div class="fact"><span>Approvals</span><span>1 of 2. Thabo approved.</span><span></span></div><div class="fact"><span>Waiting for</span><span>Lerato Nkosi</span>${openT().some(t => t.ch === 'g') ? '<button class="link" data-a="lerato">Answer her</button>' : '<span class="muted">Answered</span>'}</div></div>
+  <div><h2>Branch and worktree</h2><div class="fact"><span>Branch</span><span class="mono cut" title="355-fall-back-to-the-artifact-service-url-when-a-cloudflare-download-or-cover-fails">355-fall-back-to-the-artifact-service-url-when-a-cloudflare-download-or-cover-fails</span><button class="link" data-say="Branch name copied.">Copy</button></div><div class="fact"><span>Worktree</span><span class="mono cut">.worktrees/optimi-app-355</span><button class="link" data-say="Opens the worktree in VS Code.">Open in VS Code</button></div><div class="fact"><span>When merged</span><span>Removes both, after asking</span><button class="link" data-say="Asks first: 2 files are not committed.">Remove now</button></div></div></div></div></div>`;
+}
+
+/* ── Pipeline ── */
+const RUNS = [
+  { id: 9127, m: ['ring', '', '', 67, 0, 'var(--accent)'], h: 'Running', sub: '8d1e0b7, pushed 9 min ago', jobs: [['format', 'done', '14s'], ['analyze', 'done', '1m 02s'], ['unit tests', 'done', '2m 40s'], ['widget tests', 'done', '3m 18s'], ['build android', 'ring', '2m 06s'], ['build ios', 'none', 'Waiting']] },
+  { id: 9098, m: ['fail'], h: 'Failed', sub: '4a7730e, yesterday. Widget tests.', jobs: [['format', 'done', '13s'], ['analyze', 'done', '58s'], ['unit tests', 'done', '2m 37s'], ['widget tests', 'fail', '3m 02s'], ['build android', 'none', 'Skipped'], ['build ios', 'none', 'Skipped']] },
+  { id: 9071, m: ['done'], h: 'Passed', sub: 'c02b9d4, yesterday', jobs: [['format', 'done', '14s'], ['analyze', 'done', '1m 00s'], ['unit tests', 'done', '2m 31s'], ['widget tests', 'done', '3m 11s'], ['build android', 'done', '6m 48s'], ['build ios', 'done', '8m 20s']] }];
+const LOGS = {
+  ring: `<span class="m">$ flutter build apk --flavor staging --debug --dart-define-from-file=config/env/env.staging</span>
+Resolving dependencies...
+Got dependencies!
+Running Gradle task 'assembleStagingDebug'...
+<span class="m">> Task :app:preBuild UP-TO-DATE</span>
+<span class="m">> Task :app:compileFlutterBuildStagingDebug</span>
+<span class="m">> Task :cached_network_image:compileDebugKotlin</span>
+<span class="m">> Task :syncfusion_flutter_pdfviewer:compileDebugJavaWithJavac</span>
+<span class="w">warning: [options] source value 8 is obsolete and will be removed in a future release</span>
+<span class="m">> Task :app:mergeStagingDebugResources</span>
+<span class="m">> Task :app:processStagingDebugManifest</span>
+> Task :app:compileStagingDebugKotlin`,
+  fail: `<span class="m">$ flutter test test/widgets</span>
+00:41 +118: BookGridItem shows the title under the cover
+00:43 +119: BookDetailsCoverHeader shows the cover
+<span class="r">00:44 +119 -1: BookDetailsCoverHeader shows the cover [E]</span>
+<span class="r">  Expected: exactly one matching candidate
+    Actual: _TypeWidgetFinder:&lt;Found 0 widgets with type "BookCover": []&gt;
+     Which: means none were found but one was expected</span>
+  test/widgets/book_details_cover_header_test.dart 37:7  main.&lt;fn&gt;.&lt;fn&gt;
+
+<span class="r">00:58 +163 -1: Some tests failed.</span>
+ERROR: Job failed: exit code 1`,
+  done: `<span class="g">Job succeeded</span>`, none: `<span class="m">This job has not started.</span>` };
+function pipeline() {
+  if (S.tk !== 355) return other();
+  const r = RUNS[S.run], j = r.jobs[S.job], local = S.unc || S.unp;
+  const say = S.run === 0 ? `About 11 min left.${local ? ' <span class="muted">Your unpushed work is not in this run.</span>' : ''}` : S.run === 1 ? 'Widget tests failed: one test still looks for the old <code>BookCover</code>.' : 'Passed in 22 min.';
+  const main = S.run === 0 ? `<button class="button" data-say="Asks first, then cancels the run on GitLab.">Cancel run</button><button class="button primary" data-a="tell">${S.tell ? `${I('check')} Will tell you` : 'Tell me when done'}</button>` : S.run === 1 ? `<button class="button" data-say="Runs the failed job again.">Run it again</button><button class="button primary" data-ask="Handle it, Claude: the widget tests failed in pipeline 9098. Find out why and fix it.">${cl('Handle it, Claude')}</button>` : `<button class="button" data-say="Opens the run in GitLab.">Open in GitLab</button>`;
+  return `<div class="bar"><span class="cut grow">${say}</span>${main}</div><div class="pipe"><div class="runs">${RUNS.map((x, i) => `<button class="row ${i === S.run ? 'on' : ''}" data-a="run:${i}">${mark(x.m)}<span class="two"><b>${x.h}</b><span>${x.sub}</span></span></button>`).join('')}<p class="muted small" style="padding:14px">After the merge, develop's run shows here too.</p></div>
+  <div class="pr"><div class="jobs">${r.jobs.map((x, i) => `${i ? `<span class="track ${x[1] === 'none' ? '' : 'go'}"></span>` : ''}<button class="job ${i === S.job ? 'on' : ''}" data-a="job:${i}">${mark(x[1] === 'ring' ? ['ring', '', '', 35, 0, 'var(--accent)'] : [x[1]])}<span class="two"><b style="font-weight:500">${x[0]}</b><span>${x[2]}</span></span></button>`).join('')}</div><pre class="log">${LOGS[j[1]]}</pre></div></div>`;
+}
+const other = () => `<div class="bar"><span class="grow">${tk().state}</span></div><div class="blank"><h2>#${S.tk} ${esc(tk().t)}</h2><p>Its line above is real sample data. The canvas is only drawn for #355, and the brief for #1166.</p><button class="button" data-a="ticket:355">Back to #355</button></div>`;
+
+/* ── Home ── */
+function home() {
+  const row = t => { const st = status(t); return `<div class="grid tr"><button class="tt" data-a="ticket:${t.n}"><b>${esc(t.t)}</b><span>#${t.n} · ${t.repo} · ${t.mr ? t.mr + ' ' + t.state.toLowerCase() : t.state.toLowerCase()}</span></button><div class="five">${STOPS.map(([k, n], i) => { const loud = i === t.here || ['live', 'ring', 'fail', 'you'].includes(st[i][0]); return `<button class="cell ${i === t.here ? 'here' : ''} ${i && st[i - 1][0] === 'done' ? 'go' : ''}" data-a="ticket:${t.n}:${k}" title="${n}: ${st[i][1]}">${mark(st[i])}<span class="lab">${loud ? st[i][1].split(' · ')[0] : ''}</span></button>`; }).join('')}</div><span class="two"><b style="font-weight:500;display:flex;gap:7px;align-items:center">${t.n === 1166 ? '<span class="muted">No chat yet</span>' : `${blob(t.n === 355 && S.claude === 'work' ? 'busy' : '')} ${t.n === 355 && S.claude === 'work' ? 'Working' : 'Ready'}`}</b><span>${t.cost === '$0.00' ? '' : t.cost}</span></span><span style="text-align:right">${t.next ? `<button class="button ${t.n === 355 ? 'primary' : ''}" data-a="${t.n === 355 ? 'lerato' : 'ticket:' + t.n}">${t.n === 355 && !openT().some(x => x.ch === 'g') ? 'Go on' : t.next}</button>` : '<span class="muted small">Nothing to do</span>'}</span></div>`; };
+  const g = (k, h) => `<h2 class="grp">${h}</h2>${TICKETS.filter(t => t.grp === k).map(row).join('')}`;
+  return `<div class="scroll"><div class="homep"><h1>Your tickets</h1><div class="grid heads"><span></span><div class="five">${STOPS.map(x => `<span>${x[1]}</span>`).join('')}</div><span>Claude</span><span></span></div>${g('you', 'Your move')}${g('wait', 'With reviewers')}${g('new', 'Not started')}
+  <div style="display:flex;align-items:center;gap:12px;margin-top:22px;padding:14px 12px;border-top:1px solid var(--border)"><span class="mark merged">${I('check')}</span><span class="grow">6 merged <span class="muted">and still open, with their worktrees on this Mac</span></span><button class="button plain" data-a="merged">${S.merged ? 'Hide' : 'Show'}</button><button class="button" data-say="Asks first, then closes 6 tickets and removes their worktrees.">Tidy up</button></div>${S.merged ? MERGED.map(m => `<div class="row" style="padding-left:44px"><span class="muted" style="width:44px">#${m[0]}</span><span class="grow cut">${m[1]}</span><span style="color:var(--ch-gitlab)">${m[2]} merged</span></div>`).join('') : ''}</div></div>`;
+}
+
+/* ── Over the page ── */
+function at(q, w, dx = 0) { const r = $(q)?.getBoundingClientRect() || { left: 60, bottom: 50 }; return `left:${Math.max(8, Math.min(r.left + dx, innerWidth - w - 8))}px;top:${r.bottom + 6}px;width:${w}px`; }
+const hits = () => { const q = S.q.toLowerCase(), m = x => !q || x.toLowerCase().includes(q); return { live: TICKETS.filter(t => m(`#${t.n} ${t.t} ${t.mr || ''} ${t.repo}`)), old: MERGED.filter(x => q && m(`#${x[0]} ${x[1]} ${x[2]}`)) }; };
+function swList() {
+  const { live, old } = hits(); S.sel = Math.max(0, Math.min(S.sel ?? 0, live.length - 1));
+  return live.map((t, i) => { const st = status(t), c = m => m[0] === 'ring' ? (m[5] ? 'going' : 'part') : m[0]; return `<button class="row sw ${i === S.sel ? 'on' : ''}" data-a="ticket:${t.n}"><span class="two"><b class="cut">#${t.n} ${esc(t.t)}</b><span>${t.repo}</span></span><span class="mini">${st.map((m, j) => `${j ? '<s></s>' : ''}<i class="${c(m)}"></i>`).join('')}</span><span class="small ${t.grp === 'you' ? '' : 'muted'}">${t.next || t.state}</span></button>`; }).join('') + old.map(x => `<button class="row" data-say="#${x[0]} is merged. The mockup doesn't draw it."><span class="grow cut">#${x[0]} ${x[1]}</span><span class="small" style="color:var(--ch-gitlab)">${x[2]} merged</span></button>`).join('') + (live.length + old.length ? '' : `<p class="muted" style="padding:14px">No ticket matches “${esc(S.q)}”.</p>`); }
+function over() {
+  const p = S.pop, o = $('#over'); if (!p) { o.innerHTML = ''; return; } let h = '';
+  if (p === 'switch') h = `<div class="pop" style="${at(S.stop === 'home' ? '#line .pick' : '.tick', 720)}"><div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border)">${I('search')}<input type="text" id="q" value="${esc(S.q)}" placeholder="Number, words or !MR" aria-label="Find a ticket" style="border:0;background:none;padding:2px 0;outline:none"></div><div id="hits" style="padding:6px 0">${swList()}</div><div class="small muted" style="display:flex;gap:16px;padding:9px 14px;border-top:1px solid var(--border)"><span><kbd>↑</kbd> <kbd>↓</kbd> then <kbd>return</kbd></span><span class="grow">Opens at the stop it is at</span><span>6 merged: type to find them</span></div></div>`;
+  if (p === 'levels') { const pts = [['Left develop', 'Dec 7'], ['Pushed', '8d1e0b7'], ['Committed', '9f2c41b'], ['You reviewed', '1:40 PM'], ["Claude's turn", '2:31 PM'], ['Now', 'your files']];
+    h = `<div class="pop" style="${at('#lvb', 880)}"><div class="lv" style="height:46px;border-bottom:1px solid var(--border)"><b>What to compare</b><div class="scale">${pts.map((x, i) => `<span style="left:${i * 20}%"><b>${x[0]}</b>${x[1]}</span>`).join('')}</div><span></span></div>${Object.entries(LEVELS).map(([k, l]) => { const st = k === 'still' ? stillSum() : [l[6], l[7]], n = k === 'still' ? left().length : l[5].length; return `<button class="lv ${S.level === k ? 'on' : ''}" data-a="level:${k}"><span class="two"><b>${l[0]}</b>${k === 'still' ? '<span>Skips what you marked Reviewed</span>' : ''}</span><span class="sp"><i class="${k === 'still' ? 'dots' : ''}" style="left:${l[3] * 20}%;width:${(l[4] - l[3]) * 20}%"></i></span><span class="num">${s(n, 'file')} <span class="plus">+${st[0]}</span> <span class="minus">−${st[1]}</span></span></button>`; }).join('')}<h3 style="border-top:1px solid var(--border);padding:10px 18px 4px">Or one commit</h3><div class="commits">${COMMITS.map((c, i) => `<button class="row ${S.level === 'commit' && S.commit === i ? 'on' : ''}" data-a="commitlv:${i}"><code>${c[0]}</code><span class="cut">${c[1]}</span></button>`).join('')}</div></div>`; }
+  if (p === 'files') h = `<div class="pop" style="left:44px;top:${54 + 44 + 4}px;width:600px;bottom:12px;display:flex;flex-direction:column"><h3 style="padding-bottom:8px;border-bottom:1px solid var(--border)">${23 - left().length} of 23 reviewed</h3><div class="scroll">${F.map(f => `<button class="row" style="padding:4px 14px" data-a="file:${f.i}">${f.read ? `<span class="mark done" style="width:16px;height:16px">${I('check')}</span>` : '<span class="mark none" style="width:16px;height:16px;border-color:var(--warn)"></span>'}<span class="two grow"><b class="mono cut" style="font-weight:500">${f.base}</b><span class="cut" style="font-size:11.5px">${f.dir}</span></span>${openT().filter(t => t.f === f.i).map(t => `<span class="small" style="color:var(--ch-${t.ch === 'g' ? 'gitlab' : 'local'})">${t.ch === 'g' ? 'GitLab' : 'Private'}</span>`).join('')}<span class="small" style="white-space:nowrap"><span class="plus">+${f.a}</span> <span class="minus">−${f.d}</span></span></button>`).join('')}</div></div>`;
+  if (p === 'send') { const l = [...unsent(), ...T.filter(t => t.handed && !t.done)], r = $('#stage').getBoundingClientRect(); h = `<div class="pop" style="right:${innerWidth - r.right + 12}px;top:102px;width:440px;padding:14px"><b>Send to Claude</b><p class="muted small" style="margin-bottom:8px">Claude changes the code and answers here, in your threads. Nothing goes to GitLab.</p>${l.map(t => `<button class="row" style="padding:7px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:8px;align-items:flex-start" data-a="thread:${t.id}"><span style="color:var(--ch-${t.ch === 'g' ? 'gitlab' : 'local'});padding-top:2px">${I(t.ch === 'g' ? 'globe' : 'lock')}</span><span class="two grow"><span style="color:var(--text);font-size:13px">${t.say[0][0] === 'lerato' ? 'Lerato: ' : ''}${t.unsent ? t.say.at(-1)[1] : t.say[0][1]}</span><span class="cut">${F[t.f].base}</span></span></button>`).join('')}<textarea rows="2" id="overall" placeholder="Anything about the whole change? (optional)" style="margin-top:8px"></textarea><div class="acts" style="justify-content:flex-end"><button class="button plain" data-a="pop:">Cancel</button><button class="button primary" data-a="send">${cl('Send to Claude')}</button></div></div>`; }
+  if (p === 'conf') h = `<div class="pop" style="${at('.bar .pick', 320)}"><h3>From .vscode/launch.json</h3>${['Local Debug', 'Dev Debug', 'Staging Debug', 'Staging Profile'].map(c => `<button class="row ${c === S.conf ? 'on' : ''}" data-a="conf:${c}"><span class="grow">${c}</span><span class="mono muted">env.${c.split(' ')[0].toLowerCase()}</span></button>`).join('')}</div>`;
+  if (p === 'device') h = `<div class="pop" style="${at('.bar .pick:nth-of-type(2)', 400)}">${[['Pixel 8', 'Phone, by cable', S.running && S.device === 'Pixel 8' ? 'Running #355' : 'Ready'], ['Pixel Tablet', 'Android emulator', 'Off. Starts when you run.'], ['iPhone 17 Pro', 'iOS simulator', 'Ready'], ['This Mac', 'macOS', 'Ready']].map(d => `<button class="row ${d[0] === S.device ? 'on' : ''}" data-a="device:${d[0]}">${I('phone')}<span class="two grow"><b>${d[0]}</b><span>${d[1]}</span></span><span class="small ${d[2].startsWith('Running') ? 'plus' : 'muted'}">${d[2]}</span></button>`).join('')}<button class="row muted" style="border-top:1px solid var(--border)" data-say="Opens the Device Manager.">Device Manager</button></div>`;
+  if (p === 'log') h = `<div id="drawer"><div class="bar"><b>Log</b><span class="grow muted">${S.conf} on ${S.device}</span><button class="button" data-ask="Look at the app's log, Claude. Is anything wrong?">${cl('Read it, Claude')}</button><button class="iconb" data-a="pop:" aria-label="Close">${I('x')}</button></div><pre class="log"><span class="m">Launching lib/main.dart on Pixel 8 in debug mode...</span>
+<span class="g">✓ Built build/app/outputs/flutter-apk/app-staging-debug.apk</span>
+Syncing files to device Pixel 8...                               142ms
+<span class="m">14:24:08</span> Library: 24 books loaded
+<span class="m">14:31:50</span> Developer: Cloudflare failure rate set to 100%
+<span class="w"><span class="m">14:32:02</span> Cover of book 4417 failed on Cloudflare. Using the artifact service.</span>
+<span class="w"><span class="m">14:32:02</span> Cover of book 4420 failed on Cloudflare. Using the artifact service.</span>
+<span class="m">14:32:03</span> GET /api/v1/artifacts/covers/4417.jpg 200 (88 ms)
+<span class="m">14:32:03</span> GET /api/v1/artifacts/covers/4420.jpg 200 (91 ms)
+<span class="m">14:35:40</span> Download started: Platinum Physical Sciences
+<span class="w"><span class="m">14:35:40</span> Download failed on Cloudflare. Using the artifact service.</span>
+<span class="m">14:35:41</span> GET /api/v1/artifacts/books/4417.epub 200</pre></div>`;
+  o.innerHTML = h; const q = $('#q');
+  if (q) { q.focus(); q.oninput = () => { S.q = q.value; S.sel = 0; $('#hits').innerHTML = swList(); }; }
+}
+
+/* ── Drawing and actions ── */
+function draw() {
+  const old = $('#diff')?.scrollTop, osc = $('#stage > .scroll')?.scrollTop, key = S.stop + S.tk;
+  document.body.className = S.stop === 'home' ? 'home' : '';
+  drawLine(); $('#stage').innerHTML = { home, brief, review, try: tryit, ship, pipeline }[S.stop]();
+  const d = $('#diff'); if (d) { if (key === S.key) d.scrollTop = old || 0; else { const u = $$('[data-f]', d).find(x => !F[x.dataset.f].read); if (u) d.scrollTop = u.offsetTop - d.offsetTop; }d.onscroll = spy; spy(); }
+  const sc = $('#stage > .scroll'); if (sc && key === S.key) sc.scrollTop = osc || 0;
+  S.key = key; over();
+}
+let tt; function toast(x) { $('#toast').textContent = x; clearTimeout(tt); tt = setTimeout(() => $('#toast').textContent = '', 2600); }
+function go(k) { S.pop = ''; S.q = ''; S.stop = k; const h = k === 'home' ? 'home' : S.tk === 355 ? k : `${S.tk}-${k}`; if (location.hash !== '#' + h) { mute = true; location.hash = h; } draw(); drawChat(); }
+const focusRep = () => { const r = $('#rep'); if (r) { r.focus({ preventScroll: true }); r.setSelectionRange(r.value.length, r.value.length); r.oninput = () => S.draft = r.value; } };
+const A = {
+  go: k => go(k), pop: k => { S.pop = S.pop === k ? '' : k || ''; S.q = ''; S.sel = 0; drawLine(); over(); $('#drawer')?.classList.add('in'); },
+  ticket: (n, k) => { S.tk = +n; go(k || STOPS[tk().here][0]); },
+  lerato: () => { S.tk = 355; go('review'); toThread(T[1]); },
+  level: k => { S.level = k; S.stillSet = k === 'still' ? left().map(f => f.i) : null; S.compose = null; S.pop = ''; S.key = ''; S.tk = 355; go('review'); },
+  commitlv: i => { S.level = 'commit'; S.commit = +i; S.pop = ''; COMMITS[i][2].forEach(x => S.open[x] = 1); S.key = ''; draw(); },
+  file: i => { S.pop = ''; toFile(+i); }, open: l => { l.split(',').forEach(i => S.open[i] = 1); draw(); }, full: i => { S.full[i] = !S.full[i]; draw(); },
+  read: i => { const f = F[i]; f.read = !f.read; if (f.read) { delete S.open[i]; f.since = false; } const nx = f.read && levelFiles().map(x => F[x]).find(x => x.i > +i && !x.read); if (nx) toFile(nx.i); else draw(); if (!left().length) toast('All 23 files reviewed.'); },
+  sbs: () => { S.sbs = !S.sbs; const x = S.at; draw(); toFile(x); }, next: () => { const o = openT().sort((a, b) => a.f - b.f); S.nt = ((S.nt ?? -1) + 1) % o.length; toThread(o[S.nt]); }, thread: id => { S.pop = ''; toThread(T.find(t => t.id === id)); },
+  reply: id => { S.reply = id || null; S.compose = null; S.draft = ''; draw(); focusRep(); },
+  draft: () => { S.draft = 'Not on purpose, thanks. The details page should keep filling the frame, so I am putting it back to cover.'; draw(); focusRep(); toast('Claude filled the box. Only you can post it.'); },
+  post: id => { const t = T.find(x => x.id === id), v = ($('#rep').value || '').trim(); if (!v) return focusRep(); t.say.push(['me', esc(v)]); if (t.ch === 'p') t.unsent = true; else toast('Posted to !177 as you.'); S.reply = null; S.draft = ''; draw(); },
+  hand: id => { const t = T.find(x => x.id === id); t.handed = !t.handed; draw(); }, done: id => { const t = T.find(x => x.id === id); t.done = true; t.unsent = false; draw(); toast(t.ch === 'g' ? 'Resolved on GitLab.' : 'Done with that one.'); },
+  comment: (f, b) => { S.compose = { f: +f, b: +b, ch: 'p' }; S.reply = null; S.draft = ''; draw(); focusRep(); }, ch: c => { S.compose.ch = c; draw(); focusRep(); }, nocompose: () => { S.compose = null; draw(); },
+  addc: () => { const v = $('#rep').value.trim(); if (!v) return focusRep(); const c = S.compose, r = parse(variant(F[c.f])[0]).find(x => x.b === c.b); T.push({ id: 'n' + T.length, ch: c.ch, f: c.f, at: r.t, unsent: c.ch === 'p', say: [['me', esc(v)]] }); S.compose = null; S.draft = ''; draw(); if (c.ch === 'g') toast('Posted to !177 as you.'); },
+  send: () => { const l = [...unsent(), ...T.filter(t => t.handed && !t.done)], o = $('#overall')?.value.trim(); l.forEach(t => { t.unsent = false; t.sent = t.ch === 'p'; }); S.pop = ''; draw(); ask(`<span class="tag">Review</span>Review round 5 (${s(l.length, 'comment')})${o ? '<br>' + esc(o) : ''}`, `<div class="tool">${I('right')}<b>Edit</b><code class="cut grow">cloudflare_fallback_interceptor_test.dart</code><span class="ok">✓</span></div><p>Done, and I answered in your ${l.length === 1 ? 'thread' : 'threads'}.</p>`, () => l.forEach(t => { if (t.ch === 'p') { t.sent = false; t.say.push(['claude', 'Added a test that answers 403 and checks the second request. It passes.']); } else { t.handed = false; T.push({ id: 'a' + T.length, ch: 'p', f: t.f, at: t.at, say: [['claude', "About Lerato's question: it was a slip. Cover is right here. Want me to put it back?"]] }); } })); },
+  edit: i => { if (S.tk !== 355) return toast('The mockup edits #355 only.'); S.edit = +i; draw(); const e = $('#ed'); e.focus(); getSelection().selectAllChildren(e); getSelection().collapseToEnd(); }, cancelEdit: () => { S.edit = -1; draw(); }, keepEdit: () => { const v = $('#ed').innerHTML; if (v !== S.secs[S.edit].b) { S.secs[S.edit].b = v; S.dirty = true; } S.edit = -1; draw(); },
+  reword: () => { $('#ed').innerHTML = '<p>Some schools block Cloudflare or reach it slowly. Downloads then stop halfway and covers stay grey, although the artifact service has the same files.</p>'; toast('Reworded. Press Done to keep it, or Cancel.'); },
+  fill: () => S.tk === 355 ? fill() : toast('The mockup writes #355 only.'), stopFill: () => { clearInterval(ft); S.fill = 'draft'; draw(); }, keepFill: () => { S.secs[2].b = li(AC.join('\n').slice(0, S.fillText).split('\n')); S.fill = ''; S.dirty = true; draw(); }, dropFill: () => { S.fill = ''; draw(); },
+  save: () => { S.dirty = false; draw(); toast('Saved to GitLab as you.'); }, undo: () => { S.secs = SECS(); S.dirty = false; draw(); },
+  step: i => { S.steps[i] ^= 1; draw(); }, shot: () => { if (S.shots < 5) S.shots++; draw(); toast('Screenshot taken and copied.'); }, reload: () => { S.fresh = true; draw(); toast('Reloaded with the latest code.'); }, stopapp: () => { S.running = false; draw(); }, runapp: () => { S.running = S.fresh = true; draw(); },
+  conf: c => { S.conf = c; S.pop = ''; S.running = false; draw(); }, device: d => { if (d !== S.device) S.running = false; S.device = d; S.pop = ''; draw(); },
+  commitBox: () => { S.commitBox = !S.commitBox; draw(); }, commit: () => { (S.newc = S.newc || []).unshift(['5be7a13', esc($('#cmsg').value), []]); S.unc = 0; S.unp++; S.commitBox = false; sync(); draw(); }, push: () => { S.pushed = [...(S.newc || []), COMMITS[0], ...(S.pushed || [])]; S.newc = []; S.unp = 0; sync(); draw(); toast('Pushed. A new pipeline starts.'); }, bring: () => { S.behind = 0; draw(); toast('The latest develop is in.'); },
+  shipall: () => ask('Handle it, Claude: bring the latest develop in, commit in sensible commits, then push.', '<p>Brought in 3 commits from develop without conflicts, made 2 commits and pushed. A new pipeline is starting.</p>', () => { S.pushed = [['5be7a13', 'Fall back on 403 and 404 too', []], ['c81f0aa', 'Limit the stored failure rate', []], COMMITS[0]]; S.unc = S.unp = S.behind = 0; sync(); }),
+  run: i => { S.run = +i; S.job = Math.max(0, RUNS[i].jobs.findIndex(j => ['ring', 'fail'].includes(j[1]))); draw(); }, job: i => { S.job = +i; draw(); }, tell: () => { S.tell = !S.tell; draw(); }, merged: () => { S.merged = !S.merged; draw(); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a],[data-say],[data-ask]');
+  if (b) { if (b.dataset.say) toast(b.dataset.say); else if (b.dataset.ask) { S.pop = ''; over(); ask(b.dataset.ask, '<p>This is a mockup, so I stop here. In Workbench you would see me work, then answer.</p>'); } else { const [k, ...v] = b.dataset.a.split(':'); A[k](...v); } }
+  else if (e.target.id === 'over') { S.pop = ''; drawLine(); over(); } });
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); return A.pop('switch'); }
+  if (S.pop === 'switch') { const l = hits().live; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.sel = Math.max(0, Math.min(l.length - 1, S.sel + (e.key === 'ArrowDown' ? 1 : -1))); $('#hits').innerHTML = swList(); } if (e.key === 'Enter' && l[S.sel]) { e.preventDefault(); return A.ticket(l[S.sel].n); } }
+  if (e.key === 'Escape' && S.pop) return A.pop('');
+  if (e.target.matches('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey || S.stop === 'home') return;
+  if (STOPS[+e.key - 1]) return go(STOPS[+e.key - 1][0]);
+  if (S.stop === 'review' && S.tk === 355) { const u = levelFiles().filter(i => !F[i].read || S.open[i]), i = u.indexOf(S.at); if (e.key === 'j' && u[i + 1] !== undefined) toFile(u[i + 1]); if (e.key === 'k' && i > 0) toFile(u[i - 1]); if (e.key === 'r') A.read(S.at); if (e.key === 'n' && openT().length) A.next(); if (e.key === 'f') A.pop('files'); } });
+
+/* ── Addresses: each screen has its own ── */
+let mute = false;
+function route() {
+  if (mute) { mute = false; return; }
+  clearInterval(ft); S.fill = ''; S.edit = -1; S.pop = ''; S.tk = 355; S.key = ''; S.reply = null; S.compose = null; S.sbs = false; T[1].handed = false; S.level = 'whole'; S.run = 0; S.job = 4;
+  const h = location.hash.slice(1) || 'home', m = h.match(/^(\d+)-(\w+)$/), set = (k, f) => { S.stop = k; f && f(); draw(); drawChat(); };
+  if (m && TICKETS.some(t => t.n === +m[1])) { S.tk = +m[1]; return set(m[2]); }
+  ({ switcher: () => set('review', () => S.pop = 'switch'), 'brief-writing': () => { set('brief', () => { S.edit = 0; S.fill = 'on'; S.fillText = 190; }); },
+    'review-levels': () => set('review', () => S.pop = 'levels'), 'review-files': () => set('review', () => S.pop = 'files'), 'review-turn': () => set('review', () => S.level = 'turn'), 'review-side': () => set('review', () => S.sbs = true),
+    'review-gitlab': () => { set('review'); S.reply = 'g1'; S.draft = 'Not on purpose, thanks. The details page should keep filling the frame, so I am putting it back to cover.'; toThread(T[1]); },
+    'review-send': () => { set('review'); T[1].handed = true; T[2].unsent = !T[2].done; S.pop = 'send'; draw(); },
+    'try-devices': () => set('try', () => S.pop = 'device'), 'try-log': () => set('try', () => S.pop = 'log'), 'pipeline-failed': () => set('pipeline', () => { S.run = 1; S.job = 3; }), start: () => { S.tk = 1166; set('brief'); } }[h] || (() => set(['home', ...STOPS.map(x => x[0])].includes(h) ? h : 'home')))();
+}
+addEventListener('hashchange', route); addEventListener('resize', () => over()); route();
+</script>
+</body>
+</html>

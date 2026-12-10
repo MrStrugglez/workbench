@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run log</title><style>
+/* Today's run log (modules/app-run/web/app-run.css), without its row of tabs and its steps */
+:root{--bg:#0d1117;--bg-soft:#161b22;--bg-strong:#21262d;--border:#30363d;--text:#e6edf3;--muted:#8d96a0;--accent:#4493f8;--accent-soft:rgba(56,139,253,.15);--ok:#3fb950;--bad:#f85149;--warn:#d29922;--on-fill:#0d1117;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(139,148,158,.3) transparent}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer}svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}:focus-visible{outline:2px solid var(--accent);outline-offset:1px}[hidden]{display:none!important}
+.panel{--tone:var(--accent);height:100%;display:flex;flex-direction:column;border-left:1px solid var(--border)}.panel.running{--tone:var(--ok)}.panel.failed{--tone:var(--bad)}
+.facts{flex:none;padding:14px 12px 12px 18px;box-shadow:inset 0 3px 0 var(--tone);display:flex;flex-direction:column;gap:9px}.fl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.fl b{font-weight:600}.muted{color:var(--muted)}.sp{flex:1}
+.b{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);font-size:12.5px;white-space:nowrap}.b:hover{background:var(--bg-strong)}.grp{display:inline-flex}.grp .b:first-child{border-radius:6px 0 0 6px}.grp .b:last-child{border-radius:0 6px 6px 0;border-left:0}.stop svg{width:11px;height:11px;color:var(--bad)}.x{width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--muted);display:grid;place-items:center}.x:hover{background:var(--bg-strong);color:var(--text)}.x svg{width:16px;height:16px}
+.ferr{overflow-wrap:anywhere;padding:6px 10px;border-radius:6px;background:rgba(248,81,73,.1)}
+.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 12px 7px 18px;background:var(--bg-soft);border:solid var(--border);border-width:1px 0;font-size:12px}
+.filter{flex:1 1 140px;max-width:260px;display:flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg)}.filter:focus-within{border-color:var(--accent)}.filter svg{color:var(--muted)}.filter input{flex:1;min-width:0;padding:0;border:0;background:none;font-size:12.5px;outline:none}::placeholder{color:var(--muted);opacity:1}
+.lb{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:1px solid var(--border);border-radius:7px;background:var(--bg);font-size:12px}.lb:hover{background:var(--bg-strong)}.lb small{color:var(--muted);font-size:11px}.lb.on{border-color:#2f6bb5;background:var(--accent-soft);color:#79b8ff}.lb.err{border-color:rgba(248,81,73,.5);color:#ff7b72}
+.wrap{position:relative;flex:1;min-height:0;display:flex}.log{flex:1;overflow:auto;padding:8px 0 28px;font:12px/1.6 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}.log.nowrap{white-space:pre;overflow-wrap:normal}
+.e{position:relative;padding:0 44px 0 18px}.e:hover{background:rgba(230,237,243,.04)}.e .c,.e .ask{position:absolute;top:1px;right:12px;width:24px;height:20px;padding:0;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--muted);display:none;place-items:center}.e:hover .c,.c:focus-visible{display:grid}.e .ask{display:inline-flex;top:-1px;right:40px;width:28px;height:22px;border-color:transparent;background:none}.e .ask:hover,.e .ask:focus-visible{background:var(--bg-strong);z-index:1}.e .c svg{width:12px;height:12px}.e.error{padding-right:72px}.e.here{box-shadow:inset 3px 0 0 var(--bad);background:rgba(248,81,73,.08)}
+.box{border-left:2px solid color-mix(in srgb,var(--t) 40%,transparent);padding-left:9px;margin:2px 0;color:var(--t)}.box .h{display:flex;gap:1ch;align-items:baseline}.box .h span:nth-child(2){flex:1}.box .many{font-weight:600}.box time{color:var(--muted);font-size:11px;font-weight:400}.log.line .k+.e,.log.line .e+.k{margin-top:4px;padding-top:4px;border-top:1px solid rgba(48,54,61,.7)}.log.space .k+.e,.log.space .e+.k{margin-top:8px}
+.cmd{color:var(--accent);margin:4px 0}.okl{color:var(--ok)}.and{color:var(--muted);display:flex;gap:10px}.and i{font-style:normal;width:170px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.W{color:var(--warn)}.badl{color:#ff7b72}.clr{margin:0 18px 8px;padding-bottom:6px;border-bottom:1px dashed var(--border);color:var(--muted);font:12px -apple-system,sans-serif}.lk{border:0;background:none;color:var(--accent);padding:0}.lk:hover{text-decoration:underline}u{text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.end{position:absolute;right:22px;bottom:18px;box-shadow:0 2px 10px rgba(0,0,0,.4)}.menu{position:fixed;z-index:5;background:#1c2128;border:1px solid #484f58;border-radius:9px;padding:5px;box-shadow:0 14px 40px rgba(0,0,0,.6)}.menu button{display:flex;gap:9px;align-items:center;width:100%;min-width:200px;height:31px;border:0;background:none;border-radius:6px;padding:0 10px;text-align:left}.menu button:hover,.menu button:focus-visible{background:#2d333b;outline:0}.menu i{width:13px;display:grid}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:var(--text);color:var(--bg);border-radius:9px;padding:7px 14px;max-width:90%}
+</style></head><body><div id="root" style="height:100%"></div><div id="over"></div><div id="toast" hidden></div><script src="gloop-parts.js"></script>
+<script>
+const $=s=>document.querySelector(s),P={bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',refresh:'<path d="M20 11a8 8 0 0 0-14.5-4L3.500 9M3.500 4v5h5M4 13a8 8 0 0 0 14.500 4l2-2M20.500 20v-5h-5"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="1.500" fill="currentColor"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',search:'<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>',copy:'<rect x="8.500" y="8.500" width="12" height="12" rx="2"/><path d="M15.500 8.500v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',chev:'<path d="m6 9 6 6 6-6"/>',check:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',spark:'<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>'},I=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+let tt;const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3000)},tell=m=>parent!==window?parent.postMessage(m,'*'):toast(m.wb==='toast'?m.text:'To the frame: '+JSON.stringify(m)),say=text=>tell({wb:'toast',text}),close=()=>tell({wb:'drawer',src:null});
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),mark=s=>esc(s).replace(/https?:\/\/[^\s)]+|(?:package:|lib\/)[\w./-]+\.dart(?::\d+)*/g,m=>`<u title="Click to copy">${m}</u>`);
+/* kind|text: c command, o ok, l line, a android, w android warning, b logger's box (colour;kind;time;text), E error box, r red line */
+const build=`c|$ flutter run -d 38121FDJH00B7Z --debug --target lib/main.dart --dart-define-from-file=../../optimi-app/config/env/env.local --flavor staging
+l|Launching lib/main.dart on Pixel 8 in debug mode...
+l|Running Gradle task 'assembleStagingDebug'...`,run=`${build}                          58.3s
+o|✓ Built build/app/outputs/flutter-apk/app-staging-debug.apk
+l|Installing build/app/outputs/flutter-apk/app-staging-debug.apk...         4.1s
+a|FlutterActivityAndFragmentDelegate|Creating FlutterEngine.
+a|ProfileInstaller|Installing profile for com.optimi.app.staging
+l|Syncing files to device Pixel 8...                                  142ms
+b|#79c0ff;Startup;14:09:21.048;Environment: local\\nFlavor: staging\\nAPI: http://10.0.2.2:5000
+b|#7ee787;HTTP;14:09:22.317;GET /api/v1/library 200 in 184 ms
+b|#7ee787;HTTP;14:09:22.590;GET /api/v1/artifacts/covers?ids=24 200 in 96 ms
+a|Choreographer|Skipped 34 frames! The application may be doing too much work on its main thread.
+w|WindowOnBackDispatcher|OnBackInvokedCallback is not enabled for the application.
+b|#79c0ff;Library;14:09:22.804;24 books, 9 downloaded
+E|14:11:47.120;Cloudflare download failed for Biology Grade 11\\nStatus: 503\\nURL: https://cdn.optimi.example/artifacts/biology-11.epub\\n#0  ArtifactRemoteDataSourceImpl.download (package:optimi_app/features/artifact/data/artifact_remote_data_source.dart:63:9)\\n#1  DownloadArtifactUseCase.call (package:optimi_app/features/artifact/domain/download_artifact_use_case.dart:28:22)
+b|#e3b341;Artifact;14:11:47.133;Falling back to the artifact service for 10 minutes
+b|#7ee787;HTTP;14:11:49.902;GET /api/v1/artifacts/biology-11/file 200 in 2 731 ms
+l|Performing hot reload...
+l|Reloaded 3 of 912 libraries in 402ms (compile: 38 ms, reload: 171 ms, reassemble: 142 ms).
+b|#7ee787;HTTP;14:21:30.411;GET /api/v1/library 200 in 121 ms
+b|#79c0ff;Library;14:21:30.602;24 books, 10 downloaded`;
+const LOGS={running:run,starting:build,failed:`${build}
+r|lib/features/artifact/data/artifact_remote_data_source.dart:41:18: Error: The getter 'fallbackWindow' isn't defined for the class 'ArtifactRemoteDataSourceImpl'.
+l| - 'ArtifactRemoteDataSourceImpl' is from 'package:optimi_app/features/artifact/data/artifact_remote_data_source.dart'.
+l|Try correcting the name to the name of an existing getter, or defining a getter or field named 'fallbackWindow'.
+l|    if (age < fallbackWindow) {
+l|              ^^^^^^^^^^^^^^
+r|Target kernel_snapshot_program failed: Exception
+r|FAILURE: Build failed with an exception.
+l|Running Gradle task 'assembleStagingDebug'...                          21.7s
+r|Error: Gradle task assembleStagingDebug failed with exit code 1`,api:`c|$ dotnet build OptimiAppApi
+l|  Determining projects to restore...
+l|  All projects are up-to-date for restore.
+l|  optimi-app-api -> OptimiAppApi/bin/Debug/net10.0/optimi-app-api.dll
+o|✓ Build succeeded. 0 warnings, 0 errors, 6.2s
+c|$ dotnet OptimiAppApi/bin/Debug/net10.0/optimi-app-api.dll
+l|info: Microsoft.Hosting.Lifetime[14]
+l|      Now listening on: http://localhost:5000
+l|info: Microsoft.Hosting.Lifetime[0]
+l|      Hosting environment: Local
+l|info: OptimiAppApi.RequestLog[0]
+l|      GET /scalar 200 in 41 ms
+l|info: OptimiAppApi.RequestLog[0]
+l|      GET /api/v1/library 200 in 18 ms`};
+let S;const HEAD={running:['running','<b>Local Debug</b> on <b>Pixel 8</b>','14 min ago'],starting:['','<b>Local Debug</b> on <b>Pixel 8</b>','just now'],failed:['failed','<b>Local Debug</b> on <b>Pixel 8</b>','2 min ago, took 24s'],api:['running','<b>Local Debug</b>','6 min ago']};
+function rows(){const q=S.q.toLowerCase();return S.lines.map((l,i)=>({k:l[0],t:l.slice(2),i})).filter(l=>i0(l)&&(S.and||l.k!=='a')&&(!q||l.t.toLowerCase().includes(q)))}
+const i0=l=>S.all||l.i>=S.from;
+function entry({k,t}){let h,er='';const cls={c:'cmd',o:'okl',r:'badl'}[k]||'';
+ if('aw'.includes(k)){const [g,...m]=t.split('|');h=`<div class="and ${k==='w'?'W':''}"><i>${k==='w'?'W':'D'} ${g}</i><span>${esc(m.join('|'))}</span></div>`}
+ else if('bE'.includes(k)){const p=t.split(';');if(k==='E')p.unshift('#ff7b72','Artifact');const [c,g,tm,...m]=p,x=m.join(';').split('\\n');if(k==='E')er='error';h=`<div class="box" style="--t:${c}"><div class="h ${x[1]?'many':''}"><span>[${g}]</span><span>${mark(x[0])}</span><time>${tm}</time></div>${x.slice(1).map(y=>`<div>${mark(y)}</div>`).join('')}</div>`}
+ else{if(k==='r')er='error';h=`<div class="${cls}">${mark(t)}</div>`}
+ return `<div class="e ${er} ${'bE'.includes(k)?'k':''}">${h}${er?`${Gloop.arm('look',{key:'err-'+h.replace(/<[^>]*>/g,'').slice(0,90),h:20,cls:'ask',about:'this error',line:'Reads this error and the code, and tells you in the chat why it happens. Changes nothing.'})}`:''}<button class="c" title="Copy this entry" aria-label="Copy this entry">${I('copy')}</button></div>`}
+function body(end){const L=$('.log'),r=rows();L.className=`log ${S.apart} ${S.wrap?'':'nowrap'}`;L.innerHTML=(S.from&&!S.all?`<div class="clr">Cleared just now · <button class="lk" id="earlier">Show earlier lines</button></div>`:'')+(r.map(entry).join('')||`<p class="e muted" style="font-family:-apple-system,sans-serif">${S.q?'No line has those words.':'Waiting for what comes next…'}</p>`);const n=r.filter(l=>'Er'.includes(l.k)).length;$('#errs').hidden=!n;$('#errs').textContent=`${n} error${n===1?'':'s'}`;if(end)L.scrollTop=L.scrollHeight}
+function load(){const[h,dev,cfg]=location.hash.slice(1).split('/').map(decodeURIComponent),id=LOGS[h]?h:'running',[tone,what0,ago]=HEAD[id],what=dev?`<b>${esc(cfg)}</b> on <b>${esc(dev)}</b>`:what0;S={id,lines:LOGS[id].split('\n'),q:'',and:false,apart:'line',wrap:true,from:0,all:false,at:-1};const n=S.lines.filter(l=>l[0]==='a').length;
+ $('#over').innerHTML='';$('#root').innerHTML=`<aside class="panel ${tone}" role="dialog" aria-label="Run log"><div class="facts"><div class="fl"><span>${what}</span><span class="muted">${ago}</span><span class="sp"></span>${id==='running'?`<span class="grp"><button class="b" data-a="r" title="Keeps the app's state (r)">${I('bolt')}Hot reload</button><button class="b" data-a="R" title="Starts the app afresh (Shift R)">${I('refresh')}Hot restart</button></span>`:''}${id!=='failed'?`<button class="b stop" data-a="stop">${I('stop')}Stop</button>`:''}</div>${id==='failed'?`<div class="ferr" role="alert">The build failed: the getter 'fallbackWindow' isn't defined for the class 'ArtifactRemoteDataSourceImpl'.</div>`:''}</div>
+ <div class="bar"><label class="filter">${I('search')}<input type="text" id="q" placeholder="Filter" aria-label="Filter the log"></label>${id==='api'?'':`<button class="lb" data-a="and" aria-pressed="false" title="Android's own debug and info lines (its warnings and errors always show)">Android lines${n?` <small>${n}</small>`:''}</button>`}<button class="lb err" id="errs" data-a="err" title="Go to the next error (Shift: the one before)"></button><span class="sp"></span><button class="lb" data-a="clear" title="Clear the log, to watch what happens next (⌘K)">Clear</button><button class="lb" data-a="copy" aria-haspopup="menu">${I('copy')}Copy${I('chev')}</button><button class="lb" data-a="view" aria-haspopup="menu">View${I('chev')}</button></div>
+ <div class="wrap"><div class="log" tabindex="0" aria-label="Run log"></div><button class="b end" data-a="end" hidden>Jump to the end</button></div></aside>`;
+ $('#q').oninput=e=>{S.q=e.target.value;body()};$('.log').onscroll=e=>{const L=e.target;$('.end').hidden=L.scrollHeight-L.scrollTop-L.clientHeight<40};body(true)}
+let back;const shut=()=>{$('#over').innerHTML='';if(back)back.focus();back=null};
+function menu(el,items){back=el;$('#over').innerHTML=`<div style="position:fixed;inset:0"></div><div class="menu" role="menu">${items.map(m=>`<button role="menuitem"><i>${m[2]?I('check'):''}</i>${m[0]}</button>`).join('')}</div>`;const m=$('.menu'),r=el.getBoundingClientRect();m.style.top=r.bottom+4+'px';m.style.left=Math.min(r.left,innerWidth-m.offsetWidth-8)+'px';$('#over').firstChild.onclick=shut;[...m.children].forEach((b,i)=>b.onclick=()=>{shut();items[i][1]()});m.firstChild.focus()}
+const add=t=>{S.lines.push(...t);body(true)},A={close,r(){add(['l|Performing hot reload...','l|Reloaded 3 of 912 libraries in 398ms.'])},R(){add(['l|Performing hot restart...','l|Restarted application in 1 812ms.'])},stop(){tell({wb:'state',run:null});say('Stopped.');close()},end(){$('.log').scrollTop=1e6},
+ and(b){S.and=!S.and;b.classList.toggle('on',S.and);b.setAttribute('aria-pressed',S.and);body()},err(b,e){const f=[...document.querySelectorAll('.e.error')];if(!f.length)return;S.at=(S.at+(e.shiftKey?-1:1)+f.length)%f.length;f.forEach((x,i)=>x.classList.toggle('here',i===S.at));f[S.at].scrollIntoView({block:'center'})},
+ clear(){S.from=S.lines.length;S.all=false;body()},copy(b){menu(b,[['Copy what the log shows',()=>say('Copied what the log shows.')],['Copy the whole log',()=>say('Copied the whole log.')],...($('#errs').hidden?[]:[['Copy the errors',()=>say('Copied the errors.')]])])},
+ view(b){const s=(k,v)=>()=>{S[k]=v;body()};menu(b,[['Lines between entries',s('apart','line'),S.apart==='line'],['Space between entries',s('apart','space'),S.apart==='space'],['Tight',s('apart','none'),S.apart==='none'],['Wrap long lines',s('wrap',!S.wrap),S.wrap]])}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)return A[b.dataset.a](b,e);if(e.target.closest('.ask'))return tell({wb:'say',text:'Why does this happen in the running app? '+e.target.closest('.e').innerText.trim()});if(e.target.closest('.c'))say('Copied the entry.');else if(e.target.tagName==='U')say('Copied '+e.target.textContent);else if(e.target.id==='earlier'){S.all=true;body()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#over').innerHTML)shut();else close();return}if(e.key==='k'&&e.metaKey){e.preventDefault();A.clear();return}if(e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='INPUT')return;if(e.key==='l')close();if(S.id==='running'&&/r/i.test(e.key))A[e.key]()});
+/* With the frame: what is true now, how tall this is, and the keys this has no use for */
+const told={};function frame(k,m){const j=JSON.stringify(m);if(parent!==window&&told[k]!==j){told[k]=j;parent.postMessage({wb:k,...m},'*')}}
+addEventListener('keydown',e=>{if(parent===window||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.key.length!==1||/[rRlL]/.test(e.key)||/ /.test(e.key)||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||document.querySelector('#over>*'))return;e.preventDefault();parent.postMessage({wb:'key',key:e.key},'*')});
+addEventListener('hashchange',load);load();
+</script></body></html>

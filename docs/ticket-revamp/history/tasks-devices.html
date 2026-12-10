@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Workbench: Tasks and Devices (mockup)</title>
+<!-- Screens: #tasks #api #where #find #flow #step #add #edit #save #new #running #failed #handed #devices #shot #connect #picker #locked -->
+<style>
+:root { color-scheme: dark; --bg:#0d1117; --bg-soft:#161b22; --bg-strong:#21262d; --border:#30363d; --text:#e6edf3; --muted:#8d96a0; --accent:#4493f8;
+  --accent-soft:rgba(56,139,253,.15); --ok:#3fb950; --bad:#f85149; --warn:#d29922; --warn-soft:rgba(187,128,9,.18); --add-bg:rgba(46,160,67,.15);
+  --add-num:rgba(63,185,80,.3); --del-bg:rgba(248,81,73,.1); --del-num:rgba(248,81,73,.3); --on-fill:#0d1117; --accent-strong:#3fb950; --accent-strong-hover:#56d364;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.muted { color: var(--muted); } .small { font-size: 12.5px; } .spacer { flex: 1; } .mono { font-family: var(--mono); font-size: 12px; }
+.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+svg.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+svg.icon.fill { fill: currentColor; stroke: none; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-soft); white-space: nowrap; font-size: 13px; }
+.button:hover { background: var(--bg-strong); }
+.button svg.icon { width: 14px; height: 14px; }
+.button.primary { background: var(--accent-strong); border-color: transparent; color: var(--on-fill); font-weight: 650; }
+.button.primary:hover { background: var(--accent-strong-hover); }
+.button.small { height: 26px; padding: 0 9px; font-size: 12.5px; }
+.button:disabled { opacity: .55; cursor: default; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--muted); }
+.icon-button:hover { background: var(--bg-strong); color: var(--text); }
+.link { padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; text-align: left; }
+.link:hover { text-decoration: underline; }
+input, textarea { border: 1px solid var(--border); border-radius: 7px; background: var(--bg); padding: 5px 9px; }
+input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input::placeholder { color: var(--muted); }
+.spinner { display: inline-block; width: 11px; height: 11px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tk { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border: 0; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 650; white-space: nowrap; flex: none; }
+.place { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 0; }
+.place svg.icon { width: 14px; height: 14px; color: var(--muted); }
+h1, h2, h3, p { margin: 0; }
+
+/* shell */
+.bar { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 14px; background: var(--bg-soft); border-bottom: 1px solid var(--border); flex: none; }
+.bar .app-name { font-weight: 700; margin: 0 4px 0 8px; } .bar .view-title { font-weight: 600; color: var(--muted); }
+.dev-button { position: relative; gap: 6px; width: auto; padding: 0 8px; font-size: 12.5px; font-weight: 650; }
+.dev-button.on { background: var(--bg-strong); color: var(--text); }
+.dev-button b { color: var(--ok); }
+.app-body { display: flex; flex: 1; min-height: 0; }
+.rail { width: 196px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-right: 1px solid var(--border); background: var(--bg-soft); }
+.rail a { display: flex; align-items: center; gap: 11px; height: 36px; flex: none; padding: 0 10px; border-radius: 9px; color: var(--muted); font-size: 13.5px; font-weight: 550; text-decoration: none; position: relative; cursor: pointer; }
+.rail a:hover { background: var(--bg-strong); color: var(--text); }
+.rail a.on { background: color-mix(in srgb, var(--accent-strong) 12%, var(--bg-strong)); color: var(--text); font-weight: 650; }
+.rail a.on::before { content: ''; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-strong); }
+.rail a.on svg.icon { color: var(--accent-strong); } .rail svg.icon { width: 18px; height: 18px; }
+.rail a span.l { flex: 1; } .rail-section { margin: 14px 10px 4px; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.rail-n { min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--bg-strong); font-size: 11.5px; font-weight: 700; }
+.rail-n.bad { background: var(--bad); color: var(--on-fill); }
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-soft); }
+.tools { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--bg); flex: none; }
+.page { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.wrap { display: flex; flex-direction: column; gap: 16px; max-width: 1320px; margin: 0 auto; padding: 16px 20px 32px; }
+.cap { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 700; }
+.cap .muted { font-weight: 400; font-size: 12.5px; }
+
+/* where: the one folder choice */
+.where { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); font-size: 13px; min-width: 0; }
+.where:hover, .where.open { border-color: var(--accent); }
+.where b { font-weight: 650; white-space: nowrap; } .where > svg { color: var(--muted); }
+.find { display: block; position: relative; width: 250px; } .find svg { position: absolute; left: 9px; top: 9px; color: var(--muted); width: 15px; height: 15px; }
+.find input { width: 100%; height: 34px; padding-left: 31px; font-size: 13px; }
+kbd { position: absolute; right: 8px; top: 8px; min-width: 18px; text-align: center; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: 11px/16px var(--mono); }
+
+/* status */
+.s-success { --st: var(--ok); } .s-failed { --st: var(--bad); } .s-running { --st: var(--accent); } .s-created, .s-skipped, .s-canceled { --st: var(--muted); }
+.ico { --ci-ink: var(--bg); width: 16px; height: 16px; flex: none; color: var(--st); } .ico.lg { width: 22px; height: 22px; } .ico.s-running { animation: spin 1.1s linear infinite; }
+.segs { display: flex; gap: 2px; height: 5px; width: 100%; } .segs i { flex: 1; border-radius: 3px; background: var(--border); }
+.segs i.s-success { background: color-mix(in srgb, var(--ok) 55%, var(--bg-strong)); } .segs i.s-failed { background: var(--bad); }
+.segs i.s-running { background: var(--accent) repeating-linear-gradient(-45deg, transparent 0 4px, rgba(255,255,255,.28) 4px 8px); background-size: 11.3px 11.3px; animation: march .8s linear infinite; }
+@keyframes march { to { background-position: 11.3px 0; } }
+
+/* home */
+.runs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.runcard { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 11px 14px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); text-align: left; }
+.runcard:hover { border-color: var(--st); } .runcard.s-failed { border-color: color-mix(in srgb, var(--bad) 50%, var(--border)); background: color-mix(in srgb, var(--bad) 6%, var(--bg)); }
+.runcard.s-running { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.runcard .t { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 650; } .runcard .d { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; }
+.runcard .say { color: var(--st); font-size: 12.5px; }
+.runcard.s-success .say { color: var(--muted); }
+.grid { display: grid; grid-template-columns: 92px repeat(4, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.grid .rowname { align-self: center; font-size: 13.5px; font-weight: 650; }
+.cell { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; height: 66px; padding: 0 10px 0 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); cursor: pointer; text-align: left; }
+.cell:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.cell .x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .cell .n { font-size: 13.5px; font-weight: 600; } .cell .m { font-size: 12px; color: var(--muted); } .cell .segs { margin-top: 5px; }
+.cell .m.bad { color: var(--bad); }
+.cell.off { background: transparent; border-style: dashed; } .cell.off .n { color: var(--muted); }
+.go { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-soft); color: var(--ok); }
+.go svg.icon { width: 13px; height: 13px; margin-left: 1px; } .go:hover { background: var(--accent-strong); color: var(--on-fill); border-color: transparent; }
+.blocks { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.blockrow { display: flex; gap: 12px; padding: 8px 14px; align-items: center; } .blockrow + .blockrow { border-top: 1px solid var(--border); }
+.blockrow > b { width: 92px; flex: none; font-size: 13px; font-weight: 650; } .things { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.thing { display: flex; align-items: center; gap: 5px; font-size: 12.5px; } .thing > span { color: var(--muted); margin-right: 3px; }
+.pillb { height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-soft); font-size: 12.5px; } .pillb:hover { border-color: var(--accent); }
+.rows { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); overflow: hidden; }
+.row { display: grid; grid-template-columns: 20px minmax(170px, 260px) minmax(0, 1fr) auto 34px; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; cursor: pointer; font-size: 13px; } .row + .row { border-top: 1px solid var(--border); }
+.row:hover { background: color-mix(in srgb, var(--bg-strong) 45%, transparent); } .row .n { font-weight: 600; } .row .c { font: 12px var(--mono); color: var(--muted); }
+mark { background: rgba(56,139,253,.35); color: inherit; border-radius: 2px; }
+
+/* head of a task or run */
+.crumb { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; } .crumb button { border: 0; background: none; padding: 0; color: var(--muted); } .crumb button:hover { color: var(--accent); }
+.head { display: flex; align-items: center; gap: 12px; } .head .txt { flex: 1; min-width: 0; }
+.title { width: 100%; margin-left: -8px; padding: 1px 8px; border-color: transparent; background: none; font-size: 20px; font-weight: 700; letter-spacing: -.01em; } input.title:hover { border-color: var(--border); } input.title:focus { background: var(--bg); }
+h1 { font-size: 20px; letter-spacing: -.01em; line-height: 1.35; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; color: var(--muted); font-size: 13px; } .facts b { color: var(--text); font-weight: 600; }
+.warnline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--warn); }
+
+/* the flow */
+.flowcard { border: 1px solid var(--border); border-radius: 14px; background: var(--bg); overflow: hidden; }
+.flow { position: relative; display: flex; gap: var(--gap); padding: 24px 20px; min-height: 140px; background: radial-gradient(circle, rgba(141,150,160,.18) 1px, transparent 1.2px) 0 0 / 16px 16px, var(--bg-soft); --gap: 34px; user-select: none; -webkit-user-select: none; }
+.flow.many { --gap: 28px; }
+.flow > svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .wires path { fill: none; stroke: #484f58; stroke-width: 2; } .wires path.done { stroke: color-mix(in srgb, var(--ok) 60%, var(--bg-strong)); }
+.col { position: relative; flex: 1 1 0; min-width: 0; max-width: 224px; display: flex; flex-direction: column; gap: 10px; }
+.step { position: relative; display: flex; flex-direction: column; height: 92px; padding: 9px 10px 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.3); cursor: pointer; overflow: hidden; }
+.flow.edit .step:not(.own) { cursor: grab; }
+.step:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.step .g { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; } .step .g .ico { margin-left: auto; width: 17px; height: 17px; }
+.step .n { font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .step .s { margin-top: auto; font-size: 11.5px; color: var(--muted); }
+.step.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); } .step.new { border-color: color-mix(in srgb, var(--ok) 70%, var(--border)); }
+.step.s-failed { border-color: color-mix(in srgb, var(--bad) 60%, var(--border)); background: color-mix(in srgb, var(--bad) 8%, var(--bg)); } .step.s-failed .s, .step.s-running .s { color: var(--st); }
+.step.s-running { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); } .step.s-created, .step.s-skipped { background: var(--bg-soft); } .step.s-created .n, .step.s-skipped .n { color: var(--muted); }
+.step .prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+.step.dragging { opacity: .3; border-style: dashed; } .step.onto { border-color: var(--ok); box-shadow: 0 0 0 3px rgba(63,185,80,.25); }
+.step.onto::after { content: 'Side by side'; position: absolute; inset: auto 0 0 0; padding: 2px 0; background: var(--ok); color: var(--on-fill); font-size: 11.5px; font-weight: 650; text-align: center; }
+.ghost { position: fixed; z-index: 50; pointer-events: none; transform: rotate(1.5deg); box-shadow: 0 14px 34px rgba(0,0,0,.55); border-color: var(--accent); }
+.gapline { position: absolute; top: 16px; bottom: 16px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ok); z-index: 3; }
+.ins { position: absolute; top: 10px; left: calc(-1 * var(--gap) / 2 - 12px); width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-strong); color: var(--text); z-index: 2; }
+.ins svg.icon { width: 11px; height: 11px; stroke-width: 2.6; } .flow.isdrag .ins { opacity: 0; } .ins:hover { background: var(--accent-strong); color: var(--on-fill); }
+.addend { flex: none; width: 92px; height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1.5px dashed #484f58; border-radius: 10px; background: none; color: var(--muted); font-size: 12.5px; } .flow.many .addend { width: 40px; } .flow.many .addend span { display: none; } .addend:hover { border-color: var(--ok); color: var(--text); }
+.flowfoot { padding: 8px 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; display: flex; gap: 16px; }
+
+/* a step, opened */
+.panel { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); border: 1px solid var(--border); border-radius: 12px; background: var(--bg); } .panel > div { padding: 14px 16px; min-width: 0; display: flex; flex-direction: column; gap: 9px; } .panel > div + div { border-left: 1px solid var(--border); }
+.panel h2 { font-size: 14.5px; } .panel textarea { width: 100%; font: 12.5px/1.6 var(--mono); resize: vertical; }
+.usedby { display: flex; flex-wrap: wrap; gap: 5px; } .usedby .pillb { height: 24px; padding: 0 8px; font-size: 12px; } .usedby .pillb.me { border-color: var(--accent); }
+.reach { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; border-radius: 8px; background: var(--warn-soft); font-size: 13px; } .reach span { flex: 1; } .reach b { color: #e3b341; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* save bar, dialog, diff */
+.savebar { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 9%, var(--bg)); font-size: 13px; } .savebar .w { flex: 1; min-width: 0; } .savebar .w > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scrim { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(1,4,9,.6); }
+.dialog { width: 860px; max-width: calc(100vw - 60px); max-height: calc(100vh - 60px); display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: 0 24px 70px rgba(0,0,0,.6); overflow: hidden; }
+.dialog > header { padding: 16px 20px 12px; } .dialog > header h1 { font-size: 17px; } .dialog > .body { flex: 1; min-height: 0; overflow: auto; border-block: 1px solid var(--border); } .dialog > footer { display: flex; align-items: center; gap: 10px; padding: 12px 20px; }
+.says { margin: 0; padding: 0 0 0 18px; font-size: 13.5px; } .says li + li { margin-top: 4px; } .says small { display: block; color: var(--muted); font-size: 12.5px; }
+.diff { font: 12px/1.65 var(--mono); padding-bottom: 8px; } .dl { display: flex; white-space: pre-wrap; } .dl i { flex: none; width: 46px; padding-right: 10px; text-align: right; font-style: normal; color: var(--muted); } .dl span { flex: 1; padding-left: 10px; tab-size: 2; overflow-wrap: anywhere; } .dl.a { background: var(--add-bg); } .dl.a i { background: var(--add-num); color: var(--text); } .dl.d { background: var(--del-bg); } .dl.d i { background: var(--del-num); color: var(--text); } .hunk { padding: 4px 20px; background: var(--bg-soft); color: var(--muted); border-block: 1px solid var(--border); font-family: -apple-system, sans-serif; }
+
+/* popovers */
+.pop { position: fixed; z-index: 25; width: 400px; max-height: 520px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: 0 16px 48px rgba(0,0,0,.55); overflow: hidden; } .pop .list { overflow: auto; padding: 6px; min-height: 0; } .pop .top { padding: 10px; border-bottom: 1px solid var(--border); } .pop .top .find { width: 100%; } .pop .foot { padding: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.ph { padding: 8px 8px 3px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 13px; } .opt:hover:not(:disabled), .opt:focus-visible { background: var(--bg-strong); } .opt.on { background: var(--accent-soft); } .opt:disabled { color: var(--muted); cursor: default; } .opt .x { flex: 1; min-width: 0; } .opt small { display: block; color: var(--muted); font-size: 12px; } .opt svg.icon { color: var(--muted); } .opt.danger { color: var(--bad); }
+.menu { width: 250px; }
+
+/* a run, step by step */
+.log { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.ls + .ls { border-top: 1px solid var(--border); } .ls { scroll-margin-top: 10px; }
+.lh { display: grid; grid-template-columns: 18px 18px minmax(150px, 250px) minmax(0, 1fr) auto 16px; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 6px 16px; border: 0; background: none; text-align: left; font-size: 13px; } .lh:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-strong) 45%, transparent); } .lh:disabled { cursor: default; } .lh .k { color: var(--muted); text-align: right; } .lh .n { font-weight: 650; } .lh .say { color: var(--muted); } .s-failed > .lh .say { color: var(--text); } .s-failed > .lh { background: color-mix(in srgb, var(--bad) 7%, transparent); border-radius: 0; } .lh .chev { color: var(--muted); transition: transform .12s; } .lh[aria-expanded=true] .chev { transform: rotate(180deg); }
+.lb { padding: 4px 16px 14px 74px; display: flex; flex-direction: column; gap: 10px; }
+.err { border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--border)); border-radius: 10px; overflow: hidden; } .err .m { padding: 11px 14px; display: flex; gap: 14px; align-items: center; } .err .m > div { flex: 1; min-width: 0; } .err .m b { display: block; font-size: 14px; overflow-wrap: anywhere; } .frame { font: 12px/1.7 var(--mono); background: var(--bg-soft); padding: 6px 0; border-top: 1px solid var(--border); } .frame div { display: flex; white-space: pre-wrap; } .frame i { width: 50px; flex: none; padding-right: 12px; text-align: right; font-style: normal; color: var(--muted); } .frame .hit { background: rgba(248,81,73,.16); box-shadow: inset 3px 0 0 var(--bad); } .frame u { text-decoration: underline wavy var(--bad); text-underline-offset: 3px; }
+.part > button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; border: 0; background: none; text-align: left; font-size: 13px; } .part > button:hover .pn { color: var(--accent); } .part svg.chev { width: 13px; height: 13px; color: var(--muted); transform: rotate(-90deg); } .part.open svg.chev { transform: none; } .part .pn { font-weight: 550; } .part .bad { color: var(--bad); }
+.out { margin: 4px 0 4px 21px; padding: 8px 12px; border-radius: 8px; background: var(--bg-soft); color: #c9d1d9; font: 12px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .out .e { color: #ffa198; }
+.cmdline { display: flex; align-items: baseline; gap: 8px; font: 12px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+
+/* chat */
+aside.chat { width: 420px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--bg); } .chat header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; } .chat .msgs { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 13.5px; } .bub { margin-left: 34px; padding: 10px 14px; border-radius: 12px; background: #132339; } .bub .tag { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 5px; background: var(--accent-strong); color: var(--on-fill); font-size: 11.5px; font-weight: 700; } .bub ul { margin: 6px 0 0; padding-left: 18px; color: #b6c2cf; font-size: 12.5px; } .tool { display: flex; gap: 8px; align-items: center; padding: 5px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 12.5px; } .tool .ok { color: var(--ok); margin-left: auto; } .composer { display: flex; align-items: center; gap: 8px; margin: 10px; padding: 6px 6px 6px 14px; border: 1px solid var(--border); border-radius: 22px; color: var(--muted); font-size: 13.5px; } .composer span { flex: 1; } .send { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--accent-strong); color: var(--on-fill); display: inline-flex; align-items: center; justify-content: center; }
+.gloop { width: 15px; height: 15px; border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 35% 30%, #a6f0b5, #3fb950 55%, #1f7a35); flex: none; }
+code { font: 12px var(--mono); background: var(--bg-strong); padding: 1px 5px; border-radius: 4px; }
+
+/* devices */
+.tray { position: fixed; z-index: 25; top: 48px; right: 54px; width: 780px; max-height: calc(100vh - 64px); overflow: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.tray > header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 4px 18px; } .tray h1 { font-size: 16px; } .tray section { padding: 8px 18px 12px; } .tray section + section { border-top: 1px solid var(--border); }
+.ons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dev .corner { position: absolute; right: 5px; bottom: auto; top: 28px; width: 26px; height: 26px; }
+.dev { position: relative; display: flex; gap: 11px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-soft); min-width: 0; } .dev .scr { flex: none; width: 88px; height: 190px; padding: 0; border: 3px solid #484f58; border-radius: 13px; overflow: hidden; background: #000; position: relative; } button.scr:hover { border-color: var(--accent); } .scr svg { display: block; width: 100%; height: 100%; } .dev .x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; } .dev .x > b { font-size: 13.5px; line-height: 1.3; } .dev .bt { margin-top: auto; display: flex; flex-direction: column; gap: 6px; } .dev .button { width: 100%; padding: 0 6px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; } .dot.off { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); } .dot.warn { background: var(--warn); }
+.dr { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; } .dr > svg { color: var(--muted); } .dr .x { flex: 1; min-width: 0; } .dr + .dr { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.shelf { display: flex; gap: 12px; } .sh { display: flex; gap: 9px; align-items: center; padding: 0; border: 0; background: none; text-align: left; font-size: 12.5px; flex: 1; min-width: 0; } .sh .im { width: 40px; height: 86px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); flex: none; } .sh:hover .im { border-color: var(--accent); } .sh svg { width: 100%; height: 100%; display: block; } .sh small { display: block; color: var(--muted); font-size: 12px; }
+.shot { display: flex; gap: 24px; padding: 10px 18px 20px; } .shot .big { width: 262px; height: 568px; max-height: calc(100vh - 170px); flex: none; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #f6f7f9; } .shot .big svg { width: 100%; height: 100%; display: block; } .shot .x { flex: 1; display: flex; flex-direction: column; gap: 12px; } .copied { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; background: var(--add-bg); } .copied svg { color: var(--ok); } .facts2 { display: grid; grid-template-columns: 78px 1fr; gap: 5px 10px; font-size: 13px; } .facts2 span:nth-child(odd) { color: var(--muted); }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ways > div { border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; } .ways ol { margin: 0; padding-left: 18px; } .ways li + li { margin-top: 3px; }
+
+/* the picker, shown as a component */
+.runline { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); font-size: 13.5px; }
+.trig { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-soft); font-size: 13px; white-space: nowrap; } .trig b { font-weight: 600; } .trig:hover, .trig.open { border-color: var(--accent); } .trig .muted { font-size: 12.5px; }
+.demo { display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: 36px; } .states { display: grid; grid-template-columns: auto; gap: 14px; justify-items: start; } .states > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pk { position: static; width: 440px; max-height: none; margin: 8px 0 0 100px; }
+.toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 60; padding: 9px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-strong); box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity .15s; } .toast.show { opacity: 1; }
+@media (max-width: 1350px) { .find { width: 190px; } .hidenarrow { display: none !important; } .demo { grid-template-columns: 540px minmax(0, 1fr); gap: 20px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+main:has(.savebar) .head .button.primary { background: var(--bg-soft); border-color: var(--border); color: var(--text); }
+.col { container-type: inline-size; } @container (max-width: 125px) { .step .in { display: none; } }
+.log { container-type: inline-size; } @container (max-width: 800px) { .lh { grid-template-columns: 18px 18px minmax(0, 1fr) auto 16px; row-gap: 0; } .lh .say { grid-row: 2; grid-column: 3 / 6; white-space: normal; } .lb { padding-left: 16px; } }
+body:has(aside.chat) .head .facts .mono { display: none; }
+.change { display: flex; flex-direction: column; gap: 6px; padding: 12px 20px; font-size: 13.5px; } .change + .change { border-top: 1px solid var(--border); } .change p { font-size: 13px; }
+.amber { color: #e3b341; } .tag2 { padding: 1px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-soft); font-size: 12.5px; }
+.ask { width: 320px; padding: 13px 14px; gap: 8px; border-color: var(--warn); font-size: 13.5px; }
+.lock { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; color: var(--muted); }
+.pillb svg.icon { width: 12px; height: 12px; margin-right: 5px; vertical-align: -1px; color: var(--muted); }
+.step.locked { border-style: dashed; border-color: #6e7681; background: var(--bg-soft); } .step.locked.sel { border-color: var(--accent); } .step .g svg.icon { width: 14px; height: 14px; margin-left: auto; }
+.lockline { display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; border: 1px dashed #6e7681; border-radius: 8px; font-size: 13px; color: var(--muted); } .lockline b { color: var(--text); } .lockline svg { margin-top: 2px; } textarea[readonly] { background: var(--bg-soft); color: var(--muted); }
+.pair { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="ci-canceled" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.4 13.6l7.2-7.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="ci-created" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.3"/></symbol>
+<symbol id="ci-failed" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M7 7l6 6M13 7l-6 6" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round"/></symbol>
+<symbol id="ci-running" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="2.6" opacity=".22"/><path d="M10 2.4a7.6 7.6 0 0 1 7.6 7.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></symbol>
+<symbol id="ci-skipped" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.8 7.2l2.8 2.8-2.8 2.8M10.6 7.2l2.8 2.8-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="ci-success" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M6 10.4l2.7 2.6L14.2 7.4" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-agents" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="4" rx="1.5"/><rect x="13" y="17" width="8" height="4" rx="1.5"/><path d="M6 8v4a3 3 0 0 0 3 3h4M6 12v4a3 3 0 0 0 3 3h4"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.5 7.5h3L9 5h6l1.5 2.5h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+<symbol id="i-forward" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
+<symbol id="i-packages" viewBox="0 0 24 24"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/><path d="M4 7.2l8 4.4 8-4.4M12 11.6v9.6"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+<symbol id="i-pipelines" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 11 9.8 7.4M7.5 13l2.3 3.6M14.2 7.4 16.5 11M14.2 16.6 16.5 13"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.2 5.6 6 6.5-3.8.9-5.4 2.6-6 6.5-.6-3.9-2.2-5.6-6-6.5 3.8-.9 5.4-2.6 6-6.5ZM18.5 15.5c.3 1.6.9 2.3 2.5 2.6-1.6.4-2.2 1-2.5 2.6-.3-1.6-.9-2.2-2.5-2.6 1.6-.3 2.2-1 2.5-2.6Z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M10.5 18h3"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="6" height="7" rx="1.5"/><rect x="15.5" y="3" width="6" height="7" rx="1.5"/><rect x="15.5" y="14" width="6" height="7" rx="1.5"/><path d="M8.5 12H12M15.5 6.5H13a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h2.5"/></symbol>
+<symbol id="i-tickets" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
+<symbol id="i-worktree" viewBox="0 0 24 24"><rect x="3" y="9" width="13" height="10" rx="1.5"/><path d="M7.5 9V6.5A1.5 1.5 0 0 1 9 5h10.5A1.5 1.5 0 0 1 21 6.5v7a1.5 1.5 0 0 1-1.5 1.5H16"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+<div class="bar" id="top"></div>
+<div class="app-body"><nav class="rail" id="rail"></nav><main></main><div id="chat" style="display:contents"></div></div>
+<div id="layer"></div>
+<div class="toast" role="status"></div>
+<script>
+// optimi-app's and optimi-app-api's own .vscode/tasks.json, as they were on 9 December 2026
+const BASE = {"app":[{"label":"Build: Mobile | Prod","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Android | Prod","Collect: Android | Prod","Flutter Build: iOS | Prod","Collect: iOS | Prod"],"dependsOrder":"sequence","type":"shell","problemMatcher":[]},{"label":"Build: Mobile | Staging","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Android | Staging","Collect: Android | Staging","Flutter Build: iOS | Staging","Collect: iOS | Staging","Upload: iOS | Staging"],"dependsOrder":"sequence","type":"shell"},{"label":"Build: Mobile | Profile","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Android | Profile","Collect: Android | Profile","Flutter Build: iOS | Profile","Collect: iOS | Profile"],"dependsOrder":"sequence","type":"shell","problemMatcher":[]},{"label":"Build: Android | Prod","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Android | Prod","Collect: Android | Prod"],"dependsOrder":"sequence","type":"shell"},{"label":"Build: Android | Staging","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Android | Staging","Collect: Android | Staging"],"dependsOrder":"sequence","type":"shell"},{"label":"Build: Android | Profile","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Android | Profile","Collect: Android | Profile"],"dependsOrder":"sequence","type":"shell","problemMatcher":[]},{"label":"Build: iOS | Prod","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: iOS | Prod","Collect: iOS | Prod"],"dependsOrder":"sequence","type":"shell"},{"label":"Build: iOS | Staging","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: iOS | Staging","Collect: iOS | Staging","Upload: iOS | Staging"],"dependsOrder":"sequence","type":"shell"},{"label":"Build: iOS | Profile","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: iOS | Profile","Collect: iOS | Profile"],"dependsOrder":"sequence","type":"shell","problemMatcher":[]},{"label":"Build: Windows | Staging Local","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Windows | Staging","Create: Local msix","Collect: Windows | Staging Local"],"dependsOrder":"sequence","type":"shell"},{"label":"Build: Windows | Staging Store","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Windows | Staging","Create: Store msix","Collect: Windows | Staging Store"],"dependsOrder":"sequence","type":"shell"},{"label":"Build: Windows | Prod Local","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Windows | Prod","Create: Local msix","Collect: Windows | Prod Local"],"dependsOrder":"sequence","type":"shell","problemMatcher":[]},{"label":"Build: Windows | Prod Store","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner","Flutter Build: Windows | Prod","Create: Store msix","Collect: Windows | Prod Store"],"dependsOrder":"sequence","type":"shell","problemMatcher":[]},{"label":"Flutter Build: Android | Staging","command":"flutter build appbundle --flavor staging -t lib/main.dart --release --dart-define-from-file=config/env/env.staging","type":"shell"},{"label":"Flutter Build: Android | Prod","command":"flutter build appbundle --flavor prod -t lib/main.dart --release --dart-define-from-file=config/env/env.prod","type":"shell"},{"label":"Flutter Build: Android | Profile","command":"flutter build appbundle --flavor prod -t lib/main.dart --profile --dart-define-from-file=config/env/env.prod","type":"shell"},{"label":"Flutter Build: iOS | Staging","command":"flutter build ipa --flavor staging -t lib/main.dart --release --dart-define-from-file=config/env/env.staging","type":"shell"},{"label":"Flutter Build: iOS | Prod","command":"flutter build ipa --flavor prod -t lib/main.dart --release --dart-define-from-file=config/env/env.prod","type":"shell"},{"label":"Flutter Build: iOS | Profile","command":"flutter build ipa --flavor prod -t lib/main.dart --profile --dart-define-from-file=config/env/env.prod","type":"shell"},{"label":"Flutter Build: Windows | Staging","command":"flutter build windows -t lib/main.dart --release --dart-define-from-file=config/env/env.staging","type":"shell"},{"label":"Flutter Build: Windows | Prod","command":"flutter build windows -t lib/main.dart --release --dart-define-from-file=config/env/env.prod","type":"shell"},{"label":"Create: Local msix","command":"dart run msix:create --build-windows=false","type":"shell"},{"label":"Create: Store msix","command":"dart run msix:create --build-windows=false --store","type":"shell"},{"label":"Collect: Android | Prod","command":"dart tool/collect_build.dart build/app/outputs/bundle/prodRelease aab Prod/Android","type":"shell","problemMatcher":[]},{"label":"Collect: Android | Staging","command":"dart tool/collect_build.dart build/app/outputs/bundle/stagingRelease aab Staging/Android","type":"shell","problemMatcher":[]},{"label":"Collect: Android | Profile","command":"dart tool/collect_build.dart build/app/outputs/bundle/prodProfile aab Profile/Android","type":"shell","problemMatcher":[]},{"label":"Collect: iOS | Prod","command":"dart tool/collect_build.dart build/ios/ipa ipa Prod/iOS","type":"shell","problemMatcher":[]},{"label":"Collect: iOS | Staging","command":"dart tool/collect_build.dart build/ios/ipa ipa Staging/iOS","type":"shell","problemMatcher":[]},{"label":"Collect: iOS | Profile","command":"dart tool/collect_build.dart build/ios/ipa ipa Profile/iOS","type":"shell","problemMatcher":[]},{"label":"Upload: iOS | Staging","command":"dart tool/upload_build.dart build/ios/ipa ipa optimi-app-staging","type":"shell","problemMatcher":[]},{"label":"Collect: Windows | Prod Local","command":"dart tool/collect_build.dart build/windows msix Prod/Windows/Local","type":"shell","problemMatcher":[]},{"label":"Collect: Windows | Prod Store","command":"dart tool/collect_build.dart build/windows msix Prod/Windows/Store","type":"shell","problemMatcher":[]},{"label":"Collect: Windows | Staging Local","command":"dart tool/collect_build.dart build/windows msix Staging/Windows/Local","type":"shell","problemMatcher":[]},{"label":"Collect: Windows | Staging Store","command":"dart tool/collect_build.dart build/windows msix Staging/Windows/Store","type":"shell","problemMatcher":[]},{"label":"Project: Clean and Build","dependsOn":["Project: Flutter Clean","Project: Flutter Pub Get","Project: Build Runner"],"dependsOrder":"sequence","type":"shell","problemMatcher":[]},{"label":"Project: Flutter Clean","command":"flutter clean","type":"shell"},{"label":"Project: Flutter Pub Get","command":"flutter pub get","type":"shell"},{"label":"Project: Build Runner","command":"dart run build_runner build --delete-conflicting-outputs","type":"shell","problemMatcher":[]}],"api":[{"label":"Project: Build","type":"process","command":"dotnet","args":["build","${workspaceFolder}/optimi-app-api.sln","/property:GenerateFullPaths=true","/consoleloggerparameters:NoSummary"],"group":{"kind":"build","isDefault":true},"problemMatcher":"$msCompile"},{"label":"Project: Test","type":"process","command":"dotnet","args":["test","--solution","${workspaceFolder}/optimi-app-api.sln"],"group":{"kind":"test","isDefault":true},"problemMatcher":"$msCompile"},{"label":"Project: Format","type":"process","command":"dotnet","args":["format","${workspaceFolder}/optimi-app-api.sln"],"problemMatcher":[]},{"label":"Postman: Import","type":"process","command":"dotnet","args":["run","--file","${workspaceFolder}/postman/ImportToPostman.cs","--","${workspaceFolder}/postman"],"problemMatcher":[],"presentation":{"focus":true}}]};
+const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => [...el.querySelectorAll(q)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = (n, c = '') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const Ico = (s, c = '') => `<svg class="ico s-${s} ${c}" role="img" aria-label="${WORD[s]}"><use href="#ci-${s}"/></svg>`;
+const WORD = { success: 'Passed', failed: 'Failed', running: 'Running', created: 'Waiting', skipped: "Didn't run", canceled: 'Stopped' };
+const ID = Symbol('id');
+let nextId = 1;
+const copy = (tasks) => tasks.map((t) => { const c = JSON.parse(JSON.stringify(t)); c[ID] = t[ID] || nextId++; return c; });
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/* ── Where: one choice gives the repo, the folder a task runs in and whose tasks.json is shown ── */
+const R = '~/Development/Repositories/', W = R + '.worktrees/';
+const WHERE = {
+  app: { repo: 'app', name: 'your clone', branch: 'develop', path: R + 'optimi-app' },
+  355: { repo: 'app', ticket: 355, title: 'Fall back to the artifact service URL when a Cloudflare download or cover fails', mr: '!177', branch: '355-fall-back-to-the-artifact-service-url-when-a-cloudflare-download-or-cover-fails', path: W + 'optimi-app-355' },
+  353: { repo: 'app', ticket: 353, title: 'Library: Hide unassigned books instead of deleting them', mr: '!175', branch: '353-library-hide-unassigned-books-instead-of-deleting-them', path: W + 'optimi-app-353' },
+  354: { repo: 'app', ticket: 354, merged: 1, title: 'Login: Remove EC migration', mr: '!176', branch: '354-login-remove-ec-migration', path: W + 'optimi-app-354' },
+  348: { repo: 'app', ticket: 348, merged: 1, title: 'Login: Add forgot password', mr: '!171', branch: '348-login-add-forgot-password', path: W + 'optimi-app-348' },
+  api: { repo: 'api', name: 'your clone', branch: 'staging', path: R + 'optimi-app-api' },
+  14: { repo: 'api', ticket: 14, title: 'ECUser: Remove the EC migration endpoints', mr: '!15', branch: '14-ecuser-remove-the-ec-migration-endpoints', path: W + 'optimi-app-api-14' },
+};
+const REPO = { app: 'optimi-app', api: 'optimi-app-api' };
+const whereName = (w) => WHERE[w].ticket ? `#${WHERE[w].ticket}'s worktree` : 'your clone';
+const Place = (w) => `<span class="place">${I(WHERE[w].ticket ? 'worktree' : 'folder')}<span>${whereName(w)}</span></span>`;
+
+/* ── The file ── */
+const files = {};
+function file(w = S.where) { if (!files[w]) { const saved = copy(BASE[WHERE[w].repo]); files[w] = { saved, draft: copy(saved) }; } return files[w]; }
+const tasks = () => file().draft;
+const T = (label, list = tasks()) => list.find((t) => t.label === label);
+const deps = (t) => [].concat(t?.dependsOn || []);
+const isHelper = (t) => t && t.hide && t.label.startsWith('Side by side: ');
+const isFlow = (t) => deps(t).length > 0;
+const text = (w = S.where, which = 'draft') => JSON.stringify({ version: '2.0.0', tasks: file(w)[which] }, null, WHERE[w].repo === 'app' ? '\t' : 2);
+const dirty = () => text(S.where, 'saved') !== text();
+const cut = (label) => { const m = /^([^:]+):\s*(.+)$/.exec(label); const [thing, variant] = (m ? m[2] : label).split(' | '); return { group: m ? m[1] : '', name: m ? m[2] : label, thing, variant }; };
+const cmdOf = (t) => [t.command, ...(t.args || [])].filter(Boolean).join(' ');
+const windowsOnly = (t, list = tasks()) => /build windows|msix/.test(cmdOf(t)) || deps(t).some((d) => T(d, list) && windowsOnly(T(d, list), list));
+
+// A task as columns: one step each, or several side by side. A parallel group inside a sequence is a hidden helper task.
+function cols(t, list = tasks()) {
+  const d = deps(t);
+  if (d.length > 1 && t.dependsOrder !== 'sequence') return [d];
+  return d.map((l) => isHelper(T(l, list)) ? deps(T(l, list)) : [l]);
+}
+function setCols(t, columns) {
+  const list = tasks(), old = deps(t).filter((l) => isHelper(T(l)));
+  if (!columns.length) { delete t.dependsOn; delete t.dependsOrder; }
+  else {
+    const only = columns.length === 1 && columns[0].length > 1;
+    const value = only ? columns[0] : columns.map((c) => {
+      if (c.length === 1) return c[0];
+      const label = 'Side by side: ' + c.join(' + ');
+      if (!T(label)) { const h = { label, dependsOn: c, dependsOrder: 'parallel', hide: true, problemMatcher: [] }; h[ID] = nextId++; list.splice(list.indexOf(t) + 1, 0, h); }
+      return label;
+    });
+    t.dependsOn = value; t.dependsOrder = only ? 'parallel' : 'sequence';
+  }
+  old.forEach((l) => { if (!list.some((x) => deps(x).includes(l))) list.splice(list.findIndex((x) => x.label === l), 1); });
+}
+const runsTask = (from, label, list = tasks()) => from === label || cols(T(from, list) || {}, list).flat().some((l) => runsTask(l, label, list));
+const usedBy = (label, list = tasks()) => list.filter((t) => !isHelper(t) && t.label !== label && runsTask(t.label, label, list));
+function flat(t, seen = new Set()) {  // each task once, as VS Code and wb_tasks.py do
+  const out = [], put = (c) => { const fresh = c.filter((l) => !seen.has(l)); fresh.forEach((l) => seen.add(l)); if (fresh.length) out.push(fresh); };
+  cols(t).forEach((c) => c.length === 1 && isFlow(T(c[0])) ? out.push(...flat(T(c[0]), seen)) : put(c));
+  if (t.command) put([t.label]);
+  return out;
+}
+// Why only VS Code can run a task itself, or null. A task with such a step can't run from here either.
+function lockOf(t) {
+  if (t.type && !['shell', 'process'].includes(t.type)) return `A VS Code extension provides this task (type ${t.type})`;
+  const v = /\$\{(?!(?:workspaceFolder|workspaceRoot|workspaceFolderBasename|cwd|userHome|pathSeparator|\/|env:[^}]*)\})([^}]+)\}/.exec(cmdOf(t));
+  return v ? (v[1].startsWith('input:') ? `VS Code asks you for \${${v[1]}} when it starts` : `It uses \${${v[1]}}, which only VS Code can fill in`) : null;
+}
+const lockedStep = (t) => flat(t).flat().find((l) => T(l) && lockOf(T(l)));
+const inFolder = (w, fn) => { const keep = S.where; S.where = w; try { return fn(); } finally { S.where = keep; } };
+const appIn = (w) => WHERE[w].ticket && DEV.find((d) => d.on && d.ticket === WHERE[w].ticket);
+const breaks = (label, w) => inFolder(w, () => flat(T(label)).flat().includes('Project: Flutter Clean') ? appIn(w) : null);
+
+/* What changed, in words and as the file's own diff */
+function changes() {  // [{ task, says: [words, small print][], reach: labels }]
+  const { saved, draft } = file(), out = [], by = (list, id) => list.find((t) => t[ID] === id), q = (l) => `<b>${esc(l)}</b>`;
+  draft.forEach((t) => {
+    if (isHelper(t)) return;
+    const o = by(saved, t[ID]), says = [], reach = usedBy(t.label, draft).map((x) => x.label);
+    if (!o) { out.push({ task: t.label, says: [[S.isNew && t.label === S.task ? 'New task, not named yet' : 'New task', t.command ? '' : plural(cols(t, draft).flat().length, 'step')]], reach: [], fresh: true }); return; }
+    if (o.label !== t.label) says.push([`Renamed from ${q(o.label)}`, '']);
+    if (cmdOf(o) !== cmdOf(t)) says.push(['Changed its command', '']);
+    const idOf = (list) => (l) => T(l, list)?.[ID], a = cols(o, saved), b = cols(t, draft);
+    const fa = a.flat().map(idOf(saved)), fb = b.flat().map(idOf(draft)), name = (i) => q((by(draft, i) || by(saved, i)).label);
+    fb.filter((i) => !fa.includes(i)).forEach((i) => says.push([`Added the step ${name(i)}`, '']));
+    fa.filter((i) => !fb.includes(i)).forEach((i) => says.push([`Took out the step ${name(i)}`, by(draft, i) ? 'The task itself stays' : '']));
+    const groups = (c, f) => c.filter((x) => x.length > 1).map((x) => x.map(f).join());
+    const ga = groups(a, idOf(saved)), gb = groups(b, idOf(draft));
+    gb.filter((g) => !ga.includes(g)).forEach((g) => says.push([`${g.split(',').map((i) => name(+i)).join(' and ')} now run side by side`, b.length > 1 ? 'tasks.json needs a small hidden task to say this. Workbench writes it and keeps it out of your lists.' : '']));
+    if (ga.length > gb.length) says.push(['Steps run one after another again', '']);
+    const keepA = fa.filter((i) => fb.includes(i)), keepB = fb.filter((i) => fa.includes(i));
+    if (keepA.join() !== keepB.join()) says.push([`New order: ${b.map((c) => c.map((l) => esc(l)).join(' with ')).join(', then ')}`, '']);
+    if (says.length) out.push({ task: t.label, says, reach });
+  });
+  saved.forEach((o) => { if (!by(draft, o[ID]) && !isHelper(o)) out.push({ task: o.label, says: [['Deleted', '']], reach: [], fresh: true }); });
+  return out;
+}
+function diff() {
+  const a = text(S.where, 'saved').split('\n'), b = text().split('\n'), n = a.length, m = b.length;
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) out.push(['', ++i && i, ++j && j, a[i - 1]]);
+    else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) out.push(['d', ++i, '', a[i - 1]]);
+    else out.push(['a', '', ++j, b[j - 1]]);
+  }
+  const keep = out.map((_, k) => out.slice(Math.max(0, k - 3), k + 4).some((l) => l[0]));
+  let html = '', gap = true, adds = 0, dels = 0;
+  out.forEach((l, k) => {
+    if (l[0] === 'a') adds++; if (l[0] === 'd') dels++;
+    if (!keep[k]) { gap = true; return; }
+    if (gap) { let label = ''; for (let x = k; x >= 0 && !label; x--) label = /"label": "(.+)"/.exec(out[x][3])?.[1] || ''; html += `<div class="hunk">${label ? 'In ' + esc(label) : 'Line ' + (l[1] || l[2])}</div>`; gap = false; }
+    html += `<div class="dl ${l[0]}"><i>${l[1]}</i><i>${l[2]}</i><span>${l[0] === 'a' ? '+' : l[0] === 'd' ? '−' : ' '} ${esc(l[3])}</span></div>`;
+  });
+  return { html, adds, dels };
+}
+
+/* ── Runs and what their output says ── */
+const secs = (l) => ({ 'Project: Flutter Clean': 3, 'Project: Flutter Pub Get': 6, 'Project: Build Runner': 72, 'Project: Build': 14, 'Project: Test': 41, 'Project: Format': 9, 'Postman: Import': 4 }[l]
+  || (/^Flutter Build: iOS/.test(l) ? 342 : /^Flutter Build/.test(l) ? 261 : /^Upload/.test(l) ? 38 : 2));
+const time = (x, s = Math.round(x)) => s >= 60 ? `${Math.floor(s / 60)}m ${String(Math.round(s % 60)).padStart(2, '0')}s` : `${Math.round(s)}s`;
+const usual = (t) => flat(t).reduce((n, c) => n + Math.max(...c.map(secs)), 0);
+function said(l) {
+  const c = cut(l), android = /Android/.test(l), ext = android ? 'aab' : 'ipa', v = (c.variant || 'Staging').split(' ')[0];
+  if (l === 'Project: Flutter Clean') return ['Deleted the old build and generated Flutter files', [['Delete old output', 3, 'Deleting build...                                                2,284ms\nDeleting .dart_tool...                                             212ms\nDeleting Generated.xcconfig...                                       0ms\nDeleting flutter_export_environment.sh...                            0ms\nDeleting .flutter-plugins-dependencies...                            0ms']]];
+  if (l === 'Project: Flutter Pub Get') return ['Got 212 packages. 31 have newer versions your limits hold back', [['Resolve versions', 2, 'Resolving dependencies...'], ['Download packages', 4, 'Downloading packages...\nGot dependencies!\n31 packages have newer versions incompatible with dependency constraints.\nTry `flutter pub outdated` for more information.']]];
+  if (l === 'Project: Build Runner') return ['Wrote 412 generated files, no warnings', [['Prepare the builders', 19, 'Generating the build script.\nCompiling the build script.'], ['Generate code', 53, 'freezed on 318 inputs: 141 output, 177 no-op\njson_serializable on 636 inputs: 98 output, 538 no-op\ninjectable_generator on 636 inputs: 173 output, 463 no-op\nBuilt with build_runner in 53s; wrote 412 outputs.']]];
+  if (/^Flutter Build/.test(l)) return android ? ['Built app-' + v.toLowerCase() + '-release.aab, 48.2 MB', [['Compile the Dart code', 96, 'Running Gradle task \'bundle' + v + 'Release\'...'], ['Shrink fonts', 4, 'Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 14212 bytes (99.1% reduction).'], ['Package the app', 161, '✓ Built build/app/outputs/bundle/' + v.toLowerCase() + 'Release/app-' + v.toLowerCase() + '-release.aab (48.2MB)']]]
+    : ['Built Optimi.ipa, 61.7 MB', [['Install pods', 21, 'Running pod install...                                             21.4s'], ['Archive with Xcode', 264, 'Archiving com.optimi.app.' + v.toLowerCase() + '...\nAutomatically signing iOS for device deployment using specified development team\nRunning Xcode build...\nXcode archive done.                                         264.1s'], ['Export the IPA', 57, 'Building App Store IPA...                                          57.0s\n✓ Built IPA to build/ios/ipa (61.7MB)']]];
+  if (/^Collect/.test(l)) return [`Saved the .${ext} to Documents/optimi_app_builds/${v}/${c.thing}`, [['Copy the build', 2, `Saved ~/Documents/optimi_app_builds/${v}/${c.thing}/app.${ext}`]], 'finder'];
+  if (/^Upload/.test(l)) return ['Uploaded to the optimi-app-staging package on GitLab', [['Upload', 38, 'Uploaded optimi-app-staging-2.14.0.ipa to the optimi-app-staging package']]];
+  if (l === 'Project: Build') return ['Built, 0 errors and 3 warnings', [['Restore', 2, 'Restore complete (1.8s)'], ['Compile', 12, 'optimi-app-api succeeded with 3 warning(s) (9.6s)']]];
+  if (l === 'Project: Test') return ['412 tests passed, none failed', [['Build', 13, 'Build succeeded.'], ['Run the tests', 28, 'Test run summary: Passed!\n  total: 412\n  failed: 0\n  succeeded: 412\n  skipped: 0']]];
+  if (l === 'Project: Format') return ['Formatted, nothing to change', [['Format', 9, 'Format complete.']]];
+  return ['Finished without errors', [['Output', secs(l), 'Done.']]];
+}
+const BAD = 'Flutter Build: Android | Staging';
+const st = (label, state, took) => ({ label, state, took: took ?? (state === 'success' ? secs(label) : 0) });
+function mkRun(id, task, where, states, extra) {
+  const list = file(where).draft, keep = S.where; S.where = where;
+  const columns = flat(T(task, list)); S.where = keep;
+  let n = 0;
+  return { id, task, where, columns: columns.map((c) => c.map((l) => st(l, states[n] || 'created', states[n++] === 'failed' ? 108 : undefined))), ...extra };
+}
+const all = (run) => run.columns.flat();
+const stateOf = (run) => run.stopped ? 'canceled' : all(run).some((s) => s.state === 'failed') ? 'failed' : all(run).some((s) => ['running', 'created'].includes(s.state)) ? 'running' : 'success';
+const tookOf = (run) => run.columns.reduce((n, c) => n + Math.max(...c.map((s) => s.took)), 0);
+
+/* ── State and screens ── */
+const S = { view: 'home', where: '355', open: {}, parts: {}, q: '' };
+const runs = [];
+const ok = (n) => Array(n).fill('success');
+function seedRuns() {
+  runs.length = 0;
+  runs.push(mkRun('live', 'Build: iOS | Staging', 'app', [...ok(3), 'running'], { when: 'started 14:21' }),
+    mkRun('failed', 'Build: Android | Staging', '355', [...ok(3), 'failed', 'skipped'], { when: '14:02 today' }),
+    mkRun('clean', 'Project: Clean and Build', '353', ok(3), { when: '11:40 today' }),
+    mkRun('old1', 'Build: Android | Staging', '355', ok(5), { when: 'yesterday 16:18' }),
+    mkRun('old2', 'Build: Mobile | Staging', 'app', ok(8), { when: 'Monday 09:12' }),
+    mkRun('old3', 'Build: Android | Prod', 'app', ok(5), { when: '2 December' }),
+    mkRun('old4', 'Build: iOS | Prod', 'app', ok(5), { when: '2 December' }),
+    mkRun('t1', 'Project: Test', '14', ok(1), { when: '10:05 today' }), mkRun('t2', 'Project: Build', '14', ok(1), { when: '10:04 today' }));
+  all(runs[0])[3].took = 134;
+}
+// Invented: neither repo has a task only VS Code can run today. Shown on #locked alone.
+function addLocked() {
+  const f = file(), at = f.saved.findIndex((t) => t.label === 'Build: iOS | Prod');
+  f.saved.splice(at, 0, { label: 'Build: Android | Pick a Flavor', dependsOn: ['Project: Flutter Clean', 'Project: Flutter Pub Get', 'Project: Build Runner', 'Flutter Build: Android | Pick a Flavor'], dependsOrder: 'sequence', type: 'shell' });
+  f.saved.push({ label: 'Flutter Build: Android | Pick a Flavor', command: 'flutter build appbundle --flavor ${input:flavor} -t lib/main.dart --release', type: 'shell' }, { label: 'Project: Dart Fix', type: 'dart', command: 'dart', args: ['fix', '--apply'], problemMatcher: ['$dart-analyze'] });
+  f.saved = copy(f.saved); f.draft = copy(f.saved);
+}
+const runById = (id) => runs.find((r) => r.id === id);
+const lastRun = (label) => runs.find((r) => r.task === label && r.where === S.where);
+// Elsewhere only what is going on or went wrong is worth a word, always with the folder's name and never in colour.
+const elsewhere = (label) => { const r = runs.find((x) => x.task === label && x.where !== S.where && WHERE[x.where].repo === WHERE[S.where].repo); return r && ['running', 'failed'].includes(stateOf(r)) ? `${WORD[stateOf(r)]} in ${whereName(r.where)}` : ''; };
+const SCREENS = {
+  tasks: () => ({ view: 'home' }),
+  api: () => ({ view: 'home', where: '14' }),
+  where: () => ({ view: 'home', pop: { kind: 'where', at: '.where' } }),
+  find: () => ({ view: 'home', q: 'ios st' }),
+  flow: () => ({ view: 'flow', task: 'Build: Android | Staging' }),
+  add: () => ({ view: 'flow', task: 'Build: Android | Staging', pop: { kind: 'add', at: '.addend', i: 5 } }),
+  step: () => { T('Project: Build Runner').command = 'dart run build_runner build'; return { view: 'flow', task: 'Build: Android | Staging', sel: 'Project: Build Runner' }; },
+  edit: () => { S.task = 'Build: Mobile | Staging'; move('Upload: iOS | Staging', { on: 'Collect: iOS | Staging' }); return { view: 'flow', sel: null }; },
+  save: () => { const next = SCREENS.edit(); setCols(T('Project: Build Runner'), [['Project: Flutter Pub Get']]); return { ...next, dialog: 'save' }; },
+  new: () => { newTask(); return { view: 'flow' }; },
+  running: () => ({ view: 'run', run: 'live', where: 'app' }),
+  failed: () => ({ view: 'run', run: 'failed' }),
+  handed: () => ({ view: 'run', run: 'failed', chat: 'working' }),
+  devices: () => ({ view: 'home', tray: 'main' }),
+  shot: () => ({ view: 'home', tray: 'shot', shot: 0 }),
+  connect: () => ({ view: 'home', tray: 'connect' }),
+  picker: () => ({ view: 'picker', pick: true }),
+  locked: () => { addLocked(); return { view: 'flow', task: 'Build: Android | Pick a Flavor', sel: 'Flutter Build: Android | Pick a Flavor' }; },
+};
+let sim, skipHash = false;
+function load() {
+  if (skipHash) { skipHash = false; return; }
+  clearInterval(sim); clearTimeout(load.t);
+  Object.keys(files).forEach((k) => delete files[k]);
+  const key = location.hash.slice(1) || 'tasks';
+  Object.assign(S, { view: 'home', where: '355', task: null, sel: null, run: null, pop: null, dialog: null, chat: null, tray: null, q: '', open: {}, parts: {}, pq: '', pick: false, merged: false, allDev: false });
+  DEV.splice(0, DEV.length, ...DEV0.map((d) => ({ ...d }))); chosen = 'pixel';
+  seedRuns();
+  Object.assign(S, (SCREENS[key] || SCREENS.tasks)());
+  if (S.chat) answerSoon();
+  render();
+}
+function go(patch, hash) {
+  Object.assign(S, { pop: null, dialog: null, tray: null, sel: null, q: '' }, patch);
+  if (hash && location.hash !== '#' + hash) { skipHash = true; location.hash = hash; }
+  render(); $('.page').scrollTop = 0;
+}
+
+/* ── Views ── */
+const WhereButton = () => { const w = WHERE[S.where]; return `<button class="where ${S.pop?.kind === 'where' ? 'open' : ''}" data-a="where" title="Tasks come from this folder's tasks.json and run in it">${I(w.ticket ? 'worktree' : 'folder')}<span class="muted">${REPO[w.repo]}, in</span><b>${w.ticket ? `#${w.ticket}'s worktree` : 'your clone'}</b>${I('chevron')}</button>`; };
+const Tools = () => `<div class="tools">${WhereButton()}<span class="mono muted cut" title="${WHERE[S.where].path}">${WHERE[S.where].path}</span><span class="spacer"></span>
+  <label class="find">${I('search')}<input id="q" placeholder="Find a task" aria-label="Find a task" value="${esc(S.q)}" autocomplete="off"><kbd>/</kbd></label><button class="button" data-a="new">${I('plus')}New task</button></div>`;
+const Segs = (run, t) => `<span class="segs">${(run ? run.columns : flat(t)).map((c) => `<i class="${run ? 's-' + (c.find((s) => s.state !== 'success') || c[0]).state : ''}"></i>`).join('')}</span>`;
+const Lock = () => `<span class="lock" title="Only VS Code can run this">${I('lock')}</span>`;
+const stepWords = (n) => plural(n, 'step');
+const Go = (t) => `<button class="go" data-a="run" data-l="${esc(t.label)}" title="Run in ${whereName(S.where)}" aria-label="Run ${esc(t.label)}">${I('play', 'fill')}</button>`;
+
+function Home() {
+  return `${Tools()}<div class="page"><div class="wrap" id="homebody">${HomeBody()}</div></div>`;
+}
+function HomeBody() {
+  const list = tasks().filter((t) => !t.hide), repo = WHERE[S.where].repo;
+  if (S.q.trim()) {
+    const words = S.q.toLowerCase().trim().split(/\s+/), hits = list.filter((t) => words.every((w) => t.label.toLowerCase().includes(w))).sort((a, b) => isFlow(b) - isFlow(a));
+    return hits.length ? `<div class="cap">${plural(hits.length, 'task')}<span class="muted">Return opens the first one</span></div>${Rows(hits, words)}` : `<p class="muted">No task matches “${esc(S.q)}”.</p>`;
+  }
+  const mine = runs.filter((r) => WHERE[r.where].repo === repo).slice(0, 3);
+  const flows = list.filter(isFlow), plain = list.filter((t) => !isFlow(t));
+  let html = mine.length ? `<div class="runs">${mine.map(RunCard).join('')}</div>` : '';
+  if (!flows.length) return html + `<div class="cap">Tasks<span class="muted">${list.length} in tasks.json</span></div>` + Rows(list);
+  const groups = [...new Set(flows.map((t) => cut(t.label).group))];
+  groups.forEach((g) => {
+    const inside = flows.filter((t) => cut(t.label).group === g), wide = inside.some((t) => cut(t.label).variant);
+    if (!wide) return;
+    const things = [...new Set(inside.map((t) => cut(t.label).thing))];
+    html += `<div class="cap">${esc(g || 'Tasks')}<span class="muted">${plural(inside.length, 'task')} that run other tasks</span></div><div class="grid">${things.map((th) => `<span class="rowname">${esc(th)}</span>${[0, 1, 2, 3].map((i) => { const t = inside.filter((x) => cut(x.label).thing === th)[i]; return t ? Cell(t) : '<span></span>'; }).join('')}`).join('')}</div>`;
+  });
+  const rest = flows.filter((t) => !flows.some((x) => cut(x.label).group === cut(t.label).group && cut(x.label).variant));
+  const pg = [...new Set([...rest, ...plain].map((t) => cut(t.label).group))];
+  html += `<div class="cap">Smaller tasks<span class="muted">${rest.length + plain.length}, to run alone or use as steps</span></div><div class="blocks">${pg.map((g) => {
+    const inside = [...rest, ...plain].filter((t) => cut(t.label).group === g), things = [...new Set(inside.map((t) => cut(t.label).variant ? cut(t.label).thing : ''))];
+    return `<div class="blockrow"><b>${esc(g)}</b><div class="things">${things.map((th) => `<div class="thing">${th ? `<span>${esc(th)}</span>` : ''}${inside.filter((t) => (cut(t.label).variant ? cut(t.label).thing : '') === th).map((t) => `<button class="pillb" data-a="open" data-l="${esc(t.label)}" title="${esc(cmdOf(t) || stepWords(cols(t).flat().length))}">${lockedStep(t) ? I('lock') : ''}${esc(cut(t.label).variant || cut(t.label).name)}${isFlow(t) ? ` <span class="muted">${stepWords(cols(t).flat().length)}</span>` : ''}</button>`).join('')}</div>`).join('')}</div></div>`;
+  }).join('')}</div>`;
+  return html;
+}
+const hit = (s, words) => (words || []).reduce((h, w) => h.replace(new RegExp('(' + w.replace(/\W/g, '\\$&') + ')(?![^<]*>)', 'ig'), '<mark>$1</mark>'), esc(s));
+const Rows = (list, words) => `<div class="rows">${list.map((t) => { const r = lastRun(t.label), lock = lockedStep(t); return `<div class="row" data-a="open" data-l="${esc(t.label)}">${Ico(r ? stateOf(r) : 'created')}<span class="n cut">${hit(t.label, words)}</span><span class="c cut">${esc(cmdOf(t) || stepWords(cols(t).flat().length) + ': ' + cols(t).flat().join(', '))}</span><span class="muted small">${lock ? 'Only in VS Code' : r ? r.when : elsewhere(t.label) || 'Not run in this folder'}</span>${lock ? Lock() : windowsOnly(t) ? '<span></span>' : Go(t)}</div>`; }).join('')}</div>`;
+function Cell(t) {
+  const r = lastRun(t.label), lock = lockedStep(t), off = windowsOnly(t) || lock, c = cut(t.label), n = flat(t).flat().length, s = r && stateOf(r);
+  const m = lock ? 'Only VS Code can run this' : off ? 'Needs a Windows PC' : !r && elsewhere(t.label) ? elsewhere(t.label) : s === 'running' ? 'Running here now' : s === 'failed' ? `Failed ${r.when}` : `${stepWords(n)}, about ${Math.round(usual(t) / 60)} min`;
+  return `<div class="cell ${off ? 'off' : ''}" tabindex="0" role="link" data-a="open" data-l="${esc(t.label)}"><span class="x"><span class="n cut">${esc(c.variant || c.name)}</span><span class="m cut ${s === 'failed' ? 'bad' : ''}">${m}</span>${off ? '' : Segs(r, t)}</span>${lock ? Lock() : off ? '' : Go(t)}</div>`;
+}
+const RunCard = (r) => { const s = stateOf(r), now = all(r).find((x) => x.state === 'running' || x.state === 'failed'); return `<button class="runcard s-${s}" data-a="openrun" data-r="${r.id}"><span class="t">${Ico(s)}<span class="cut">${esc(r.task)}</span></span><span class="d">${Place(r.where)}<span class="cut">· ${r.when} · ${time(tookOf(r))}</span></span>${Segs(r)}<span class="say cut">${s === 'failed' ? 'The Dart code has an error' : s === 'running' ? `On ${esc(now?.label || '')}` : s === 'canceled' ? 'Stopped by you' : 'Passed'}</span></button>`; };
+
+function Flow() {
+  const t = T(S.task), c = cols(t), n = c.flat().length + (t.command ? 1 : 0), off = windowsOnly(t), used = usedBy(t.label), lock = lockedStep(t), mine2 = changes().find((x) => x.task === t.label && x.reach.length);
+  if (!c.length && t.command && !S.sel) S.sel = t.label;
+  const mine = runs.filter((r) => r.task === t.label && WHERE[r.where].repo === WHERE[S.where].repo);
+  const app = breaks(t.label, S.where);
+  return `<div class="tools">${WhereButton()}<span class="mono muted cut">${WHERE[S.where].path}</span></div>
+  <div class="page"><div class="wrap"><div class="crumb"><button data-a="home">Tasks</button>${I('forward')}<span>${esc(cut(t.label).group || 'Task')}</span></div>
+  <div class="head"><div class="txt"><input class="title" id="title" value="${esc(S.isNew ? '' : t.label)}" placeholder="Name it, like Build: Android | Beta" aria-label="The task's name">
+  <div class="facts"><span>${n ? stepWords(n) : 'No steps yet'}</span>${n && !off ? `<span>· about ${time(usual(t))}</span>` : ''}${used.length ? `<span>· used by ${plural(used.length, 'task')}</span>` : ''}${off ? '<span>· needs a Windows PC</span>' : ''}${lock ? '<span>· only VS Code can run this</span>' : ''}</div></div>
+  <button class="icon-button" data-a="menu" aria-label="More" title="More">${I('more')}</button>${lock ? `<button class="button primary" data-a="code">${I('external')}Open in VS Code</button>` : `<button class="button primary" data-a="run" data-sure="1" data-l="${esc(t.label)}" ${!n || off ? 'disabled' : ''}>${I('play', 'fill')}Run in ${whereName(S.where)}</button>`}</div>
+  ${lock ? `<div class="lockline">${I('lock')}<span><b>${lock === t.label ? 'Workbench can\'t run this task.' : `Workbench can't run this task because of ${esc(lock)}.`}</b> ${esc(lockOf(T(lock)))}. ${lock === t.label ? '' : 'You can still move its steps here, or take that one out.'}</span></div>` : ''}
+  ${app && !lock ? `<div class="warnline">${I('phone')}<span>The app is running on ${esc(app.name)} from this folder. Flutter Clean deletes its build, so hot reload will stop working.</span></div>` : ''}
+  <div class="flowcard">${Graph(c.map((x) => x.map((label) => ({ label }))), t)}<div class="flowfoot"><span>Drag a step to move it. Drop it on another step to run the two side by side.</span></div></div>
+  ${mine2 ? `<div class="reach"><span><b>This also changes ${plural(mine2.reach.length, 'task')}:</b> ${mine2.reach.map(esc).join(', ')}</span></div>` : ''}
+  <div id="panel">${S.sel && T(S.sel) ? Panel(T(S.sel), t) : ''}</div>
+  ${mine.length ? `<div class="cap">Runs of this task</div><div class="rows">${mine.map((r) => `<div class="row" data-a="openrun" data-r="${r.id}">${Ico(stateOf(r))}<span class="n">${WORD[stateOf(r)]}</span><span class="cut">${Place(r.where)}</span><span class="muted num">${r.when}, ${time(tookOf(r))}</span>${I('forward')}</div>`).join('')}</div>` : ''}
+  </div></div>${SaveBar()}`;
+}
+// The same drawing for a task (to change) and for one of its runs (painted with how each step went)
+function Graph(columns, t, run) {
+  const many = columns.length > 5, savedIds = run ? null : new Set(cols(file().saved.find((x) => x[ID] === t[ID]) || {}, file().saved).flat().map((l) => T(l, file().saved)?.[ID]));
+  const card = (s, own) => {
+    const c = cut(s.label), x = T(s.label, file(run?.where || S.where).draft), u = x ? usedBy(s.label).length : 0, inner = x && !own && isFlow(x) ? flat(x).flat().length : 0;
+    const lock = !run && x && lockedStep(x), sub = lock ? 'Only in VS Code' : run ? (s.state === 'running' ? `${time(s.took)} of about ${time(secs(s.label))}` : s.state === 'success' || s.state === 'failed' ? time(s.took) : WORD[s.state]) : own ? 'Its own command' : inner ? stepWords(inner) + ' inside' : `${time(secs(s.label))}${u > 1 ? `<span class="in"> · in ${u} tasks</span>` : ''}`;
+    return `<div class="step ${run ? 's-' + s.state : ''} ${own ? 'own' : ''} ${lock ? 'locked' : ''} ${S.sel === s.label ? 'sel' : ''} ${!run && !own && x && !savedIds.has(x[ID]) ? 'new' : ''}" tabindex="0" role="button" data-a="${run ? 'tolog' : 'sel'}" data-l="${esc(s.label)}" title="${esc(s.label)}"><span class="g"><span class="cut">${esc(c.group)}</span>${run ? Ico(s.state) : lock ? I('lock') : ''}</span><span class="n">${esc(c.name)}</span><span class="s cut num">${sub}</span>${run && s.state === 'running' ? `<i class="prog" style="width:${Math.min(96, 100 * s.took / secs(s.label))}%"></i>` : ''}</div>`;
+  };
+  const ins = (i) => run ? '' : i ? `<button class="ins" data-a="add" data-i="${i}" title="Add a step here" aria-label="Add a step here">${I('plus')}</button>` : '';
+  return `<div class="flow ${run ? '' : 'edit'} ${many ? 'many' : ''}"><svg class="wires"></svg>${columns.map((c, i) => `<div class="col" data-col="${i}">${ins(i)}${c.map((s) => card(s)).join('')}</div>`).join('')}${!run && t.command ? `<div class="col">${ins(columns.length)}${card({ label: t.label }, true)}</div>` : ''}${run ? '' : `<button class="addend" data-a="add" data-i="${t.command ? 0 : columns.length}" title="Add a step">${I('plus')}<span>${t.command ? 'Step before' : 'Add a step'}</span></button>`}</div>`;
+}
+function wires() {
+  $$('.flow').forEach((f) => {
+    const box = f.getBoundingClientRect(), columns = $$('.col', f).map((c) => $$('.step', c)); let d = '';
+    columns.slice(0, -1).forEach((a, i) => a.forEach((p) => columns[i + 1].forEach((q) => {
+      const A = p.getBoundingClientRect(), B = q.getBoundingClientRect(), x1 = A.right - box.left, x2 = B.left - box.left, y1 = A.top - box.top + 22, y2 = B.top - box.top + 22, m = (x1 + x2) / 2, k = Math.sign(y2 - y1) * 7;
+      d += `<path class="${p.classList.contains('s-success') ? 'done' : ''}" d="M${x1} ${y1}${k ? `H${m - 7}Q${m} ${y1} ${m} ${y1 + k}V${y2 - k}Q${m} ${y2} ${m + 7} ${y2}` : ''}H${x2}"/>`;
+    })));
+    $('.wires', f).innerHTML = d;
+  });
+}
+function Panel(t, parent) {
+  const u = usedBy(t.label), own = t.label === parent.label, kept = Object.keys(t).filter((k) => !['label', 'command', 'args', 'type', 'dependsOn', 'dependsOrder', 'hide'].includes(k)), lines = t.type === 'process';
+  const lock = lockOf(t), inner = lockedStep(t), value = lines ? [t.command, ...(t.args || [])].join('\n') : t.command;
+  return `<div class="panel"><div><h2>${esc(t.label)}</h2>${isFlow(t) && !own ? `<span class="muted small">Runs ${stepWords(flat(t).flat().length)} of its own: ${flat(t).flat().map((l) => esc(l)).join(', ')}.</span>` : ''}${isFlow(t) && !t.command ? ''
+    : `<label class="muted small" for="cmd">${lines ? 'Program, then one argument per line' : 'Command'}</label><textarea id="cmd" rows="${lines ? value.split('\n').length : 2}" spellcheck="false" ${lock ? 'readonly' : ''}>${esc(value)}</textarea>${lock ? `<div class="lockline">${I('lock')}<span><b>Only VS Code can run this.</b> ${esc(lock)}. Change it there too.</span></div>` : ''}<div id="reach">${Reach(t)}</div>`}
+    ${kept.length ? `<span class="muted small">Also in the file, kept as it is: ${kept.map((k) => `<code>${k}</code>`).join(' ')}. <button class="link" data-a="code">Open in VS Code</button></span>` : ''}</div>
+  <div><span class="small muted">${u.length > 1 ? `Shared by ${u.length} tasks` : u.length ? 'Only used here' : 'No other task uses it'}</span><div class="usedby">${u.map((x) => `<button class="pillb ${x === parent ? 'me' : ''}" data-a="open" data-l="${esc(x.label)}">${esc(x.label)}</button>`).join('')}</div><span class="spacer"></span>
+  ${own ? '' : `<div class="btns">${inner ? `<button class="button small" data-a="code">${I('external')}Open in VS Code</button>` : `<button class="button small" data-a="run" data-l="${esc(t.label)}" ${windowsOnly(t) ? 'disabled' : ''}>${I('play', 'fill')}Run only this</button>`}<button class="button small" data-a="open" data-l="${esc(t.label)}">Open it</button><button class="button small" data-a="remove" data-l="${esc(t.label)}">${I('x')}Take out of this task</button></div>`}</div></div>`;
+}
+function Reach(t) {
+  const o = file().saved.find((x) => x[ID] === t[ID]), n = usedBy(t.label).length;
+  return o && cmdOf(o) !== cmdOf(t) && n > 1 ? `<div class="reach"><span><b>This changes ${n} tasks</b>, not only ${esc(S.task)}. </span><button class="button small" data-a="onlyhere">Change it only here</button></div>` : '';
+}
+function SaveBar() {
+  if (!dirty()) return '<div id="savebar"></div>';
+  const c = changes(), n = c.reduce((m, x) => m + x.says.length, 0), reach = new Set(c.flatMap((x) => x.reach));
+  return `<div id="savebar" class="savebar"><div class="w"><div><b>tasks.json not saved yet</b> <span class="muted">in ${whereName(S.where)}. Run uses what you see.</span>${reach.size ? ` <b class="amber">Reaches ${plural(reach.size, 'other task')}.</b>` : ''}</div><div>${c[0] ? `<b>${esc(c[0].task)}</b>: ${c[0].says[0][0]}` : 'Small changes'}${n > 1 ? `, and ${n - 1} more` : ''}</div></div><button class="button" data-a="discard">Discard</button><button class="button primary" data-a="review">See the change and save</button></div>`;
+}
+
+function Run() {
+  const r = runById(S.run), s = stateOf(r), steps = all(r), bad = steps.find((x) => x.state === 'failed'), n = steps.length, done = steps.filter((x) => x.state === 'success').length, live = steps.find((x) => x.state === 'running');
+  const total = steps.reduce((m, x) => m + secs(x.label), 0), left = total - tookOf(r);
+  return `<div class="page"><div class="wrap"><div class="crumb"><button data-a="home">Tasks</button>${I('forward')}<button data-a="open" data-l="${esc(r.task)}" data-w="${r.where}">${esc(r.task)}</button>${I('forward')}<span>Run, ${r.when}</span></div>
+  <div class="head">${Ico(s, 'lg')}<div class="txt"><h1>${s === 'failed' ? `Failed at step ${steps.indexOf(bad) + 1} of ${n}, ${esc(cut(bad.label).group)}` : s === 'running' ? `Step ${steps.indexOf(live) + 1} of ${n}, ${esc(live ? cut(live.label).group : '')}` : s === 'canceled' ? `Stopped after ${stepWords(done)}` : `Passed in ${time(tookOf(r))}`}</h1>
+  <div class="facts"><b>${esc(r.task)}</b><span>${s === 'running' ? 'runs in' : 'ran in'}</span><b>${Place(r.where)}</b><span class="mono cut">${WHERE[r.where].path}</span><span class="num">· ${time(tookOf(r))}${s === 'running' ? `, about ${time(Math.max(5, left))} left` : ''}</span></div></div>
+  ${s === 'running' ? `<button class="button" data-a="stop">${I('stop')}Stop</button>` : s === 'failed' ? `<button class="button" data-a="run" data-l="${esc(r.task)}" data-w="${r.where}">Run all again</button><button class="button" data-a="from">${I('refresh')}Run again from step ${steps.indexOf(bad) + 1}</button>` : `<button class="button" data-a="run" data-l="${esc(r.task)}" data-w="${r.where}">${I('refresh')}Run again</button>`}</div>
+  <div class="flowcard">${Graph(r.columns, { label: r.task }, r)}</div>
+  <div class="log">${steps.map((x, i) => LogStep(r, x, i)).join('')}</div></div></div>`;
+}
+function LogStep(r, x, i) {
+  const [sum, parts, finder] = said(x.label), isOpen = S.open[x.label] ?? (x.state === 'failed' || x.state === 'running'), t = T(x.label, file(r.where).draft);
+  const say = { success: sum, failed: "The Dart code doesn't compile: 1 error in cloudflare_download_service.dart", running: LiveSay(x), created: `Waiting. Usually takes ${time(secs(x.label))}`, skipped: "Didn't run, the step before it failed", canceled: 'Stopped' }[x.state];
+  const can = ['success', 'failed', 'running'].includes(x.state);
+  const beside = r.columns.find((c) => c.includes(x)).length > 1;
+  return `<div class="ls s-${x.state} ${can && isOpen ? 'open' : ''}" data-step="${esc(x.label)}"><button class="lh" data-a="fold" data-l="${esc(x.label)}" ${can ? '' : 'disabled'} aria-expanded="${can && isOpen}"><span class="k num">${i + 1}</span>${Ico(x.state)}<span class="n cut" title="${esc(x.label)}">${esc(x.label)}</span><span class="say cut" title="${esc(say)}">${esc(say)}${beside ? ' (side by side)' : ''}</span><span class="num muted">${can ? time(x.took) : ''}</span>${can ? I('chevron', 'chev') : '<span></span>'}</button>${can && isOpen ? `<div class="lb">${x.state === 'failed' ? Failure() : ''}<div class="cmdline"><span>$</span><span>${esc(t ? cmdOf(t) : '')}</span></div><div>${(x.state === 'failed' ? FAILPARTS : x.state === 'running' ? liveParts(x) : parts).map((p, k) => Part(x, p, k)).join('')}</div><div class="btns">${finder && x.state === 'success' ? `<button class="button small" data-a="say" data-t="Opens the folder in Finder">${I('folder')}Show in Finder</button>` : ''}${x.state !== 'running' ? `<button class="button small" data-a="say" data-t="Copied this step's output">${I('copy')}Copy this step's output</button>` : ''}</div></div>` : ''}</div>`;
+}
+const LiveSay = (x) => /iOS/.test(x.label) && /Build/.test(x.label) ? 'Archiving with Xcode, the longest part' : 'Working';
+const liveParts = (x) => /^Flutter Build: iOS/.test(x.label) ? [['Install pods', 21, 'Running pod install...                                             21.4s'], ['Archive with Xcode', Math.max(1, x.took - 21), 'Archiving com.optimi.app.staging...\nAutomatically signing iOS for device deployment using specified development team found in Xcode project: 7K2QX9M4LD\nRunning Xcode build...', 'now'], ['Export the IPA', null, '']] : [['Output', x.took, (said(x.label)[1][0][2] || '').split('\n')[0], 'now']];
+const FAILPARTS = [['Start Gradle', 12, "Running Gradle task 'bundleStagingRelease'..."], ['Compile the Dart code', 96, `lib/features/library/data/services/cloudflare_download_service.dart:142:40: Error: The method 'artifactUrlFor' isn't defined for the type 'ArtifactServiceClient'.
+ - 'ArtifactServiceClient' is from 'package:optimi_app/core/network/artifact_service_client.dart' ('lib/core/network/artifact_service_client.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'artifactUrlFor'.
+    final Uri fallback = _artifactService.artifactUrlFor(book.id);
+                                          ^^^^^^^^^^^^^^
+Target kernel_snapshot_program failed: Exception`, 'bad'], ['Gradle gives up', 0, `FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileFlutterBuildStagingRelease'.
+> Process 'command '/opt/homebrew/share/flutter/bin/flutter'' finished with non-zero exit value 1
+
+BUILD FAILED in 1m 48s
+Gradle task bundleStagingRelease failed with exit code 1`]];
+function Part(x, [name, took, out, mark], k) {
+  const key = x.label + k, isOpen = out && (S.parts[key] ?? mark === 'now');
+  return `<div class="part ${isOpen ? 'open' : ''}"><button data-a="part" data-k="${esc(key)}" data-on="${isOpen ? 1 : ''}" ${out ? '' : 'disabled'}>${out ? I('chevron', 'chev') : '<span style="width:13px"></span>'}<span class="pn ${mark === 'bad' ? 'bad' : ''} ${took === null ? 'muted' : ''}">${name}</span>${mark === 'now' ? '<span class="spinner" style="color:var(--accent)"></span>' : ''}<span class="muted small num">${took === null ? 'next' : took ? time(took) : ''}${out ? `${took ? ', ' : ''}${plural(out.split('\n').length, 'line')}` : ''}</span></button>${isOpen ? `<div class="out">${esc(out).replace(/^(.*(?:Error:|FAILURE|failed|\^\^).*)$/gm, '<span class="e">$1</span>')}</div>` : ''}</div>`;
+}
+const Failure = () => `<div class="err"><div class="m"><div><b>ArtifactServiceClient has no method called artifactUrlFor</b><button class="link mono cut" style="max-width:100%;font-size:12px" data-a="code">lib/features/library/data/services/cloudflare_download_service.dart:142</button></div>${S.chat ? `<button class="button" disabled>${S.chat === 'working' ? '<span class="spinner"></span>Claude has it' : I('check') + 'Claude answered'}</button>` : `<button class="button primary" data-a="handle" title="Sends the error, the command and this step's output to #355's chat">${I('sparkle')}Handle it, Claude</button>`}</div><div class="frame"><div><i>140</i>  } on CloudflareDownloadException catch (error) {</div><div><i>141</i>    _log.warning('Cloudflare failed for \${book.id}', error);</div><div class="hit"><i>142</i><span>    final Uri fallback = _artifactService.<u>artifactUrlFor</u>(book.id);</span></div><div><i>143</i>    return _download(fallback, onProgress: onProgress);</div></div></div>`;
+
+const Chat = () => S.chat ? `<aside class="chat"><header><span class="tk">#355</span><b>Chat 1</b>${S.chat === 'working' ? '<span class="spinner" style="color:var(--ok)"></span><span class="muted">Working</span>' : '<span class="gloop"></span><span class="muted">Ready</span>'}<span class="spacer"></span><button class="icon-button" data-a="closechat" aria-label="Close the chat">${I('x')}</button></header><div class="msgs"><div class="bub"><span class="tag">Task failed</span><b>Flutter Build: Android | Staging</b> failed in this ticket's worktree. Find out why and fix it.<ul><li>The error, with its file and line</li><li>The command it ran</li><li>This step's output only, 15 lines</li></ul></div>
+  <div class="tool"><b>Read</b><span class="mono muted cut">lib/core/network/artifact_service_client.dart</span><span class="ok">${I('check')}</span></div><div class="tool"><b>${S.chat === 'working' ? 'Grep' : 'Edit'}</b><span class="mono muted cut">${S.chat === 'working' ? 'artifactUrlFor' : 'cloudflare_download_service.dart'}</span><span class="ok">${S.chat === 'working' ? '<span class="spinner"></span>' : I('check')}</span></div>
+  ${S.chat === 'answered' ? `<div class="tool"><b>Bash</b><span class="mono muted cut">dart analyze</span><span class="ok">${I('check')}</span></div><div>I renamed <code>artifactUrlFor</code> to <code>downloadUrlFor</code> in my last turn and missed this call. It's fixed, and <code>dart analyze</code> finds nothing else.</div><div>The first three steps are still good, so you can run again from step 4.</div><div class="btns"><button class="button small primary" data-a="from">${I('refresh')}Run again from step 4</button></div>` : ''}</div><div class="composer"><span>Message Claude about #355</span><button class="send" aria-label="Send">${I('arrow-up')}</button></div></aside>` : '';
+
+/* ── Devices ── */
+const DEV = [
+  { id: 'pixel', name: 'Pixel 8', kind: 'Phone, USB', os: 'Android 16', on: 1, mine: 1, ticket: 355, cfg: 'Local Debug', since: '14 min', scr: 'library', p: 'Android' },
+  { id: 'tackle', name: 'optimi_tackle', kind: 'Emulator', os: 'Android 16', on: 1, mine: 1, ticket: 353, cfg: 'Dev Debug', since: '2 h', scr: 'empty', p: 'Android', emu: 1 },
+  { id: 'ip17', name: 'iPhone 17 Pro', kind: 'Simulator', os: 'iOS 26.4', on: 1, mine: 1, scr: 'home', p: 'iPhone and iPad', emu: 1 },
+  { id: 'mac', name: 'This Mac', kind: 'Mac', os: 'macOS 27', mac: 1, p: 'Mac' },
+  { id: 'iphone', name: "Armand's iPhone", kind: 'iPhone, USB', os: 'iOS 26.4', needs: 'Unlock it and tap Trust', p: 'iPhone and iPad' },
+  { id: 'xl', name: 'Pixel 9 Pro XL', kind: 'Emulator', os: 'Android 16', mine: 1, emu: 1, p: 'Android' },
+  { id: 'ipad', name: 'iPad Air 11-inch (M3)', kind: 'Simulator', os: 'iOS 26.2', mine: 1, emu: 1, p: 'iPhone and iPad' },
+  { id: 'med', name: 'Medium Phone API 36', kind: 'Emulator', os: 'Android 16', emu: 1, p: 'Android' },
+  { id: 'max', name: 'iPhone 17 Pro Max', kind: 'Simulator', os: 'iOS 26.4', emu: 1, p: 'iPhone and iPad' },
+  { id: '17e', name: 'iPhone 17e', kind: 'Simulator', os: 'iOS 26.4', emu: 1, p: 'iPhone and iPad' },
+  { id: 'air', name: 'iPhone Air', kind: 'Simulator', os: 'iOS 26.4', emu: 1, p: 'iPhone and iPad' },
+  { id: '16e', name: 'iPhone 16e', kind: 'Simulator', os: 'iOS 18.4', emu: 1, p: 'iPhone and iPad' },
+];
+const SHOTS = [{ scr: 'library', dev: 'Pixel 8', ticket: 355, when: 'just now', size: '1080 × 2400' }, { scr: 'failed', dev: 'Pixel 8', ticket: 355, when: '13:48', size: '1080 × 2400' }, { scr: 'empty', dev: 'optimi_tackle', ticket: 353, when: '11:20', size: '1080 × 2400' }, { scr: 'login', dev: 'iPhone 17 Pro', ticket: 354, when: 'yesterday', size: '1206 × 2622' }];
+const PAL = ['#2f6f8f', '#b5533c', '#5b7f3a', '#7a4f8c', '#c28a2c', '#39566b', '#8f3f57', '#3c7d6e', '#6b5a3e'];
+function Screen(k) {
+  const t = (x, y, s, v, c = '#1d2733', w = 600, a = 'start') => `<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" fill="${c}" text-anchor="${a}" font-family="-apple-system,sans-serif">${v}</text>`;
+  const top = t(14, 15, 8, '14:23') + '<rect x="150" y="9" width="14" height="7" rx="2" fill="#1d2733"/>';
+  const nav = `<rect y="352" width="180" height="38" fill="#fff"/>${['Library', 'Store', 'Help'].map((v, i) => `<circle cx="${34 + i * 56}" cy="364" r="5" fill="${i ? '#b4bcc6' : '#1b7f6b'}"/>` + t(34 + i * 56, 379, 7, v, i ? '#66707c' : '#1b7f6b', 600, 'middle')).join('')}`;
+  const body = {
+    library: top + t(14, 42, 15, 'Library', '#1d2733', 700) + '<rect x="14" y="52" width="152" height="20" rx="10" fill="#e6e9ee"/>' + t(26, 65, 8, 'Search your books', '#66707c', 400) + PAL.map((c, i) => { const x = 14 + (i % 3) * 53, y = 84 + Math.floor(i / 3) * 88; return `<rect x="${x}" y="${y}" width="46" height="64" rx="3" fill="${c}"/><rect x="${x + 6}" y="${y + 10}" width="30" height="4" fill="#fff" opacity=".85"/><rect x="${x + 6}" y="${y + 18}" width="20" height="3" fill="#fff" opacity=".6"/><rect x="${x}" y="${y + 69}" width="40" height="4" rx="2" fill="#c3cad3"/>`; }).join('') + nav,
+    failed: top + t(14, 42, 15, 'Biology Grade 11', '#1d2733', 700) + '<rect x="50" y="64" width="80" height="112" rx="4" fill="#5b7f3a"/><rect x="60" y="80" width="54" height="6" fill="#fff" opacity=".85"/><rect x="60" y="92" width="36" height="5" fill="#fff" opacity=".6"/><rect x="14" y="196" width="152" height="5" rx="2.5" fill="#dde2e8"/><rect x="14" y="196" width="92" height="5" rx="2.5" fill="#1b7f6b"/>' + t(14, 216, 8.5, 'Downloading, 61%', '#1d2733') + t(14, 230, 7.5, 'Using the backup server', '#66707c', 400) + '<rect x="14" y="250" width="152" height="26" rx="13" fill="none" stroke="#1b7f6b"/>' + t(90, 266, 9, 'Cancel', '#1b7f6b', 600, 'middle') + nav,
+    empty: top + t(14, 42, 15, 'Library', '#1d2733', 700) + PAL.slice(3, 6).map((c, i) => `<rect x="${14 + i * 53}" y="60" width="46" height="64" rx="3" fill="${c}"/><rect x="${14 + i * 53}" y="129" width="40" height="4" rx="2" fill="#c3cad3"/>`).join('') + t(14, 164, 10, 'Hidden books', '#1d2733') + t(14, 178, 7.5, 'No longer assigned to you', '#66707c', 400) + [0, 1].map((i) => `<rect x="${14 + i * 53}" y="188" width="46" height="64" rx="3" fill="#cfd5dc"/>`).join('') + nav,
+    login: top + '<circle cx="90" cy="96" r="24" fill="#1b7f6b"/>' + t(90, 101, 15, 'O', '#fff', 700, 'middle') + t(90, 146, 14, 'Welcome back', '#1d2733', 700, 'middle') + '<rect x="18" y="168" width="144" height="28" rx="6" fill="#fff" stroke="#c9d0d8"/><rect x="18" y="204" width="144" height="28" rx="6" fill="#fff" stroke="#c9d0d8"/>' + t(28, 186, 8.5, 'Email', '#66707c', 400) + t(28, 222, 8.5, 'Password', '#66707c', 400) + '<rect x="18" y="246" width="144" height="28" rx="14" fill="#1b7f6b"/>' + t(90, 263, 9.5, 'Sign in', '#fff', 600, 'middle') + t(90, 294, 8.5, 'Forgot password?', '#1b7f6b', 600, 'middle'),
+    home: '<rect width="180" height="390" fill="#29506d"/>' + t(90, 76, 34, '14:23', '#fff', 300, 'middle') + Array.from({ length: 12 }, (_, i) => `<rect x="${17 + (i % 4) * 39}" y="${140 + Math.floor(i / 4) * 46}" width="29" height="29" rx="7" fill="${PAL[i % 9]}"/>`).join(''),
+  }[k];
+  return `<svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><rect width="180" height="390" fill="#f6f7f9"/>${body}</svg>`;
+}
+const glyph = (d) => d.mac ? 'laptop' : /iPad/.test(d.name) ? 'tablet' : 'phone';
+function Tray() {
+  const on = DEV.filter((d) => d.on || d.booting), needs = DEV.filter((d) => d.needs), off = DEV.filter((d) => d.mine && !d.on && !d.booting), rest = DEV.filter((d) => !d.mine && !d.on && !d.booting && !d.needs && !d.mac);
+  const back = (t) => `<header><button class="icon-button" data-a="tray" data-t="main" aria-label="Back to the devices">${I('back')}</button><h1>${t}</h1><span class="spacer"></span><button class="icon-button" data-a="tray" aria-label="Close">${I('x')}</button></header>`;
+  if (S.tray === 'shot') {
+    const s = SHOTS[S.shot || 0];
+    return `<div class="tray">${back('Screenshot')}<div class="shot"><div class="big">${Screen(s.scr)}</div><div class="x">${S.shot ? '' : `<div class="copied">${I('check')}<span><b>Copied.</b> Paste it in a chat or an email.</span></div>`}<div class="facts2"><span>Device</span><span>${s.dev}</span><span>Ticket</span><span>${s.ticket ? `<button class="tk">#${s.ticket}</button> ${WHERE[s.ticket].title}` : 'None, no app was running'}</span><span>Taken</span><span>${s.when}</span><span>Size</span><span>${s.size}, as the device shows it</span></div><div class="btns"><button class="button primary" data-a="say" data-t="Copied the screenshot">${I('copy')}Copy</button><button class="button" data-a="say" data-t="Shows the file in Finder">${I('folder')}Show in Finder</button></div>${s.ticket ? `<div class="btns"><button class="button" data-a="say" data-t="Added to your message in #${s.ticket}'s chat. Nothing is sent yet.">${I('sparkle')}Show it to Claude in #${s.ticket}</button></div>` : ''}<span class="spacer"></span><div class="btns"><button class="button" data-a="shoot" data-d="${DEV.find((d) => d.name === s.dev)?.id}">${I('camera')}Take another</button></div></div></div></div>`;
+  }
+  if (S.tray === 'connect') return `<div class="tray">${back('Connect a phone')}<section><div class="ways"><div><h3>With a cable</h3><ol><li>Plug it in.</li><li>Unlock it.</li><li>Android: allow USB debugging. iPhone: tap Trust.</li></ol><span class="muted">It shows up here by itself.</span><div class="dr"><span class="dot warn"></span><span class="x"><b>Armand's iPhone</b> is plugged in and waits for Trust</span></div></div><div><h3>Android over Wi-Fi</h3><ol><li>On the phone: Developer options, Wireless debugging.</li><li>Tap Pair device with pairing code.</li><li>Type what it shows:</li></ol><label class="small muted" for="addr">Address and port</label><input id="addr" placeholder="192.168.1.24:37251"><label class="small muted" for="code">Code</label><input id="code" placeholder="6 digits" inputmode="numeric"><button class="button primary" data-a="say" data-t="Pairs with the phone, then it joins the list">Connect</button></div></div></section></div>`;
+  const row = (d) => `<div class="dr">${I(glyph(d))}<span class="x cut"><b>${esc(d.name)}</b> <span class="muted">${d.kind}, ${d.os}</span></span>${d.needs ? `<span style="color:var(--warn)">${d.needs}</span>` : `<button class="button small" data-a="boot" data-d="${d.id}">${I('power')}Start</button><button class="icon-button" data-a="say" data-t="A menu: Restart, Wipe" title="Restart or wipe" aria-label="Restart or wipe ${esc(d.name)}">${I('more')}</button>`}</div>`;
+  return `<div class="tray"><header><h1>Devices</h1><span class="muted small">${on.length} on</span><span class="spacer"></span><button class="button small" data-a="tray" data-t="connect">${I('plus')}Connect a phone</button><button class="icon-button" data-a="tray" aria-label="Close">${I('x')}</button></header>
+  <section><div class="ons">${on.map((d) => `<div class="dev">${d.booting ? '<div class="scr" style="display:flex;align-items:center;justify-content:center"><span class="spinner"></span></div>' : `<button class="scr" data-a="shoot" data-d="${d.id}" title="Take a screenshot" aria-label="Take a screenshot of ${esc(d.name)}">${Screen(d.scr)}</button>`}<div class="x"><b>${esc(d.name)}</b>${d.emu && !d.booting ? `<button class="icon-button corner" data-a="say" data-t="A menu: Restart, Wipe" title="Restart or wipe" aria-label="Restart or wipe ${esc(d.name)}">${I('more')}</button>` : ''}<span class="muted">${d.kind}<br>${d.os}</span>${d.booting ? '<span style="color:var(--accent)">Starting</span>' : d.ticket ? `<span><button class="tk" data-a="say" data-t="Opens #${d.ticket}">#${d.ticket}</button></span><span>${d.cfg}<br><span class="muted">for ${d.since}</span></span>` : '<span style="color:var(--ok)">Ready, no app</span>'}<div class="bt">${d.booting ? '' : `<button class="button small" data-a="shoot" data-d="${d.id}">${I('camera')}Screenshot</button>${d.ticket ? `<button class="button small" data-a="stopapp" data-d="${d.id}">${I('stop')}Stop app</button>` : d.emu ? `<button class="button small" data-a="off" data-d="${d.id}">${I('power')}Shut down</button>` : ''}`}</div></div></div>`).join('')}</div></section>
+  <section>${needs.map(row).join('')}<div class="dr">${I('laptop')}<span class="x"><b>This Mac</b> <span class="muted">macOS 27</span></span><span style="color:var(--ok)">Ready, no app</span></div>${off.map(row).join('')}${S.allDev ? rest.map(row).join('') : ''}<div class="dr"><button class="link" data-a="alldev">${S.allDev ? 'Show only the ones you use' : 'Show the other emulators and simulators'}</button></div></section>
+  <section><div class="cap" style="margin-bottom:8px">Latest screenshots</div><div class="shelf">${SHOTS.map((s, i) => `<button class="sh" data-a="shot" data-i="${i}"><span class="im">${Screen(s.scr)}</span><span><b>${s.ticket ? '#' + s.ticket : 'No ticket'}</b><small>${s.dev}</small><small>${s.when}</small></span></button>`).join('')}</div></section></div>`;
+}
+const DEV0 = DEV.map((d) => ({ ...d }));
+let chosen = 'pixel';
+const runWord = (d) => d.needs ? 'Run' : d.ticket === 355 ? 'Run again' : d.ticket ? `Replace #${d.ticket} and run` : d.on || d.mac ? 'Run' : 'Start it and run';
+const RunB = (d) => `<button class="button primary" ${d.needs ? 'disabled' : ''} data-a="say" data-t="${runWord(d)} on ${esc(d.name)}">${I('play', 'fill')}${runWord(d)}</button>`;
+const stateWord = (d) => d.needs ? `<span style="color:var(--warn)">${d.needs}</span>` : d.ticket === 355 ? '<span style="color:var(--ok)">Running this ticket</span>' : d.ticket ? `<span style="color:var(--warn)">Running #${d.ticket}, yours replaces it</span>` : d.on || d.mac ? '<span style="color:var(--ok)">Ready</span>' : '<span class="muted">Off, starts first</span>';
+const Trig = (d, cls = '') => `<button class="trig ${cls}" data-a="${cls.includes('live') ? 'pick' : 'noop'}" ${cls.includes('live') ? `id="trig" aria-haspopup="listbox" aria-expanded="${!!S.pick}"` : ''}>${I(glyph(d))}<b>${esc(d.name)}</b>${cls.includes('short') ? '' : `<span class="small">${stateWord(d)}</span>`}${I('chevron')}</button>`;
+function pickList() {
+  const q = (S.pq || '').toLowerCase(), show = DEV.filter((d) => !q || `${d.name} ${d.kind} ${d.os}`.toLowerCase().includes(q)), opt = (d) => `<button class="opt ${d.id === chosen ? 'on' : ''}" data-a="choose" data-d="${d.id}" ${d.needs ? 'disabled' : ''}>${I(glyph(d))}<span class="x"><b>${esc(d.name)}</b><small>${d.kind}, ${d.os}</small></span><span class="small">${stateWord(d)}</span></button>`;
+  const on = show.filter((d) => d.on || d.mac || d.needs), off = show.filter((d) => !d.on && !d.mac && !d.needs && (d.mine || q));
+  return `${on.length ? `<div class="ph">On now</div>${on.map(opt).join('')}` : ''}${off.length ? `<div class="ph">Off</div>${off.map(opt).join('')}` : ''}${show.length ? '' : '<div class="ph">No device matches.</div>'}`;
+}
+const Picker = () => { const d = DEV.find((x) => x.id === chosen); return `<div class="page"><div class="wrap"><div><h1>The device picker</h1><p class="muted">A part for the ticket page's Run. The same list as the Devices panel, made for choosing.</p></div><div class="demo"><div><div class="runline">${RunB(d)}<button class="trig"><b>Local Debug</b>${I('chevron')}</button><span class="muted">on</span>${Trig(d, 'live short' + (S.pick ? ' open' : ''))}</div>${S.pick ? '' : `<p class="small" style="margin-top:8px">${stateWord(d)}</p>`}
+  ${S.pick ? `<div class="pop pk"><div class="top"><label class="find">${I('search')}<input id="pq" placeholder="Find any device" aria-label="Find any device" value="${esc(S.pq || '')}" autocomplete="off"></label></div><div class="list" id="picklist">${pickList()}</div><div class="foot"><button class="link small" data-a="tray" data-t="main">Open Devices</button><span class="muted small">to start, stop or take a screenshot</span></div></div>` : ''}</div>
+  <div class="states"><h2 style="font-size:14px">What Run and the device say</h2>${[[DEV[0], "This ticket's app is on it already and starts over"], [DEV[2], 'On, nothing running'], [DEV[5], 'The device starts first, then the app'], [DEV[1], "Both tickets install the same app, so the other one's goes"], [DEV[4], 'Run works once you have done that']].map(([x, w]) => `<div><span class="pair">${RunB(x)}${Trig(x)}</span><span class="muted small">${w}</span></div>`).join('')}<div><button class="trig" data-a="noop"><span class="spinner"></span><span class="muted">Looking for devices</span></button><span class="muted small">The last one you used stays chosen meanwhile</span></div><div><span class="runline"><button class="button primary">${I('play', 'fill')}Run</button><button class="trig"><b>Optimi API</b>${I('chevron')}</button></span><span class="muted small">The API needs no device, so there is no picker</span></div></div></div></div></div>`; };
+
+/* ── Popovers and the save dialog ── */
+function Pop() {
+  const p = S.pop;
+  if (p.kind === 'where') {
+    const opt = ([k, w]) => `<button class="opt ${k === S.where ? 'on' : ''}" data-a="setwhere" data-w="${k}">${I(w.ticket ? 'worktree' : 'folder')}<span class="x"><b>${w.ticket ? `#${w.ticket}'s worktree` : 'Your clone'}</b><small class="cut">${w.ticket ? esc(w.title) : `On ${w.branch}`}</small></span>${k === '355' ? '<span class="small" style="color:var(--ok)">App running</span>' : ''}${files[k] && text(k, 'saved') !== text(k) ? '<span class="small" style="color:var(--warn)">Not saved</span>' : ''}</button>`;
+    const list = Object.entries(WHERE).sort((a, b) => !!a[1].ticket - !!b[1].ticket || b[1].ticket - a[1].ticket), m = list.filter(([, w]) => w.merged);
+    return `<div class="pop" style="width:440px"><div class="list">${['app', 'api'].map((r) => `<div class="ph">${REPO[r]}</div>${list.filter(([, w]) => w.repo === r && (!w.merged || S.merged)).map(opt).join('')}${r === 'app' && !S.merged ? `<button class="opt" data-a="merged"><span style="width:16px"></span><span class="muted">Show ${m.length} worktrees of merged tickets</span></button>` : ''}`).join('')}</div><div class="foot muted small">Each folder has its own tasks.json. Tasks run in the folder you pick.</div></div>`;
+  }
+  if (p.kind === 'ask') return `<div class="pop ask" role="alertdialog" aria-label="Run anyway?"><b>Stops hot reload on ${esc(p.app)}. Run anyway?</b><span class="muted small">${esc(p.l)} includes Flutter Clean, which deletes the build the app runs from in ${whereName(p.w)}.</span><div class="btns"><button class="button small primary" data-a="run" data-sure="1" data-l="${esc(p.l)}" data-w="${p.w}">Run anyway</button><button class="button small" data-a="closepop" id="asknot">Don't run</button></div></div>`;
+  if (p.kind === 'menu') { const n = usedBy(S.task).length; return `<div class="pop menu"><div class="list"><button class="opt" data-a="dup">${I('copy')}Copy as a new task</button><button class="opt" data-a="code">${I('external')}Open in VS Code</button><button class="opt danger" data-a="del" ${n ? 'disabled' : ''}>${I('x')}<span class="x">Delete${n ? `<small>${plural(n, 'task')} use it</small>` : ''}</span></button></div></div>`; }
+  return `<div class="pop"><div class="top"><label class="find">${I('search')}<input id="aq" placeholder="Find a task to add" aria-label="Find a task to add" autocomplete="off"></label></div><div class="list" id="addlist">${addList('')}</div><div class="foot"><input id="newcmd" class="mono" style="flex:1;height:30px" placeholder="Or type a command" aria-label="Or type a command"><button class="button small" data-a="addcmd">Add</button></div></div>`;
+}
+function addList(q) {
+  const t = T(S.task), inIt = cols(t).flat(), words = q.toLowerCase().split(/\s+/), v = cut(t.label).variant?.split(' ')[0];
+  const list = tasks().filter((x) => !x.hide && x !== t && words.every((w) => x.label.toLowerCase().includes(w)) && !inIt.includes(x.label) && !runsTask(x.label, t.label));
+  const near = v && !q ? list.filter((x) => !isFlow(x) && x.label.includes(v)) : [];
+  const opt = (x) => `<button class="opt" data-a="addstep" data-l="${esc(x.label)}" ${lockedStep(x) ? 'disabled' : ''}><span class="x"><span>${esc(x.label)}</span>${lockedStep(x) ? '<small>Only VS Code can run this</small>' : `<small class="cut mono">${esc(cmdOf(x) || stepWords(cols(x).flat().length) + ' inside')}</small>`}</span>${lockedStep(x) ? I('lock') : ''}</button>`;
+  const others = list.filter((x) => !near.includes(x)).sort((a, b) => isFlow(a) - isFlow(b));
+  return `${near.length ? `<div class="ph">Also for ${v}</div>${near.map(opt).join('')}<div class="ph">All the others</div>` : ''}${others.map(opt).join('') || '<div class="ph">Nothing matches. Type a command below to make a new step.</div>'}`;
+}
+function SaveDialog() {
+  const w = WHERE[S.where], d = diff(), c = changes();
+  return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="Save tasks.json"><header><h1>Save tasks.json in ${whereName(S.where)}</h1><p class="muted small">${w.ticket ? `It becomes an uncommitted change on #${w.ticket}'s branch and goes into ${w.mr} when you commit it. Other folders keep their own until it's merged.` : `It becomes an uncommitted change on <b>${w.branch}</b> in your clone. Commit it on a ticket's branch to share it.`}</p></header><div class="body">${c.map((x) => `<div class="change"><b>${esc(x.task)}</b><ul class="says">${x.says.map(([a, b]) => `<li>${a}${b ? `<small>${b}</small>` : ''}</li>`).join('')}</ul>${x.reach.length ? `<p><b class="amber">Also changes ${plural(x.reach.length, 'task')} that run${x.reach.length === 1 ? 's' : ''} it</b></p><div class="usedby">${x.reach.map((l) => `<span class="tag2">${esc(l)}</span>`).join('')}</div>` : x.fresh ? '' : '<p class="muted">No other task runs it.</p>'}</div>`).join('')}<div class="diff">${d.html}</div></div><footer><span class="mono muted">.vscode/tasks.json</span><span class="small"><span style="color:var(--ok)">+${d.adds}</span> <span style="color:var(--bad)">−${d.dels}</span></span><span class="spacer"></span><button class="button" data-a="closedialog">Keep editing</button><button class="button primary" data-a="save">Save</button></footer></div></div>`;
+}
+
+/* ── Drawing it all ── */
+function render() {
+  const nFail = runs.filter((r) => stateOf(r) === 'failed').length, link = (i, l, n = '', on = false) => `<a class="${on ? 'on' : ''}" ${l === 'Tasks' ? 'data-a="home" tabindex="0" role="link"' : `data-a="say" data-t="${l} is not part of this mockup"`}>${I(i)}<span class="l">${l}</span>${n}</a>`;
+  const scroll = $('.page')?.scrollTop || 0, onCount = DEV.filter((d) => d.on).length;
+  $('#top').innerHTML = `<button class="icon-button" data-a="back" aria-label="Back">${I('back')}</button><span class="app-name">Workbench</span><span class="view-title">${S.view === 'picker' ? 'Device picker' : 'Tasks'}</span><span class="spacer"></span><button class="icon-button dev-button ${S.tray ? 'on' : ''}" data-a="tray" data-t="${S.tray ? '' : 'main'}" title="Devices: ${onCount} on" aria-label="Devices, ${onCount} on">${I('phone')}<b>${onCount}</b></button><button class="icon-button" data-a="say" data-t="Reads tasks.json again" aria-label="Refresh">${I('refresh')}</button>`;
+  $('#rail').innerHTML = link('dashboard', 'Dashboard') + link('pulse', 'Loose ends', '<span class="rail-n">9</span>') + '<div class="rail-section">Work</div>' + link('chat', 'Chat') + link('tickets', 'Tickets', '<span class="rail-n">11</span>') + link('board', 'Board') + link('tasks', 'Tasks', nFail ? `<span class="rail-n bad" title="Failed runs">${nFail}</span>` : '', S.view !== 'picker') + '<div class="rail-section">Watch</div>' + link('agents', 'Agents') + link('pipelines', 'Pipelines') + link('packages', 'Packages') + '<span class="spacer"></span>' + link('wrench', 'Workbench') + link('settings', 'Settings');
+  $('main').innerHTML = { home: Home, flow: Flow, run: Run, picker: Picker }[S.view]();
+  $('#chat').innerHTML = Chat();
+  $('.page').scrollTop = scroll;
+  layer(); wires();
+}
+function layer() {
+  $('#layer').innerHTML = (S.pop ? Pop() : '') + (S.tray ? Tray() : '') + (S.dialog ? SaveDialog() : '');
+  const p = S.pop && $('#layer > .pop');
+  if (p) { const r = ($(S.pop.at) || document.body).getBoundingClientRect(); p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 16)) + 'px'; const up = innerHeight - r.bottom < 170; p.style.top = (up ? r.top - p.offsetHeight - 6 : r.bottom + 6) + 'px'; p.style.maxHeight = (up ? r.top - 12 : innerHeight - r.bottom - 20) + 'px'; $('#aq')?.focus(); }
+}
+const refreshSave = () => { $('#savebar').outerHTML = SaveBar(); };
+let toastT;
+function toast(t) { $('.toast').textContent = t; $('.toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('.toast').classList.remove('show'), 2400); }
+
+/* ── Changing a task ── */
+function move(label, to) {
+  const t = T(S.task); let c = cols(t).map((x) => [...x]);
+  if (to.on) { if (to.on === label) return; c = c.map((x) => x.filter((l) => l !== label)); c.find((x) => x.includes(to.on)).push(label); }
+  else { const mark = [label]; c.splice(to.gap, 0, mark); c = c.map((x) => x === mark ? x : x.filter((l) => l !== label)); }
+  setCols(t, c.filter((x) => x.length));
+}
+function unique(label) { let n = 2, l = label; while (T(l)) l = `${label} ${n++}`; return l; }
+function add(task, at) { task[ID] = nextId++; tasks().splice(at ?? tasks().length, 0, task); return task; }
+function newTask() { S.task = add({ label: unique('New task'), type: 'shell', problemMatcher: [] }).label; S.isNew = true; }
+function rename(to) {
+  to = to.trim(); const t = T(S.task);
+  if (!to || to === t.label) return;
+  if (T(to)) { toast(`There is already a task called ${to}`); $('#title').value = t.label; return; }
+  const from = t.label;
+  tasks().forEach((x) => { if (x.dependsOn) x.dependsOn = deps(x).map((l) => l === from ? to : l); });
+  t.label = to; S.task = to; S.isNew = false; if (S.sel === from) S.sel = to;
+}
+
+/* ── Running (made up, sped up) ── */
+function startRun(label, from) {
+  clearInterval(sim);
+  const r = from || mkRun('r' + Date.now(), label, S.where, [], { when: 'just now' });
+  if (!from) runs.unshift(r);
+  S.isNew = false; go({ view: 'run', run: r.id, chat: from ? S.chat : null, open: {}, parts: {} });
+  const tick = () => {
+    const c = r.columns.find((x) => x.some((s) => ['running', 'created'].includes(s.state)));
+    if (!c || r.stopped) { clearInterval(sim); return; }
+    c.forEach((s) => { if (s.state === 'created') { s.state = 'running'; s.took = 0; } else if (s.state === 'running') { s.took += Math.max(1, secs(s.label) / 5); if (s.took >= secs(s.label)) { s.took = secs(s.label); s.state = 'success'; } } });
+    if (S.run === r.id && S.view === 'run') render();
+  };
+  tick(); sim = setInterval(tick, 420);
+}
+setInterval(() => { const l = runById('live'), s = l && all(l).find((x) => x.state === 'running'); if (s && s.took < 330) { s.took++; if (S.view === 'run' && S.run === 'live') render(); } }, 1000);
+const answerSoon = () => { load.t = setTimeout(() => { if (S.chat) { S.chat = 'answered'; render(); } }, 2600); };
+
+/* ── Clicks ── */
+const ACT = {
+  noop() {}, say: (d) => toast(d.t), code: () => toast('Opens the file in VS Code at that line'), back: () => history.back(),
+  home: () => { S.isNew = false; go({ view: 'home', chat: null }, 'tasks'); },
+  open: (d) => { S.isNew = false; go({ view: 'flow', task: d.l, where: d.w || S.where, chat: null }); },
+  openrun: (d) => go({ view: 'run', run: d.r, where: runById(d.r).where, open: {}, parts: {} }),
+  run: (d) => {
+    const w = d.w || S.where, app = !d.sure && breaks(d.l, w);
+    if (app) { S.pop = { kind: 'ask', at: `[data-a="run"][data-l="${CSS.escape(d.l)}"]`, l: d.l, w, app: app.name }; layer(); $('#asknot').focus(); return; }
+    S.where = w; startRun(d.l);
+  },
+  closepop: () => { const at = S.pop.at; S.pop = null; layer(); $(at)?.focus(); },
+  from: () => { const r = runById(S.run); all(r).forEach((s) => { if (s.state !== 'success') { s.state = 'created'; s.took = 0; } }); r.when = 'just now'; startRun(r.task, r); },
+  stop: () => { const r = runById(S.run); r.stopped = true; all(r).forEach((s) => { if (s.state === 'running') s.state = 'canceled'; else if (s.state === 'created') s.state = 'skipped'; }); render(); },
+  where: () => { S.pop = S.pop?.kind === 'where' ? null : { kind: 'where', at: '.where' }; layer(); },
+  merged: () => { S.merged = true; layer(); },
+  setwhere: (d) => { S.where = d.w; const keep = S.view === 'flow' && T(S.task); go({ view: keep ? 'flow' : 'home' }); },
+  new: () => { newTask(); go({ view: 'flow' }); $('#title').focus(); },
+  menu: () => { S.pop = { kind: 'menu', at: '[data-a="menu"]' }; layer(); },
+  dup: () => { const o = T(S.task), c = JSON.parse(JSON.stringify(o)); c.label = unique(o.label); add(c, tasks().indexOf(o) + 1); go({ view: 'flow', task: c.label }); $('#title').select(); },
+  del: () => { const t = T(S.task); setCols(t, []); tasks().splice(tasks().indexOf(t), 1); go({ view: 'home' }); S.dialog = 'save'; layer(); },
+  sel: (d) => { S.sel = S.sel === d.l ? null : d.l; render(); },
+  remove: (d) => { const t = T(S.task); setCols(t, cols(t).map((c) => c.filter((l) => l !== d.l)).filter((c) => c.length)); S.sel = null; render(); },
+  add: (d, el) => { S.pop = { kind: 'add', at: el.classList.contains('ins') ? `.ins[data-i="${d.i}"]` : '.addend', i: +d.i }; layer(); },
+  addstep: (d) => { const t = T(S.task), c = cols(t); c.splice(S.pop.i, 0, [d.l]); setCols(t, c); S.pop = null; render(); },
+  addcmd: () => { const v = $('#newcmd').value.trim(); if (!v) return; const x = add({ label: unique('Step: ' + v.split(/\s+/).slice(0, 3).join(' ')), command: v, type: 'shell', problemMatcher: [] }); const t = T(S.task), c = cols(t); c.splice(S.pop.i, 0, [x.label]); setCols(t, c); S.pop = null; S.sel = x.label; render(); },
+  onlyhere: () => { const x = T(S.sel), o = file().saved.find((y) => y[ID] === x[ID]), c = JSON.parse(JSON.stringify(x)); x.command = o.command; if (o.args) x.args = [...o.args]; c.label = unique(x.label); add(c, tasks().indexOf(x) + 1); const t = T(S.task); setCols(t, cols(t).map((y) => y.map((l) => l === x.label ? c.label : l))); S.sel = c.label; render(); toast('Made a copy. The other tasks keep the old command.'); },
+  discard: () => { const id = T(S.task)?.[ID]; file().draft = copy(file().saved); const t = tasks().find((x) => x[ID] === id); S.isNew = false; go(t ? { view: 'flow', task: t.label } : { view: 'home' }); },
+  review: () => { if (S.isNew && S.task && T(S.task) && S.view === 'flow') { toast('Give the task a name first'); $('#title').focus(); return; } S.dialog = 'save'; layer(); },
+  closedialog: () => { S.dialog = null; render(); },
+  save: () => { file().saved = copy(file().draft); S.dialog = null; render(); toast(`Saved tasks.json in ${whereName(S.where)}`); },
+  fold: (d, el) => { S.open[d.l] = el.getAttribute('aria-expanded') !== 'true'; render(); },
+  part: (d) => { S.parts[d.k] = !d.on; render(); },
+  tolog: (d) => { S.open[d.l] = true; render(); $(`.ls[data-step="${CSS.escape(d.l)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  handle: () => { S.chat = 'working'; render(); answerSoon(); }, closechat: () => { S.chat = null; render(); },
+  tray: (d) => { S.tray = d.t || null; S.pop = null; render(); },
+  shoot: (d) => { const x = DEV.find((y) => y.id === d.d); { SHOTS.forEach((s) => { if (s.when === 'just now') s.when = '14:23'; }); SHOTS.unshift({ scr: x.scr, dev: x.name, ticket: x.ticket, when: 'just now', size: '1080 × 2400' }); SHOTS.length = 4; } S.shot = 0; S.tray = 'shot'; layer(); toast('Screenshot copied'); },
+  shot: (d) => { S.shot = +d.i; S.tray = 'shot'; layer(); }, alldev: () => { S.allDev = !S.allDev; layer(); },
+  boot: (d) => { const x = DEV.find((y) => y.id === d.d); x.booting = 1; layer(); setTimeout(() => { x.booting = 0; x.on = 1; x.scr = 'home'; render(); }, 2200); },
+  off: (d) => { DEV.find((y) => y.id === d.d).on = 0; render(); }, stopapp: (d) => { const x = DEV.find((y) => y.id === d.d); x.ticket = null; x.scr = 'home'; render(); },
+  choose: (d) => { chosen = d.d; S.pick = false; S.pq = ''; render(); $('#trig').focus(); },
+  pick: () => { S.pick = !S.pick; render(); if (S.pick) $('#pq').focus(); },
+};
+let dragged = false;
+document.addEventListener('click', (e) => {
+  if (dragged) { dragged = false; return; }
+  const el = e.target.closest('[data-a]');
+  if (el) { if (!el.disabled) ACT[el.dataset.a](el.dataset, el); return; }
+  if (e.target.classList.contains('scrim')) { S.dialog = null; layer(); return; }
+  if ((S.pop || S.tray || S.pick) && !e.target.closest('.pop, .tray')) { S.pop = S.tray = S.pick = null; render(); }
+});
+document.addEventListener('input', (e) => {
+  const v = e.target.value;
+  if (e.target.id === 'q') { S.q = v; $('#homebody').innerHTML = HomeBody(); }
+  if (e.target.id === 'aq') $('#addlist').innerHTML = addList(v);
+  if (e.target.id === 'pq') { S.pq = v; $('#picklist').innerHTML = pickList(); }
+  if (e.target.id === 'cmd') { const t = T(S.sel); if (t.type === 'process') [t.command, ...t.args] = v.split('\n'); else t.command = v; $('#reach').innerHTML = Reach(t); refreshSave(); }
+});
+document.addEventListener('change', (e) => { if (e.target.id === 'title') { rename(e.target.value); setTimeout(() => S.view === 'flow' && !S.dialog && refreshSave()); } });
+document.addEventListener('keydown', (e) => {
+  const typing = /INPUT|TEXTAREA/.test(e.target.tagName);
+  if (e.key === '/' && !typing && $('#q')) { e.preventDefault(); $('#q').focus(); }
+  if (e.key === 'Escape') { if (drag) endDrag(); else if (S.pop?.kind === 'ask') ACT.closepop(); else if (S.pick && !S.tray) { S.pick = false; render(); $('#trig').focus(); } else if (S.pop || S.dialog || S.tray) { S.pop = S.dialog = S.tray = null; render(); } else if (e.target.id === 'q') { S.q = ''; render(); } }
+  if (e.key === 'Enter' && e.target.id === 'title') e.target.blur();
+  if (e.key === 'Enter' && e.target.id === 'newcmd') ACT.addcmd();
+  if (e.key === 'Enter' && e.target.id === 'q') $('#homebody .row')?.click();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('div[data-a], a[data-a]')) { e.preventDefault(); e.target.click(); }
+  const step = e.target.closest?.('.flow.edit .step:not(.own)');
+  if (step && e.altKey && /Arrow(Left|Right)/.test(e.key)) { e.preventDefault(); const l = step.dataset.l, i = cols(T(S.task)).findIndex((c) => c.includes(l)), n = cols(T(S.task)).length; move(l, { gap: e.key === 'ArrowLeft' ? Math.max(0, i - 1) : Math.min(n, i + 2) }); render(); $(`.step[data-l="${CSS.escape(l)}"]`).focus(); }
+});
+
+/* ── Drag: between two steps puts it there, onto a step runs them side by side ── */
+let drag = null;
+document.addEventListener('pointerdown', (e) => { const el = e.target.closest('.flow.edit .step:not(.own)'); dragged = false; if (el && e.button === 0) drag = { el, x: e.clientX, y: e.clientY, label: el.dataset.l }; });
+document.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+    const r = drag.el.getBoundingClientRect(); drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
+    drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('ghost'); drag.ghost.style.width = r.width + 'px'; document.body.append(drag.ghost);
+    drag.el.classList.add('dragging'); $('.flow').classList.add('isdrag'); drag.line = document.createElement('div'); drag.line.className = 'gapline';
+  }
+  drag.ghost.style.left = e.clientX - drag.dx + 'px'; drag.ghost.style.top = e.clientY - drag.dy + 'px';
+  const f = $('.flow'), b = f.getBoundingClientRect(); $$('.onto').forEach((x) => x.classList.remove('onto')); drag.line.remove(); drag.to = null;
+  if (e.clientY < b.top - 40 || e.clientY > b.bottom + 40) return;
+  const columns = $$('.col[data-col]', f), rects = columns.map((c) => c.getBoundingClientRect());
+  const over = rects.findIndex((r) => e.clientX > r.left + r.width * .25 && e.clientX < r.right - r.width * .25), i0 = cols(T(S.task)).findIndex((c) => c.includes(drag.label)), alone = cols(T(S.task))[i0].length === 1;
+  if (over >= 0 && over !== i0) { const s = $$('.step', columns[over]).at(-1); s.classList.add('onto'); drag.to = { on: s.dataset.l }; return; }
+  if (over === i0) return;
+  const gap = rects.filter((r) => e.clientX > r.left + r.width / 2).length;
+  if (alone && (gap === i0 || gap === i0 + 1)) return;
+  const x = gap === 0 ? rects[0].left - 10 : gap === rects.length ? rects.at(-1).right + 12 : (rects[gap - 1].right + rects[gap].left) / 2;
+  drag.line.style.left = x - b.left + 'px'; f.append(drag.line); drag.to = { gap };
+});
+function endDrag() { drag?.ghost?.remove(); const was = drag; drag = null; if (was?.ghost) render(); }
+document.addEventListener('pointerup', () => { if (!drag) return; const d = drag; if (d.ghost) { dragged = true; setTimeout(() => { dragged = false; }); if (d.to) move(d.label, d.to); } endDrag(); });
+document.addEventListener('pointercancel', endDrag);
+addEventListener('resize', () => { wires(); layer(); });
+addEventListener('hashchange', load);
+load();
+</script>
+</body>
+</html>

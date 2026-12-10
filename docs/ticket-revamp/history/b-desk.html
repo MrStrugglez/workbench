@@ -1,0 +1,688 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ticket revamp B: the desk</title><style>
+:root{--bg:#0d1117;--bg-soft:#161b22;--bg-strong:#21262d;--border:#30363d;--text:#e6edf3;--muted:#8d96a0;--accent:#4493f8;--accent-soft:rgba(56,139,253,.15);--ok:#3fb950;--bad:#f85149;--warn:#d29922;--warn-soft:rgba(187,128,9,.18);--add-bg:rgba(46,160,67,.15);--add-num:rgba(63,185,80,.3);--del-bg:rgba(248,81,73,.1);--del-num:rgba(248,81,73,.3);--select:rgba(187,128,9,.25);--on-fill:#0d1117;--accent-strong:#3fb950;--accent-strong-hover:#56d364;--ch-local:#e5896a;--ch-local-soft:rgba(229,137,106,.13);--ch-gitlab:#a994ea;--ch-gitlab-soft:rgba(169,148,234,.13);--ly-local:#39c5cf;--ly-unc:#4493f8;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;--chat:424px;--tiles:72px;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--bg);color:var(--text);font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-columns:var(--tiles) minmax(0,1fr) var(--chat);height:100vh}
+@media(max-width:1400px){:root{--chat:356px;--tiles:66px}}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}svg{flex:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+*{scrollbar-width:thin;scrollbar-color:rgba(139,148,158,.3) transparent}
+.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:var(--mono);font-size:12px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.sp{flex:1}
+.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+code{font-family:var(--mono);font-size:12px;background:var(--bg-strong);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.b{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);white-space:nowrap;font-size:13px;flex:none}
+.b:hover{background:var(--bg-strong)}.b.p{background:var(--accent-strong);border-color:transparent;color:var(--on-fill);font-weight:600}.b.p:hover{background:var(--accent-strong-hover)}
+.b.q{border-color:transparent;background:none;color:var(--muted)}.b.q:hover{color:var(--text);background:var(--bg-strong)}
+.b:disabled{background:var(--bg-strong);color:var(--muted);border-color:var(--border);cursor:default}
+.b.gl{background:var(--ch-gitlab);color:var(--on-fill);border-color:transparent;font-weight:600}
+.lk{border:0;background:none;color:var(--accent);padding:0;font-size:12.5px}.lk:hover{text-decoration:underline}
+input,textarea{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:5px 9px;width:100%}textarea{resize:vertical;display:block}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}::placeholder{color:var(--muted);opacity:1}
+.row{display:flex;align-items:center;gap:8px;min-width:0}
+/* Claude's blob: anything wearing it is handed over */
+.blob{width:13px;height:13px;border-radius:52% 48% 55% 45%/58% 52% 48% 42%;background:radial-gradient(circle at 34% 28%,#aff5b4,#3fb950 45%,#1a7f37);flex:none;display:inline-block}
+.blob.work{animation:wob 1.1s ease-in-out infinite}@keyframes wob{50%{border-radius:40% 60% 42% 58%/46% 60% 40% 54%;transform:scale(1.16,.9)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Ticket tiles */
+#tiles{background:var(--bg-soft);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 0 8px;overflow-y:auto;scrollbar-width:none}
+#tiles>.top{height:48px;display:flex;align-items:center;flex:none}
+.sq{width:38px;height:32px;border:0;background:none;border-radius:8px;color:var(--muted);display:grid;place-items:center;flex:none}.sq:hover,.sq.on{background:var(--bg-strong);color:var(--text)}
+.repo{font-size:11px;color:var(--muted);margin-top:5px;line-height:15px}
+.tile{position:relative;width:calc(100% - 12px);height:52px;flex:none;border:1px solid var(--border);border-radius:9px;background:var(--bg);padding:5px 0 0;display:flex;flex-direction:column;align-items:center;line-height:1.3;overflow:visible}
+.tile:hover{background:var(--bg-strong)}.tile b{font-size:14.5px;font-variant-numeric:tabular-nums}.tile span.w{font-size:11px;color:var(--c)}
+.tile::after{content:"";position:absolute;left:10px;right:10px;bottom:3px;height:2px;border-radius:2px;background:var(--c)}
+.tile.on{background:color-mix(in srgb,var(--accent) 20%,var(--bg));border-color:var(--accent)}
+.tile .run{position:absolute;left:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:var(--ok);color:var(--on-fill);display:grid;place-items:center}.tile .ch{position:absolute;right:-4px;top:-4px}
+.ask{min-width:17px;height:17px;border-radius:9px;background:var(--warn);color:var(--on-fill);font-size:11px;font-weight:700;display:inline-grid;place-items:center;line-height:1;padding:0 4px}
+.tile.pile{height:44px;box-shadow:3px 3px 0 -1px var(--bg-soft),3px 3px 0 0 var(--border);border-color:var(--border);margin-top:4px}.tile.pile::after{display:none}
+
+/* Instruments */
+#mid{display:grid;grid-template-rows:48px minmax(0,1fr);min-width:0;min-height:0}
+#strip{display:flex;border-bottom:1px solid var(--border);background:var(--bg-soft);min-width:0;position:relative;z-index:6}
+.g{border:0;border-right:1px solid var(--border);background:none;text-align:left;padding:5px 13px 0;min-width:0;line-height:18px;position:relative;flex:none;font-size:12.5px}
+.g:last-child{border-right:0}.g:first-child{flex:1 1 0}.g:hover{background:var(--bg-strong)}
+.g .a{display:flex;gap:7px;align-items:center;font-weight:600;white-space:nowrap}.g .z{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap}
+.g.on{background:var(--bg)}.g.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent-strong)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--muted));flex:none;display:inline-block}
+.pips{display:flex;gap:2px}.pips i{width:9px;height:9px;border-radius:2px;background:var(--bg-strong);border:1px solid var(--border)}.pips .ok{background:var(--ok);border:0}.pips .bad{background:var(--bad);border:0}.pips .go{background:var(--accent);border:0;animation:pl 1.3s infinite}@keyframes pl{50%{opacity:.35}}
+@media(max-width:1400px){.g{padding:5px 9px 0}.wide{display:none!important}}
+
+/* Desk */
+#desk{position:relative;min-height:0;min-width:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) 30px}
+#ruler{grid-column:1/-1;display:flex;gap:6px;padding:7px 12px 0;height:44px;min-width:0;user-select:none}
+.lv{height:30px;border:1px solid var(--border);border-radius:7px;background:var(--bg);padding:0 10px;font-size:12.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;flex:none}
+.lv em,.seg em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}.lv:hover{background:var(--bg-strong)}
+.lv.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}.lv.on em{color:#424a53}
+#track{flex:1;display:flex;position:relative;min-width:0;height:37px}
+.seg{flex:var(--f) 1 auto;height:30px;border:1px solid var(--border);border-left-width:0;background:var(--bg);font-size:12.5px;white-space:nowrap;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.seg:first-child{border-left-width:1px;border-radius:7px 0 0 7px}.seg.last{border-radius:0 7px 7px 0}.seg:hover{background:var(--bg-strong)}
+.seg.lit{background:color-mix(in srgb,var(--c) 17%,var(--bg))}.seg.on{box-shadow:inset 0 0 0 1px var(--c);font-weight:600}.seg:disabled{color:var(--muted);cursor:default;background:var(--bg)}
+#line{position:absolute;left:0;right:0;top:30px;height:7px}
+#line .base,#line .span{position:absolute;top:3px;height:3px;border-radius:2px;background:var(--bg-strong)}#line .span{background:linear-gradient(90deg,var(--grad))}
+.tick{position:absolute;top:-2px;width:15px;height:13px;margin-left:-7.5px;border:0;background:none;padding:0}.tick::after{content:"";position:absolute;left:4px;top:3px;width:7px;height:7px;border-radius:50%;background:var(--bg);border:2px solid var(--c)}.tick:hover::after,.tick.on::after{background:var(--c);transform:scale(1.35)}
+#say{grid-column:1/-1;display:flex;align-items:center;gap:12px;height:30px;padding:0 12px 2px;border-bottom:1px solid var(--border);font-size:12.5px;min-width:0;white-space:nowrap}
+#say b{font-weight:600}.bar{width:64px;height:5px;border-radius:3px;background:var(--bg-strong);overflow:hidden;display:inline-block}.bar i{display:block;height:100%;background:var(--ok)}
+.tg{display:inline-flex;gap:2px}.tg button{width:26px;height:24px;border:0;border-radius:5px;background:none;color:var(--muted);display:grid;place-items:center}.tg button:hover{color:var(--text)}.tg .on{background:var(--bg-strong);color:var(--text)}
+#paper{overflow-y:auto;min-width:0;overscroll-behavior:contain;padding-bottom:90px;position:relative}
+#spine{border-left:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0 8px;min-height:0;overflow:hidden}
+#spine .sq{width:24px;height:24px}
+.sp-f{width:14px;flex:var(--h) 1 0;min-height:4px;border:1px solid #6e7681;border-radius:3px;background:none;padding:0;position:relative}.sp-f.done{background:rgba(63,185,80,.42);border-color:transparent}.sp-f:hover{border-color:var(--text)}.sp-f.cur{background:var(--text);border-color:var(--text)}
+.sp-f i{position:absolute;right:-5px;width:8px;height:8px;border-radius:50%;background:var(--c);border:1.5px solid var(--bg)}
+.fh{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:9px;height:36px;padding:0 10px 0 12px;background:var(--bg-soft);border-bottom:1px solid var(--border);min-width:0}
+.file+.file .fh{border-top:1px solid var(--border)}.file{padding-bottom:14px}.file.fold{padding:0}
+.fh .nm{font-family:var(--mono);font-size:12.5px;font-weight:600;white-space:nowrap}.fh .dir{font-family:var(--mono);font-size:11.5px;color:var(--muted);direction:rtl;text-align:left;flex:1}
+.fh .b{height:26px}.ltr{direction:ltr;unicode-bidi:embed}
+.st{font:700 11.5px var(--mono);width:11px;color:var(--warn);flex:none}.st.A{color:var(--ok)}
+.tag{font-size:11.5px;line-height:18px;padding:0 7px;border-radius:9px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);white-space:nowrap;flex:none}
+.since{display:flex;gap:10px;align-items:center;padding:5px 12px;font-size:12.5px;background:var(--warn-soft);border-bottom:1px solid var(--border)}
+.ln{display:grid;grid-template-columns:44px 44px 20px minmax(0,1fr);font:12.5px/20px var(--mono);position:relative}
+.ln>.n{text-align:right;padding-right:8px;color:#7d8590;font-size:11.5px;user-select:none;cursor:pointer}
+.ln>.c{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:12px}.ln>.s{text-align:center;color:var(--muted);user-select:none}
+.add{background:var(--add-bg)}.add>.n{background:rgba(63,185,80,.14);color:#adbac7}.del{background:var(--del-bg)}.del>.n{background:rgba(248,81,73,.14);color:#adbac7}
+.split .ln.two{grid-template-columns:40px 16px minmax(0,1fr) 40px 16px minmax(0,1fr)}.split .ln.two>.add,.split .ln.two>.del{background:var(--x)}.x-a{background:var(--add-bg)}.x-d{background:var(--del-bg)}.x-n{background:repeating-linear-gradient(135deg,transparent 0 5px,rgba(139,148,158,.06) 5px 10px)}
+.ln .ly{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.ln:hover>.n{color:var(--text)}.plus{position:absolute;left:88px;top:0;width:20px;height:20px;border:0;border-radius:5px;background:var(--ch-local);color:var(--on-fill);display:none;place-items:center;padding:0;font:700 15px/1 sans-serif;z-index:1}.ln:hover .plus{display:grid}.split .plus{left:auto;right:4px}.sel{background:var(--select)!important}
+.hk{height:20px;font:11.5px/20px -apple-system,sans-serif;color:var(--muted);background:var(--bg-soft);padding-left:108px}
+.k{color:#ff7b72}.t{color:#ffa657}.str{color:#a5d6ff}.cm{color:#9198a1}.fn{color:#d2a8ff}.num{color:#79c0ff}
+
+/* Two channels. Private is a note stuck to the code; GitLab is a framed public record. */
+.th{margin:6px 20px 8px 88px;max-width:760px;font-size:13px}
+.th.priv{background:linear-gradient(var(--ch-local-soft),var(--ch-local-soft)),var(--bg);border-left:3px solid var(--ch-local);border-radius:3px 12px 12px 3px;padding:7px 12px 9px}
+.th.git{border:1px solid var(--ch-gitlab);border-radius:8px;background:var(--bg);overflow:hidden}
+.th.git>.hd{background:var(--ch-gitlab);color:var(--on-fill);padding:3px 10px;font-weight:600}.th.git>.in{padding:8px 12px 10px}
+.th .hd{display:flex;gap:7px;align-items:center;font-size:12px;min-height:22px}.th.priv .hd{color:var(--ch-local);font-weight:600}.th.priv .hd .b{height:23px;font-size:12px;padding:0 9px;font-weight:400;color:var(--text)}.th .hd .st2{font-weight:400;color:var(--muted)}.th.git .hd .st2{color:var(--on-fill)}
+.msg{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;margin:5px 0}.av{width:20px;height:20px;border-radius:50%;background:var(--bg-strong);font-size:10.5px;font-weight:700;display:grid;place-items:center;margin-top:1px}.av.blob{background:radial-gradient(circle at 34% 28%,#aff5b4,#3fb950 45%,#1a7f37);border-radius:52% 48% 55% 45%/58% 52% 48% 42%;width:18px;height:18px}
+.msg b{font-weight:600}.acts{display:flex;gap:7px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.chan{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}.chan button{border:0;background:none;height:24px;padding:0 10px;font-size:12px;display:flex;gap:5px;align-items:center;color:var(--muted)}.chan .on.l{background:var(--ch-local);color:var(--on-fill);font-weight:600}.chan .on.g2{background:var(--ch-gitlab);color:var(--on-fill);font-weight:600}
+#round{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:4;width:min(690px,calc(100% - 60px));display:flex;align-items:center;gap:10px;padding:7px 7px 7px 14px;border:1px solid var(--ch-local);border-radius:12px;background:#1d1a1b;box-shadow:0 10px 34px rgba(0,0,0,.6)}
+.small .ok svg{display:block}#round input{background:var(--bg)}
+.pile-row{display:flex;align-items:center;gap:9px;width:100%;height:36px;border:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg);padding:0 12px;text-align:left;color:var(--ok);font-size:13px}.pile-row:hover{background:var(--bg-soft)}
+.end{max-width:620px;margin:36px auto;text-align:center}.end h2{font-size:17px;margin:0 0 4px}.end .acts{justify-content:center;margin-top:14px}
+
+/* The one sheet */
+#scrim{position:absolute;inset:0;background:rgba(1,4,9,.62);z-index:5}
+#sheet{position:absolute;z-index:7;background:var(--bg);border:1px solid #484f58;border-top:0;border-radius:0 0 14px 14px;box-shadow:0 24px 60px rgba(0,0,0,.7);max-height:calc(100% - 28px);overflow-y:auto;overscroll-behavior:contain;top:0}
+#sheet.side{top:0;bottom:0;max-height:none;border-radius:0}#sheet.side.l{left:0;border-left:0}#sheet.side.r{right:0;border-right:0}
+.in1{padding:16px 20px 18px}.sheet-h{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px}.sheet-h h1{font-size:17px;line-height:1.35;margin:0;font-weight:650;flex:1;min-width:0}
+.esc{font-size:11.5px;color:var(--muted);border:1px solid var(--border);border-radius:5px;background:none;height:22px;padding:0 7px;flex:none}.esc:hover{color:var(--text)}
+h3{font-size:13px;margin:0 0 6px;font-weight:650}
+.step{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 12px;padding:13px 0 14px;position:relative;align-items:start}.step::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--border)}.step:first-of-type::before{top:20px}.step:last-of-type::before{bottom:auto;height:20px}
+.step .nd{width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--c);position:relative;margin:4px 0 0 2px}.step.done .nd{background:var(--c)}
+.step .h{font-weight:600;font-size:14px}.step .bd{grid-column:2/-1;min-width:0}
+.ck{display:flex;gap:9px;align-items:center;padding:4px 0;min-height:30px}.ck .i{width:16px;display:grid;place-items:center}
+.cm-r{display:flex;gap:10px;width:100%;border:0;background:none;text-align:left;padding:3px 6px;margin-left:-6px;border-radius:5px;font-size:12.5px}.cm-r:hover{background:var(--bg-strong)}
+summary{cursor:pointer;color:var(--muted);font-size:12.5px}summary:hover{color:var(--text)}
+.sec{position:relative;padding:9px 12px 10px;margin:0 -12px;border-radius:9px;border:1px solid transparent}.sec:hover{background:var(--bg-soft)}.sec h3{display:flex;align-items:center;gap:8px;min-height:24px;margin:0 0 2px}.sec p{margin:0 0 6px}.sec ol,.sec ul{margin:0 0 4px;padding-left:22px}.sec .hov{opacity:0;display:flex;gap:4px}.sec:hover .hov,.sec:focus-within .hov{opacity:1}.sec .b{height:24px;font-size:12.5px;padding:0 9px}
+.sec.ed{background:var(--bg-soft);border-color:var(--accent)}.sec.cl{background:var(--ch-local-soft);border-color:var(--ch-local)}.sec.cl:hover{background:var(--ch-local-soft)}.sec.nil{border:1px dashed var(--border)}
+.caret{display:inline-block;width:7px;height:14px;background:var(--ch-local);vertical-align:-2px;animation:pl 1s infinite}
+.foot{position:sticky;bottom:0;background:var(--bg-soft);border-top:1px solid var(--border);padding:9px 20px;display:flex;gap:8px;align-items:center}
+.ttl{overflow:hidden;font-size:19px;line-height:1.35;font-weight:650;border:1px solid transparent;background:none;padding:3px 8px;margin:0 -9px;resize:none;border-radius:7px;width:calc(100% + 18px)}.ttl:hover{border-color:var(--border)}
+.opt{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;border:1px solid transparent;border-radius:8px;background:none;padding:4px 10px;text-align:left;line-height:1.35}.opt:hover{background:var(--bg-soft)}.opt.on{border-color:var(--accent-strong);background:rgba(63,185,80,.09)}.opt:disabled{color:var(--muted);cursor:default}.opt .m{flex:1;min-width:0}
+.phone{width:214px;height:440px;border:6px solid #484f58;border-radius:30px;background:#f6f4ef;color:#1f2328;overflow:hidden;padding:26px 12px 0;font-size:11px;position:relative;margin:0 auto}.phone::before{content:"";position:absolute;top:8px;left:50%;width:10px;height:10px;margin-left:-5px;background:#1f2328;border-radius:50%}
+.bk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.bk div{height:104px;border-radius:5px;padding:8px;color:#fff;font:600 11px/1.25 Georgia,serif}.bk span{display:block;margin-top:3px;font-size:11px}
+.stages{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:12px 0}.job{display:flex;gap:8px;align-items:center;width:100%;height:34px;border:1px solid var(--border);border-radius:7px;background:var(--bg-soft);padding:0 10px;margin-bottom:6px;text-align:left;font-size:12.5px}.job:hover{background:var(--bg-strong)}.job.on{border-color:var(--text)}
+pre.log{margin:0;font:12px/19px var(--mono);background:#010409;border:1px solid var(--border);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tr{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:2px 10px;width:100%;border:0;border-left:3px solid var(--c);background:none;text-align:left;padding:9px 14px 9px 13px;border-bottom:1px solid var(--border)}.tr:hover{background:var(--bg-soft)}.tr.on{background:var(--accent-soft)}.tr .l2{grid-column:2/-1;display:flex;gap:10px;font-size:12px;color:var(--muted);align-items:center;white-space:nowrap}
+.gh{padding:12px 16px 5px;font-size:12px;color:var(--muted);font-weight:600}
+.fr{display:flex;gap:9px;align-items:center;width:100%;height:28px;border:0;background:none;padding:0 14px 0 26px;text-align:left;font:12px var(--mono)}.fr:hover{background:var(--bg-strong)}.ub{display:grid;grid-template-columns:minmax(0,1fr) 110px 56px;gap:10px;align-items:center;padding:4px 0}.ub .bar{width:100%}.ub span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.nostart{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:34px;max-width:1000px;margin:0 auto;padding:26px 30px}.card{border:1px solid var(--border);border-radius:12px;background:var(--bg-soft);padding:15px 16px}
+.mail{white-space:pre-wrap;border-left:3px solid var(--border);padding:2px 0 2px 14px;margin:10px 0;color:#c9d1d9}
+#toast{position:fixed;left:calc(var(--tiles) + 14px);bottom:76px;z-index:20;background:var(--text);color:var(--bg);border-radius:9px;padding:7px 13px;display:none;gap:12px;font-size:13px}#toast.on{display:flex}#toast button{border:0;background:none;font-weight:700;color:#0550ae;padding:0}
+#tip{position:fixed;z-index:30;pointer-events:none;background:#2d333b;border:1px solid #484f58;border-radius:7px;padding:5px 9px;font-size:12px;line-height:1.4;max-width:380px;display:none;white-space:pre-line;box-shadow:0 6px 18px rgba(0,0,0,.5);overflow-wrap:anywhere}
+
+/* Chat: as it is today */
+#chat{grid-template-columns:minmax(0,1fr);border-left:1px solid var(--border);display:grid;grid-template-rows:48px minmax(0,1fr) auto;min-height:0;min-width:0;background:var(--bg)}
+#chat header{display:flex;gap:7px;align-items:center;padding:0 10px;border-bottom:1px solid var(--border);background:var(--bg-soft);white-space:nowrap;font-size:12.5px}
+#msgs{overflow-y:auto;padding:12px 14px;min-height:0}#msgs p{margin:0 0 10px}#msgs ul{margin:0 0 10px;padding-left:20px}
+.you{margin:10px 0 12px 46px;background:#12263f;border-radius:12px;padding:9px 13px;overflow-wrap:anywhere}.rv{background:var(--accent-strong);color:var(--on-fill);font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px}
+.tool{display:flex;gap:8px;align-items:center;border:1px solid var(--border);background:var(--bg-soft);border-radius:7px;height:30px;padding:0 10px;margin-bottom:7px;font-size:12.5px}.tool .mono{flex:1;color:var(--muted)}
+.dn{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:12px 0;justify-content:center}.dn::before,.dn::after{content:"";flex:1;border-top:1px dashed var(--border)}
+#comp{margin:10px 12px 12px;border:1px solid var(--border);border-radius:14px;background:var(--bg-soft);display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px}#comp input{border:0;background:none;outline:0;padding:5px 0}.send{width:30px;height:30px;border-radius:50%;border:0;background:var(--accent-strong);color:var(--on-fill);display:grid;place-items:center;flex:none}
+.qa{border:1px solid var(--accent);border-radius:10px;padding:11px 13px;background:var(--accent-soft)}.qa button{display:block;width:100%;text-align:left;margin-top:6px;border:1px solid var(--border);background:var(--bg);border-radius:7px;padding:6px 10px}.qa button:hover{border-color:var(--accent)}
+#chat header .b{padding:0 8px;gap:4px}#chat header .row{flex:none}#chat header{gap:8px}
+#sheet .ttl{width:calc(100% - 40px)}.sec+.sec{margin-top:5px}.split .ln.two .ly{left:50%}
+.th.git .th.priv .hd .st2{color:#b1bac4}#chat header .tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1400px){#say{font-size:12px;gap:10px}}
+</style></head><body><nav id="tiles" aria-label="Tickets"></nav><main id="mid"><div id="strip"></div><div id="desk"><div id="ruler"></div><div id="say"></div><div id="paper"></div><div id="spine"></div></div></main><aside id="chat" aria-label="Chat"></aside><div id="toast" role="status"></div><div id="tip"></div>
+<script type="text/plain" id="d-remote">
+@@38
+|class ArtifactRemoteDataSourceImpl implements ArtifactRemoteDataSource {
+-1|  ArtifactRemoteDataSourceImpl(this._dio);
++1|  ArtifactRemoteDataSourceImpl(this._dio, this._settings, this._log);
+|
+|  final Dio _dio;
++1|  final DeveloperSettingsService _settings;
++1|  final AppLogger _log;
++6|
++6|  /// How long a book keeps using the artifact service after Cloudflare failed for it.
++6|  static const _fallbackWindow = Duration(minutes: 10);
++6|  final _failedAt = <String, DateTime>{};
+|
+|  @override
+-2|  Future<File> download(ArtifactUrlModel artifact, File target) async {
+-2|    final response = await _dio.download(artifact.cloudflareUrl, target.path);
+-2|    if (response.statusCode != 200) {
+-2|      throw ServerException('Download failed: ${response.statusCode}');
+-2|    }
+-2|    return target;
+-2|  }
++2|  Future<File> download(
++2|    ArtifactUrlModel artifact,
++2|    File target, {
++2|    ProgressCallback? onProgress,
++2|  }) async {
++2-6|    for (final source in ArtifactSource.values) {
++6|    for (final source in _sourcesFor(artifact)) {
++2|      try {
++2|        await _dio.download(
++2|          artifact.urlFor(source),
++2|          target.path,
++2|          onReceiveProgress: onProgress,
++2|        );
++2|        return target;
++2|      } on DioException catch (error) {
++2-4|        _log.warning('Download from ${source.name} failed', error);
++4|        if (!_canFallBack(error) || source == ArtifactSource.service) rethrow;
++6|        _failedAt[artifact.id] = DateTime.now();
++4|        _log.warning('Cloudflare failed for ${artifact.id}, trying the artifact service', error);
++2|      }
++2|    }
++2|    throw const ServerException('No artifact source left to try');
++2|  }
+@@74
+|
+|  @override
+-3|  Future<Uint8List> cover(String bookId) async {
+-3|    final response = await _dio.get<List<int>>(
+-3|      '$_cloudflareBase/covers/$bookId.webp',
+-3|      options: Options(responseType: ResponseType.bytes),
+-3|    );
+-3|    return Uint8List.fromList(response.data!);
+-3|  }
++3|  Future<Uint8List> cover(ArtifactUrlModel artifact) async {
++3|    try {
++3|      return await _bytes(artifact.urlFor(ArtifactSource.cloudflare));
++3|    } on DioException catch (error) {
++3|      if (!_canFallBack(error)) rethrow;
++3|      return _bytes(artifact.urlFor(ArtifactSource.service));
++3|    }
++3|  }
++4|
++4|  /// A cancelled download is the reader's choice, and a 404 is the same everywhere.
++4|  bool _canFallBack(DioException error) =>
++4|      error.type != DioExceptionType.cancel && error.response?.statusCode != 404;
++6|
++6|  Iterable<ArtifactSource> _sourcesFor(ArtifactUrlModel artifact) {
++6|    final failed = _failedAt[artifact.id];
++6|    final recent = failed != null && DateTime.now().difference(failed) < _fallbackWindow;
++6|    return recent ? const [ArtifactSource.service] : ArtifactSource.values;
++6|  }
+|}
+</script>
+<script type="text/plain" id="d-repo">
+@@22
+|class ArtifactRepositoryImpl implements ArtifactRepository {
+-2|  const ArtifactRepositoryImpl(this._remote);
++2|  const ArtifactRepositoryImpl(this._remote, this._local);
+|
+|  final ArtifactRemoteDataSource _remote;
++2|  final ArtifactLocalDataSource _local;
+|
+|  @override
+-2|  Future<Either<Failure, File>> download(String bookId) async {
++2|  Future<Either<Failure, File>> download(String bookId, {ProgressCallback? onProgress}) async {
+|    try {
+-2|      final artifact = await _remote.artifact(bookId);
+-2|      return Right(await _remote.download(artifact, await _target(bookId)));
++2|      final artifact = await _remote.artifact(bookId);
++2|      final target = await _local.partFile(bookId);
++2|      final file = await _remote.download(artifact, target, onProgress: onProgress);
++2-7|      return Right(file);
++7|      return Right(await _local.finish(file));
+-2|    } on DioException catch (e) {
+-2|      return Left(ServerFailure(e.message));
++2|    } on DioException catch (error) {
++7|      await _local.discardPart(bookId);
++2|      return Left(ServerFailure.fromDio(error));
+|    }
+|  }
+</script>
+<script type="text/plain" id="d-cover">
+@@31
+|  @override
+|  Widget build(BuildContext context) {
+-3|    return CachedNetworkImage(
+-3|      imageUrl: book.coverUrl,
+-3|      fit: BoxFit.cover,
+-3|      errorWidget: (_, __, ___) => const _MissingCover(),
+-3|    );
++3|    return FutureBuilder<Uint8List>(
++3-8|      future: context.read<ArtifactRepository>().cover(book),
++8|      future: _cover,
++3|      builder: (context, snapshot) {
++3|        final bytes = snapshot.data;
++3|        if (snapshot.hasError) return const _MissingCover();
++3|        if (bytes == null) return const _CoverSkeleton();
++3-8|        return Image.memory(bytes, fit: BoxFit.cover);
++8|        return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
++3|      },
++3|    );
+|  }
++8|
++8|  // Asked for once. Building again while the library scrolls must not download again.
++8|  late final Future<Uint8List> _cover = widget.artifacts.cover(widget.book);
+|}
+</script>
+<script type="text/plain" id="d-resolve">
+@@0
++6|import 'package:injectable/injectable.dart';
++6|import 'package:optimi_app/features/library/domain/entities/artifact_source.dart';
++6|import 'package:optimi_app/features/library/domain/repositories/artifact_repository.dart';
++6|
++6|/// The address a book's file should be read from right now.
++6|@injectable
++6|class ResolveArtifactUrlUseCase {
++6|  const ResolveArtifactUrlUseCase(this._repository);
++6|
++6|  final ArtifactRepository _repository;
++6|
++6|  Future<Uri> call(String bookId, {ArtifactSource? preferred}) {
++6|    return _repository.resolve(bookId, preferred ?? ArtifactSource.cloudflare);
++6|  }
++6|}
+</script>
+<script type="text/plain" id="d-remotetest">
+@@52
+|  group('download', () {
+-2|    test('throws when the server fails', () async {
+-2|      when(() => dio.download(any(), any())).thenThrow(_serverError);
+-2|      expect(() => source.download(artifact, target), throwsA(isA<ServerException>()));
+-2|    });
++5|    test('uses the artifact service when Cloudflare fails', () async {
++5|      when(() => dio.download(artifact.cloudflareUrl, any())).thenThrow(_serverError);
++5|      when(() => dio.download(artifact.serviceUrl, any())).thenAnswer((_) async => _ok);
++5|
++5|      expect(await source.download(artifact, target), target);
++5|      verify(() => dio.download(artifact.serviceUrl, target.path)).called(1);
++5|    });
++5|
++5|    test('does not fall back when the reader cancels', () async {
++5|      when(() => dio.download(any(), any())).thenThrow(_cancelled);
++5|
++5|      await expectLater(source.download(artifact, target), throwsA(_cancelled));
++5|      verifyNever(() => dio.download(artifact.serviceUrl, any()));
++5|    });
+|  });
+</script>
+<script type="text/plain" id="d-covertest">
+@@0
++5|void main() {
++5|  testWidgets('shows the cover from the artifact service when Cloudflare fails', (tester) async {
++5|    await tester.pumpWidget(_app(BookCoverImage(book: book, artifacts: _failingCloudflare)));
++5|    await tester.pumpAndSettle();
++5|
++5|    expect(find.byType(Image), findsOneWidget);
++5|  });
++5|}
+</script>
+<script type="text/plain" id="d-ec1">
+@@64
+|    [HttpGet("{id:guid}")]
+|    public async Task<ActionResult<EcUserDto>> Get(Guid id, CancellationToken token) =>
+|        Ok(await _users.GetAsync(id, token));
+|
+-1|    /// <summary>Moves an EC user over to the new account system.</summary>
+-1|    [HttpPost("{id:guid}/migrate")]
+-1|    [ProducesResponseType(StatusCodes.Status202Accepted)]
+-1|    public async Task<IActionResult> Migrate(Guid id, CancellationToken token)
+-1|    {
+-1|        await _migration.QueueAsync(id, token);
+-1|        return Accepted();
+-1|    }
+-1|
+-1|    [HttpGet("{id:guid}/migration-status")]
+-1|    public async Task<ActionResult<EcMigrationStatus>> MigrationStatus(Guid id, CancellationToken token) =>
+-1|        Ok(await _migration.StatusAsync(id, token));
+|}
+</script>
+<script type="text/plain" id="d-ec2">
+@@28
+|        services.AddScoped<IEcUserService, EcUserService>();
+-1|        services.AddScoped<IEcMigrationService, EcMigrationService>();
+-1|        services.AddHostedService<EcMigrationWorker>();
++2|        // EC users were all moved by 30 November; the migration service is gone.
+|        services.AddScoped<ILicenceService, LicenceService>();
+</script>
+<script type="text/plain" id="d-win">
+@@118
+|build:android-staging:
+|  extends: .flutter-build
++1|
++1|build:windows-staging:
++1|  stage: build
++1|  tags: [windows, flutter]
++1|  rules:
++1|    - if: $CI_COMMIT_BRANCH == "staging"
++1|  script:
++1|    - flutter pub get --enforce-lockfile
++1|    - flutter build windows --release --dart-define-from-file=config/env/env.staging
++2|    - powershell -File tool/windows/package.ps1 -Channel staging
++1|  artifacts:
++1|    paths: [build/windows/x64/runner/Release]
++1|    expire_in: 2 weeks
+</script>
+<script type="text/plain" id="d-hide">
+@@47
+|  Future<void> sync(List<BookModel> assigned) async {
+|    final keep = assigned.map((book) => book.id).toSet();
+-1|    await _books.deleteWhere((book) => !keep.contains(book.id));
++1|    // Hidden, not deleted: notes and reading position come back if the book does.
++1|    await _books.updateWhere(
++1|      (book) => book.hidden == keep.contains(book.id),
++1|      (book) => book.copyWith(hidden: !keep.contains(book.id)),
++1|    );
+|    await _books.putAll(assigned);
+|  }
+</script>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P={x:'M4 4l8 8M12 4l-8 8',ok:'M3 8.5l3.2 3.2L13 5',play:'M5 3l8 5-8 5z',lock:'M4 7h8v6H4zM5.5 7V5a2.5 2.5 0 015 0v2',globe:'M8 2a6 6 0 100 12A6 6 0 008 2zM2 8h12M8 2c2.5 3 2.5 9 0 12M8 2c-2.5 3-2.5 9 0 12',branch:'M5 5v6M5 5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM5 14a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM11 6.500a1.500 1.500 0 100-3 1.500 1.500 0 000 3zM11 6.500c0 3-6 1.500-6 4.500',list:'M6 4h8M6 8h8M6 12h8M2.500 4h.1M2.500 8h.1M2.500 12h.1',one:'M3 3h10v10H3zM5 6h6M5 8h6M5 10h4',two:'M2.500 3h11v10h-11zM8 3v10',menu:'M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z',up:'M8 13V3M4 7l4-4 4 4',out:'M6 3H3v10h10v-3M9 3h4v4M13 3L7.500 8.500',down:'M4 6l4 4 4-4',cam:'M2.500 5h3l1-1.500h3l1 1.500h3v8h-11zM8 11a2.200 2.200 0 100-4.400A2.200 2.200 0 008 11z',copy:'M6 6h7v7H6zM3 10V3h7',mac:'M3.500 3.500h9v7h-9zM1.500 13h13',phone:'M5 2h6v12H5zM7.500 12h1',plus:'M8 3v10M3 8h10',img:'M2.500 3h11v10h-11zM3 11l3-3 2.500 2.500L10.500 8l3 3'};
+const ic=(n,z=15)=>`<svg width="${z}" height="${z}" viewBox="0 0 16 16" fill="${n=='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const blob=(w='')=>`<span class="blob ${w}"></span>`;
+
+// A line knows the stop it came in at and the stop it went out at. Any two stops can then be compared.
+function parse(id){let hunks=[],h;for(const r of document.getElementById(id).textContent.split('\n')){if(r.startsWith('@@')){hunks.push(h={at:+r.slice(2),lines:[]});continue}
+  const m=r.match(/^([^|]*)\|(.*)$/);if(!m||!h)continue;const a=m[1].match(/\+(\d+)/),d=m[1].match(/-(\d+)/);h.lines.push({a:a?+a[1]:0,d:d?+d[1]:99,t:m[2]})}return hunks}
+const F=(path,st,add,del,at,id,x={})=>({path,st,add,del,at,hunks:id?parse(id):null,reviewed:!id,...x});
+function body(f){ // the reviewed files nobody wrote out by hand
+  if(f.hunks)return f.hunks;const base=f.path.split('/').pop().replace(/\..*$/,''),cls=base.split('_').map(w=>w[0].toUpperCase()+w.slice(1)).join('');
+  const L=[];const add=t=>L.push({a:f.at,d:99,t}),ctx=t=>L.push({a:0,d:99,t}),del=t=>L.push({a:0,d:f.at,t});
+  const fill=['','/// Share of Cloudflare downloads to fail on purpose, from 0 to 1.','static const defaultRate = 0.0;','final double cloudflareFailureRate;','final ArtifactSource source;','bool get isFailing => cloudflareFailureRate > 0;','','/// The same file, from the service Cloudflare reads from.','final Uri serviceUrl;','final Uri cloudflareUrl;','Uri urlFor(ArtifactSource source) =>','    source == ArtifactSource.cloudflare ? cloudflareUrl : serviceUrl;'];
+  const gone=['final String downloadUrl;','final String coverUrl;','','String get fileName => downloadUrl.split(\'/\').last;','bool get hasCover => coverUrl.isNotEmpty;'];
+  const doc=['## When Cloudflare fails','','Downloads and covers try Cloudflare first, then the artifact service.','A cancelled download or a 404 is never tried again.','','To see it happen, raise the failure rate in Developer options.',''];
+  const isNew=f.st=='A',text=/\.(md|arb|example)$/.test(f.path);
+  if(f.path.endsWith('.example')){ctx('CLOUDFLARE_BASE_URL=https://cdn.example.com');add('ARTIFACT_SERVICE_URL=https://artifacts.example.com')}
+  else if(f.path.endsWith('.arb')){ctx('  "developerOptions": "Developer options",');add('  "cloudflareFailureRate": "Cloudflare download failure rate",');add('  "cloudflareFailureRateHint": "Fails this share of downloads on purpose",');add('  "cloudflareFailureRateOff": "Off",')}
+  else if(text){ctx('# Downloads');for(let i=0;i<f.del;i++)del(i%2?'':'Books and covers are read from Cloudflare only.');for(let i=0;i<f.add;i++)add(doc[i%doc.length])}
+  else{(isNew?add:ctx)(`class ${cls} {`);for(let i=0;i<f.del;i++)del(gone[i%5]?'  '+gone[i%5]:'');const n=f.add-(isNew?2:0);for(let i=0;i<n;i++){const q=fill[(i+1)%fill.length];add(q?'  '+q:'')}(isNew?add:ctx)('}')}
+  return f.hunks=[{at:f.st=='A'?0:12,lines:L}]}
+const D='lib/features/developer/',B='lib/features/library/';
+const T={};
+T[355]={id:355,title:'Fall back to the artifact service URL when a Cloudflare download or cover fails',repo:'optimi-app',target:'develop',mr:177,word:'In review',state:'With reviewers',c:'var(--ok)',cost:'$6.82',tok:'412k',time:'15m',
+ branch:'355-fall-back-to-the-artifact-service-url-when-a-cloudflare-download-or-cover-fails',
+ chat:'ready',running:{dev:'Pixel 8',conf:'Local Debug',t:'12m'},behind:3,threadsFrom:'Lena Vogt',
+ pushed:5,head:6,turn:7,now:8,seen:4,
+ commits:[[1,'3f0c2d1','Add the artifact source and its settings'],[2,'b7719ae','Download: try the artifact service when Cloudflare fails'],[3,'58ce0f4','Cover: same fallback as downloads'],[4,'d02b9c7','Do not fall back on cancel or 404'],[5,'a41f0c2','Test the fallback for downloads and covers'],[6,'e93d5b8','Remember a failing book for ten minutes']],
+ pips:['ok','ok','ok','ok','ok','go','bad'],pipe:'1 of 7 failed',pipeAt:5,
+ files:[F(B+'data/datasources/artifact_remote_data_source.dart','M',0,0,0,'d-remote'),
+  F(B+'data/repositories/artifact_repository_impl.dart','M',0,0,0,'d-repo',{seenAt:5}),
+  F(B+'domain/usecases/resolve_artifact_url_use_case.dart','A',0,0,0,'d-resolve'),
+  F(B+'presentation/widgets/book_cover_image.dart','M',0,0,0,'d-cover'),
+  F('test/features/library/data/artifact_remote_data_source_test.dart','M',0,0,0,'d-remotetest'),
+  F('test/features/library/presentation/book_cover_image_test.dart','A',0,0,0,'d-covertest'),
+  F('config/env/env.example','M',1,0,1),F('docs/downloads.md','M',14,9,4),F('lib/core/di/injection.dart','M',6,1,1),F('lib/core/network/cloudflare_failure_interceptor.dart','A',36,0,1),F('lib/core/network/dio_client.dart','M',5,2,1),
+  F(D+'data/developer_settings_service.dart','M',18,0,1),F(D+'domain/usecases/get_developer_cloudflare_download_failure_rate_use_case.dart','A',17,0,1),F(D+'domain/usecases/set_developer_cloudflare_download_failure_rate_use_case.dart','A',19,0,1),
+  F(D+'presentation/bloc/developer_options/developer_options_bloc.dart','M',34,9,1),F(D+'presentation/bloc/developer_options/developer_options_event.dart','M',9,0,1),F(D+'presentation/bloc/developer_options/developer_options_state.dart','M',8,1,1),
+  F(D+'presentation/screens/developer_options_screen.dart','M',40,19,1),F(D+'presentation/widgets/download_failure_rate_tile.dart','A',42,0,1),
+  F(B+'data/models/artifact_url_model.dart','M',12,9,2),F(B+'domain/entities/artifact_source.dart','A',11,0,1),F('lib/l10n/app_en.arb','M',3,0,1),F('test/core/network/cloudflare_failure_interceptor_test.dart','A',14,0,5)],
+ threads:[{id:'p1',f:0,at:'_failedAt = <',ch:'priv',st:'answered',msgs:[['you','If Cloudflare is down, every book pays for a failed request first. Can we remember it for a while?'],['claude','Yes. A book that failed now goes straight to the artifact service for ten minutes. It is in memory only, so restarting the app clears it.']]},
+  {id:'g1',f:0,at:'if (!_canFallBack(error) || source',ch:'git',st:'open',msgs:[['Lena Vogt','Does this also fall back when the reader loses their connection? That would start the download twice for nothing.','2 hours ago']]},
+  {id:'p2',f:0,at:'final recent = failed',ch:'priv',st:'ready',msgs:[['you','Use the clock we inject elsewhere, so a test can move time on.']]}],
+ sections:[['What is wrong','When Cloudflare fails, a book download stops with an error and its cover stays grey. The artifact service has the same files, and the app never asks it.'],
+  ['What should happen','- A download that fails on Cloudflare carries on from the artifact service.\n- Covers do the same.\n- Cancelling a download never starts another one.'],
+  ['Notes','Developer options has a failure rate for Cloudflare downloads, so this can be tried without breaking anything real.'],
+  ['Testing steps','']]};
+T[353]={id:353,title:'Library: Hide unassigned books instead of deleting them',repo:'optimi-app',target:'develop',mr:175,word:'In review',state:'With reviewers',c:'var(--ok)',cost:'$3.66',tok:'198k',time:'12m',branch:'353-library-hide-unassigned-books-instead-of-deleting-them',chat:'work',behind:0,pushed:1,head:1,turn:0,now:1,seen:0,commits:[[1,'7ac01be','Hide books that are no longer assigned']],pips:['ok','ok','ok','ok','ok','ok','ok'],pipe:'Passed',pipeAt:1,files:[F(B+'data/repositories/library_repository_impl.dart','M',0,0,0,'d-hide')],threads:[],sections:[['What is wrong','Books taken away from a reader are deleted with their notes.'],['What should happen','Hide them, and show them again if they are assigned again.'],['Testing steps','1. Unassign a book that has notes.\n2. Sync. The book is gone from the library.\n3. Assign it again. The notes are back.']]};
+T[352]={id:352,title:'Project: Add a Windows build runner for staging builds',repo:'optimi-app',target:'develop',mr:174,word:'Your turn',state:'Yours to review',c:'var(--accent)',cost:'$2.10',tok:'96k',time:'6m',branch:'352-project-add-a-windows-build-runner-for-staging-builds',chat:'ready',behind:1,pushed:2,head:2,turn:1,now:2,seen:0,commits:[[1,'19be7f3','Add the Windows staging build'],[2,'c4470da','Package it for staging']],pips:['ok','ok','ok','ok','ok','ok','ok'],pipe:'Passed',pipeAt:2,files:[F('.gitlab-ci.yml','M',0,0,0,'d-win')],threads:[],sections:[['Goal','Staging builds for Windows come from CI, not from a laptop.'],['Testing steps','1. Merge to staging.\n2. The build:windows-staging job leaves an installer.']]};
+T[14]={id:14,title:'ECUser: Remove the EC migration endpoints',repo:'optimi-app-api',target:'staging',mr:15,word:'In review',state:'With reviewers',c:'var(--ok)',cost:'$1.66',tok:'74k',time:'3m',branch:'14-ecuser-remove-the-ec-migration-endpoints',chat:'ask',behind:0,pushed:2,head:2,turn:1,now:2,seen:1,net:1,commits:[[1,'0d81e55','Remove the migration endpoints'],[2,'f6b2a90','Remove the migration worker']],pips:['ok','ok','ok'],pipe:'Passed',pipeAt:2,files:[F('src/Optimi.Api/Controllers/EcUserController.cs','M',0,0,0,'d-ec1'),F('src/Optimi.Api/Extensions/ServiceCollectionExtensions.cs','M',0,0,0,'d-ec2')],threads:[],sections:[['Goal','Every EC user has been moved. Remove the endpoints that did it.'],['Testing steps','1. Open the API reference.\n2. No EC migration endpoint is listed.']]};
+T[1166]={id:1166,title:'Fw: Android miEbooks - Removal by 26 April 2026',repo:'miebooks-android',target:'develop',word:'To do',state:'Not started',c:'var(--muted)',cost:'$0',tok:'',time:'',branch:'1166-android-miebooks-removal',chat:'ready',behind:0,none:true,pushed:0,head:0,turn:0,now:0,seen:0,commits:[],pips:[],pipe:'None yet',files:[],threads:[],
+ mail:'From: Google Play\nSubject: Action needed: miEbooks will be removed on 26 April 2026\n\nYour app miEbooks targets an Android version that is too old for Google Play.\n\nTo keep it available, publish an update that targets Android 15 (API level 35) or higher. If you take no action by 26 April 2026, new users will not be able to find the app.\n\nIssue found in: com.miebooks.reader, version 4.2.1 (targets API level 33)',
+ sections:[['What is wrong',''],['What should happen',''],['Testing steps','']]};
+const MAIL_FILL=['Google Play stops showing miEbooks to new users on 26 April 2026, because version 4.2.1 still targets Android 13 (API level 33).','- The app targets Android 15 (API level 35).\n- An update is live on Google Play before 26 April 2026.\n- Reading, downloads and sign-in work as before.','1. Install the build on a phone with Android 15.\n2. Sign in, then download and open a book.\n3. Turn the phone sideways. Nothing sits under the system bars.'];
+const TEST_FILL='1. In Developer options, set "Cloudflare download failure rate" to 100%.\n2. Open the library. Covers still load.\n3. Download a book. The bar reaches the end and the book opens.\n4. Start another download and cancel it. It stops, and nothing starts again.\n5. Set the rate back to 0% and download a third book.';
+const MERGED=[[354,'Login: Remove EC migration','optimi-app','!176','6 hours ago'],[348,'Login: Add forgot password','optimi-app','!171','6 days ago'],[347,'Reader: Add EPUB searching','optimi-app','!170','1 week ago'],[346,'Help: Rebuild the help screen','optimi-app','!169','1 week ago'],[15,'Scalar API reference requests fail: OpenAPI servers URL has wrong scheme','optimi-app-api','!16','7 hours ago'],[13,'Project: Log requests and failures to files','optimi-app-api','!14','5 days ago']];
+const S={id:355,sheet:null,lv:'all',L:0,R:8,split:false,draft:null,pile:false,open:{},full:{},merged:MERGED.length,job:'macos-staging',dev:'Pixel 8',conf:'Local Debug',edit:null,dirty:{},overall:'',reply:{},chat:{}};
+const t=()=>T[S.id];
+const inS=(l,s)=>l.a<=s&&l.d>s;
+const last=f=>f.path.split('/').pop(), dir=f=>f.path.slice(0,-last(f).length);
+
+/* Levels */
+function levels(){const x=t();return{all:['Whole ticket',0,x.now,`<b>everything on this ticket</b>: where the branch left ${x.target} → your files now`],
+ gl:['On GitLab',0,x.pushed,`<b>what your colleagues see in !${x.mr}</b>: where the branch left ${x.target} → your last push`],
+ np:['Not pushed',x.pushed,x.head,`<b>what is committed but not pushed</b>: your last push → your last commit`],
+ un:['Uncommitted',x.head,x.now,`<b>what no commit has yet</b>: your last commit → your files now`],
+ rev:['Since my review',x.seen,x.now,`<b>what changed since your last review</b>: 40 minutes ago → your files now`],
+ turn:["Claude's last turn",x.turn,x.now,`<b>what Claude's last reply changed</b>: just before it, at 2:13 PM → your files now`],
+ todo:['To review',0,x.now,`<b>files not marked Reviewed</b>: where the branch left ${x.target} → your files now`]}}
+function setLv(k){const l=levels()[k];S.lv=k;S.L=l[1];S.R=l[2]}
+const stopName=s=>{const x=t();return s==0?`where the branch left ${x.target}`:s==x.now?'your files now':s==x.pushed?'your last push':s==x.head?'your last commit':'commit '+(x.commits.find(c=>c[0]==s)||[,'?'])[1]};
+function say(){if(S.lv!='own')return levels()[S.lv][3];const c=S.R-S.L==1&&t().commits.find(c=>c[0]==S.R);return c?`<b>one commit</b>, ${c[1]} “${esc(c[2])}”, against the one before it`:`<b>a span you picked</b>: ${stopName(S.L)} → ${stopName(S.R)}`}
+function low(f,L){return f.seenAt!=null&&!S.full[f.path]&&!f.reviewed&&['all','rev','todo','own'].includes(S.lv)&&S.R>f.seenAt?Math.max(L,f.seenAt):L}
+function stat(f,L,R){let a=0,d=0;if(!f.hunks){return f.at>L&&f.at<=R?[f.add,f.del]:[0,0]}for(const h of f.hunks)for(const l of h.lines){const x=inS(l,L),y=inS(l,R);if(y&&!x)a++;if(x&&!y)d++}return[a,d]}
+const touched=(L,R)=>t().files.filter(f=>{const s=stat(f,L,R);return s[0]+s[1]});
+function shown(){let fs=touched(S.L,S.R);if(S.lv=='todo')fs=fs.filter(f=>!f.reviewed);return fs}
+function count(k){const l=levels()[k];let fs=touched(l[1],l[2]);return k=='todo'?fs.filter(f=>!f.reviewed).length:fs.length}
+
+/* Code colours */
+const KW=/^(class|final|const|static|return|if|else|for|in|on|try|catch|throw|rethrow|async|await|implements|late|import|void|bool|double|get|override|public|new|null|true|false|int|using)$/;
+function hi(s){return s.replace(/(\/\/.*$|^\s*#.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(@\w+)|(\b\d[\d.]*\b)|([A-Za-z_$][\w$]*)(?=(\s*\()?)|([&<>])/gm,(m,c,q,an,n,w,call,e)=>{if(c)return`<span class="cm">${esc(c)}</span>`;if(q)return`<span class="str">${esc(q)}</span>`;if(an)return`<span class="k">${an}</span>`;if(n)return`<span class="num">${n}</span>`;if(w){if(KW.test(w))return`<span class="k">${w}</span>`;if(/^_?[A-Z]/.test(w))return`<span class="t">${w}</span>`;if(call)return`<span class="fn">${w}</span>`;return w}return esc(m)})}
+
+/* The desk */
+function thread(h){const x=t(),priv=h.ch=='priv';const msgs=h.msgs.map(m=>`<div class="msg">${m[0]=='claude'?'<span class="av blob"></span>':`<span class="av">${m[0]=='you'?'AR':m[0].split(' ').map(w=>w[0]).join('')}</span>`}<div><b>${m[0]=='you'?'You':m[0]=='claude'?'Claude':esc(m[0])}</b>${m[2]?` <span class="muted small">${m[2]}</span>`:''}<br>${esc(m[1])}</div></div>`).join('');
+ const ta=S.reply[h.id]!=null;
+ if(priv)return`<div class="th priv" data-th="${h.id}"><div class="hd">${ic('lock',13)} Private <span class="st2">${{answered:'Claude answered',ready:'in your next round, not sent yet',sent:'with Claude now'}[h.st]}</span><span class="sp"></span>${h.st=='sent'?blob('work'):ta?'':h.st=='answered'?`<button class="b" data-a="reply" data-v="${h.id}">Reply</button><button class="b" data-a="resolve" data-v="${h.id}">${ic('ok',13)} Resolve</button>`:`<button class="b q" data-a="resolve" data-v="${h.id}">Delete</button>`}</div>${msgs}
+  ${ta?`<textarea rows="2" data-reply="${h.id}" placeholder="Reply to Claude">${esc(S.reply[h.id])}</textarea><div class="acts"><button class="b" data-a="reply-add" data-v="${h.id}">Add to round</button><button class="b q" data-a="reply-x" data-v="${h.id}">Cancel</button></div>`:
+''}</div>`;
+ return`<div class="th git" data-th="${h.id}"><div class="hd">${ic('globe',13)} GitLab !${x.mr} <span class="st2">everyone on the project can read this</span></div><div class="in">${msgs}
+  ${h.handed?`<div class="th priv" style="margin:8px 0"><div class="hd">${ic('lock',13)} Private <span class="st2">handed to Claude. It answers here, never on GitLab.</span><span class="sp"></span>${blob('work')}</div></div>`:''}
+  <textarea rows="${ta?3:1}" data-reply="${h.id}" placeholder="Reply on GitLab as you">${esc(S.reply[h.id]||'')}</textarea>
+  <div class="acts"><button class="b gl" data-a="gl-post" data-v="${h.id}">Post to GitLab</button><button class="b" data-a="gl-draft" data-v="${h.id}">${blob()} Draft with Claude</button><span class="sp"></span>${h.handed?'':`<button class="b" data-a="gl-hand" data-v="${h.id}">${blob()} Handle it, Claude</button>`}<button class="b q" data-a="resolve" data-v="${h.id}">Resolve</button></div></div></div>`}
+function composer(){const d=S.draft,g=d.ch=='git';return`<div class="th ${g?'git':'priv'}" id="composer"><div class="${g?'in':''}"><div class="row" style="margin:2px 0 8px"><span class="chan"><button class="l ${g?'':'on'}" data-a="d-ch" data-v="priv">${ic('lock',12)} Private</button><button class="g2 ${g?'on':''}" data-a="d-ch" data-v="git">${ic('globe',12)} GitLab</button></span><span class="muted small">${g?`Posted on !${t().mr} for everyone`:'Only you and Claude'}${d.to>d.from?` · ${d.to-d.from+1} lines`:''}</span></div>
+ <textarea rows="3" id="dtext" placeholder="${g?'Comment on GitLab as you':'What should Claude change or explain?'}">${esc(d.text||'')}</textarea><div class="acts">${g?`<button class="b gl" data-a="d-save">Post to GitLab</button>`:`<button class="b p" data-a="d-save">Add to round</button>`}<button class="b q" data-a="d-x">Cancel</button></div></div></div>`}
+const s1=h=>h.lines.filter(l=>inS(l,0)).length;
+function diff(f,fi){const x=t(),R=S.R,L=low(f,S.L);body(f);let out='',prev=[0,0],end=1,skip=0;const ths=x.threads.filter(h=>h.f==fi);let li=0;
+ for(const h of f.hunks){let o=h.at+prev[0],n=h.at+prev[1];const s0=h.lines.filter(l=>l.a==0).length;prev[0]+=h.lines.filter(l=>inS(l,L)).length-s0;prev[1]+=h.lines.filter(l=>inS(l,R)).length-s0;
+  if(o==0)o=1;if(n==0)n=1;
+  const rows=h.lines.map(l=>{const a=inS(l,L),b=inS(l,R),k=a&&b?'ctx':b?'add':a?'del':null;const r={l,k,i:li++,o:a?o++:'',n:b?n++:''};return r}).filter(r=>r.k);
+  skip+=h.at?Math.max(0,h.at-end):0;end=h.at+s1(h);if(!rows.some(r=>r.k!='ctx')){skip+=rows.length;continue}
+  // keep three lines around a change
+  const near=rows.map((r,i)=>rows.slice(Math.max(0,i-3),i+4).some(q=>q.k!='ctx'));
+  
+  for(let i=0;i<near.length;i++)if(!near[i]){let e=i;while(e<near.length&&!near[e])e++;if(e-i<4||rows.slice(i,e).some(r=>ths.some(h=>h.line===r.i||!h.line&&r.l.t.includes(h.at))))near.fill(true,i,e);i=e}
+  rows.forEach((r,i)=>{if(near[i]){r.gap=skip;skip=0}else skip++});const gap=r=>r.gap?`<div class="hk">${r.gap} unchanged line${r.gap>1?'s':''}</div>`:'';
+  const ly=r=>{const s=r.k=='add'?r.l.a:r.k=='del'?r.l.d:0;const c=s>x.head?'--ly-unc':s>x.pushed?'--ly-local':'';return c&&S.lv!='gl'?`<span class="ly" style="--c:var(${c})" data-tip="${s>x.head?'Uncommitted':'Committed, not pushed'}"></span>`:''};
+  const after=r=>ths.filter(h=>r.l.t.includes(h.at)&&!h.line||h.line===r.i).map(thread).join('')+(S.draft&&S.draft.f==fi&&S.draft.to==r.i?composer():'');
+  const sel=r=>S.draft&&S.draft.f==fi&&r.i>=S.draft.from&&r.i<=S.draft.to?' sel':'';const sg={add:'+',del:'−',ctx:''};
+  const plus=r=>`<button class="plus" data-a="plus" data-f="${fi}" data-i="${r.i}" aria-label="Comment on this line" data-tip="Comment. Drag to cover more lines.">+</button>`;
+  const vis=rows.filter((r,i)=>near[i]);
+  if(!S.split)for(const r of vis)out+=gap(r)+`<div class="ln ${r.k}${sel(r)}" data-f="${fi}" data-i="${r.i}">${ly(r)}<span class="n">${r.o}</span><span class="n">${r.n}</span><span class="s">${sg[r.k]}</span><span class="c">${hi(r.l.t)||' '}</span>${plus(r)}</div>`+after(r);
+  else{for(let i=0;i<vis.length;){if(vis[i].k=='ctx'){const r=vis[i++],c=hi(r.l.t)||' ';out+=gap(r)+`<div class="ln two${sel(r)}" data-f="${fi}" data-i="${r.i}"><span class="n">${r.o}</span><span></span><span class="c">${c}</span><span class="n">${r.n}</span><span></span><span class="c">${c}</span>${plus(r)}</div>`+after(r);continue}
+    const ds=[],as=[];out+=gap(vis[i]);while(i<vis.length&&vis[i].k!='ctx'){(vis[i].k=='del'?ds:as).push(vis[i]);i++}
+    for(let j=0;j<Math.max(ds.length,as.length);j++){const d=ds[j],a=as[j],r=a||d;out+=`<div class="ln two${sel(r)}" data-f="${fi}" data-i="${r.i}">${ly(r)}${d?`<span class="n x-d">${d.o}</span><span class="s x-d">−</span><span class="c x-d">${hi(d.l.t)||' '}</span>`:'<span class="x-n"></span><span class="x-n"></span><span class="x-n"></span>'}${a?`<span class="n x-a">${a.n}</span><span class="s x-a">+</span><span class="c x-a">${hi(a.l.t)||' '}</span>`:'<span class="x-n"></span><span class="x-n"></span><span class="x-n"></span>'}${plus(r)}</div>`+(d&&a?after(d):'')+after(r)}}}
+ }return out}
+function fileBox(f){const x=t(),fi=x.files.indexOf(f),s=stat(f,low(f,S.L),S.R),again=f.seenAt!=null&&!f.reviewed,fold=f.reviewed&&!S.open[f.path];const st=stat(f,x.head,x.now),un=st[0]+st[1];
+ return`<section class="file ${fold?'fold':''}" id="f${fi}"><div class="fh"><span class="st ${f.st}" data-tip="${f.st=='A'?'New file':'Changed file'}">${f.st}</span><span class="nm">${last(f)}</span><span class="dir el" data-tip="${f.path}"><span class="ltr">${dir(f)}</span></span>${un&&S.lv!='gl'?`<span class="tag wide" style="--c:var(--ly-unc)">Uncommitted</span>`:''}<span class="small"><span class="ok">+${s[0]}</span> <span class="bad">−${s[1]}</span></span>${f.reviewed?`<button class="b" data-a="peek" data-v="${fi}">${fold?'Show':'Hide'}</button>`:''}<button class="b ${f.reviewed?'':''}" style="${f.reviewed?'color:var(--ok);border-color:var(--ok)':''}" data-a="mark" data-v="${fi}" data-tip="${f.reviewed?'Take the mark off':'Goes to the pile at the end (X)'}">${ic('ok',14)} ${f.reviewed?'Reviewed':'Mark reviewed'}</button></div>
+ ${again&&['all','rev','todo','own'].includes(S.lv)&&S.R>f.seenAt?`<div class="since">${S.full[f.path]?'Showing the whole change again.':'You reviewed this before. Showing only what changed since.'}<button class="lk" data-a="full" data-v="${fi}">${S.full[f.path]?'Only what changed since':'Show the whole change'}</button></div>`:''}${fold?'':diff(f,fi)}</section>`}
+function paper(){const x=t();if(x.none||!x.files.length)return notStarted();const fs=shown(),todo=fs.filter(f=>!f.reviewed),done=fs.filter(f=>f.reviewed);
+ let h=todo.map(fileBox).join('');
+ if(done.length)h+=`<button class="pile-row" data-a="pile">${ic('ok',15)}<b>${done.length} reviewed file${done.length>1?'s':''}</b><span class="muted">${S.pile?'Fold the pile':'Look through the pile'}</span></button>`+(S.pile?done.map(fileBox).join(''):'');
+ if(!fs.length)h+=`<div class="end"><h2>${S.lv=='todo'?'Everything is reviewed':'Nothing at this level'}</h2><div class="muted">${S.lv=='un'?'Every change is in a commit.':S.lv=='np'?'GitLab has every commit.':'There is nothing to show between these two points.'}</div><div class="acts"><button class="b" data-a="lv" data-v="all">Show the whole ticket</button><button class="b" data-a="sheet" data-v="git">Open git</button></div></div>`;
+ else h+=`<div class="end"><h2>${todo.length?`${todo.length} file${todo.length>1?'s':''} left at this level`:'You have reviewed all of this'}</h2><div class="muted">${todo.length?'Files you mark Reviewed move to a pile at the end.':'Next: commit, push and let reviewers know.'}</div><div class="acts"><button class="b" data-a="say-chat" data-v="Review these changes yourself and leave private comments.">${blob()} Review it too, Claude</button><button class="b" data-a="sheet" data-v="git">${ic('branch')} Open git</button></div></div>`;
+ return h}
+function notStarted(){const x=t();return`<div class="nostart"><div>${textPart(x)}</div><div><div class="card" style="position:sticky;top:22px">${x.none?`<h3 style="font-size:15px">Start this ticket</h3><div class="muted small" style="margin-bottom:10px">Makes a branch from <code>${x.target}</code> in its own worktree, for you and Claude to share.</div><label class="small muted" for="bn">Branch</label><input id="bn" class="mono" value="${x.branch}" style="margin:3px 0 12px"><button class="b p" style="width:100%;justify-content:center;height:34px" data-a="start">Start</button><div style="border-top:1px solid var(--border);margin:15px 0 13px"></div><button class="b" style="width:100%;justify-content:center;height:34px" data-a="start-claude">${blob()} Handle it, Claude</button><div class="muted small" style="margin-top:7px">Starts it, reads the ticket, and brings you a plan before touching code.</div>`:
+ `<h3 style="font-size:15px">Ready, nothing changed yet</h3><div class="muted small">The first change takes over the desk. This text moves up into the ticket sheet.</div><div class="mono" style="overflow-wrap:anywhere;margin:10px 0">${x.branch}</div><button class="b" style="width:100%;justify-content:center;height:34px" data-a="say-chat" data-v="Read the ticket and bring me a plan before touching code.">${blob()} Plan it, Claude</button>`}</div></div></div>`}
+
+/* Ruler: the branch itself, from where it left its target to now */
+function ruler(){const x=t(),r=$('#ruler');if(!x.files.length){r.hidden=true;r.style.display='none';$('#say').style.display='none';return}r.style.display=$('#say').style.display='';
+ const l=levels(),seg=(k,c,f,lastC)=>{const n=count(k),a=l[k][1],b=l[k][2],lit=S.L<b&&S.R>a&&n;return`<button class="seg ${lit?'lit':''} ${S.lv==k?'on':''} ${lastC}" style="--c:${c};--f:${f}" data-seg="${k}" ${n?'':'disabled'} data-tip="${l[k][3].replace(/<.*?>/g,'')}\nDrag across parts to join them.">${l[k][0]} <em>${n}</em></button>`};
+ const lens=k=>`<button class="lv ${S.lv==k?'on':''}" data-a="lv" data-v="${k}" data-tip="${esc(l[k][3].replace(/<.*?>/g,''))}">${l[k][0]} <em>${count(k)}</em></button>`;
+ r.innerHTML=`<button class="lv ${S.lv=='all'?'on':''}" data-a="lv" data-v="all">Whole ticket <em>${count('all')}</em></button><div id="track">${seg('gl','#8d96a0',3,'')}${seg('np','var(--ly-local)',1,'')}${seg('un','var(--ly-unc)',1,'last')}<div id="line"></div></div>${lens('rev')}${lens('turn')}${lens('todo')}`;
+ const tr=$('#track').getBoundingClientRect(),q=k=>{const b=$(`[data-seg=${k}]`).getBoundingClientRect();return[b.left-tr.left,b.right-tr.left]},G=q('gl'),N=q('np'),U=q('un');
+ const pos=s=>{if(s<=x.pushed)return G[0]+(G[1]-G[0])*s/x.pushed;if(s<=x.head)return N[0]+(N[1]-N[0])*(s-x.pushed)/(x.head-x.pushed);return U[0]+(U[1]-U[0])*(s-x.head)/(x.now-x.head)};
+ const a=pos(S.L),b=pos(S.R);
+ $('#line').innerHTML=`<span class="base" style="left:0;right:0"></span><span class="span" style="left:${a}px;width:${Math.max(0,b-a)}px;--grad:var(--text),var(--text)"></span>`+x.commits.map(c=>`<button class="tick ${S.R==c[0]&&S.L==c[0]-1?'on':''}" style="left:${Math.min(pos(c[0]),tr.width-5)}px;--c:${c[0]>x.pushed?'var(--ly-local)':'#8d96a0'}" data-a="commit" data-v="${c[0]}" data-tip="${c[1]} ${esc(c[2])}\nPress to see only this commit" aria-label="Commit ${c[1]}"></button>`).join('');
+ const all=shown(),sum=all.reduce((m,f)=>{const s=stat(f,S.L,S.R);return[m[0]+s[0],m[1]+s[1]]},[0,0]),rv=x.files.filter(f=>f.reviewed).length,op=x.threads.filter(h=>(h.st=='answered'||h.st=='open')&&!h.handed).length;
+ $('#say').innerHTML=`<span class="el muted" style="flex:1" data-tip="${esc(say().replace(/<.*?>/g,''))}"><span class="wide">Showing </span>${say().replace('<b>','<b style="color:var(--text)">')}</span><span class="wide"><span class="ok">+${sum[0]}</span> <span class="bad">−${sum[1]}</span></span>${op?`<button class="lk" data-a="next" style="color:var(--warn)" data-tip="Go to the next one (N)">${op} thread${op>1?'s':''} need${op>1?'':'s'} you</button>`:''}<span class="row" style="gap:6px" data-tip="Files you marked Reviewed"><span class="bar wide"><i style="width:${100*rv/x.files.length}%"></i></span>${rv}/${x.files.length} reviewed</span><span class="tg"><button class="${S.split?'':'on'}" data-a="split" data-v="" data-tip="Inline" aria-label="Inline">${ic('one')}</button><button class="${S.split?'on':''}" data-a="split" data-v="1" data-tip="Side by side" aria-label="Side by side">${ic('two')}</button></span>`}
+function spine(){const x=t();const el=$('#spine');el.style.visibility=x.files.length?'':'hidden';const fs=shown(),o=[...fs.filter(f=>!f.reviewed),...fs.filter(f=>f.reviewed)];
+ el.innerHTML=`<button class="sq ${S.sheet=='files'?'on':''}" data-a="sheet" data-v="files" data-tip="All files (F)" aria-label="All files">${ic('list')}</button>`+o.map(f=>{const i=x.files.indexOf(f),s=stat(f,S.L,S.R),cs=[...new Set(x.threads.filter(h=>h.f==i).map(h=>h.ch))];return`<button class="sp-f ${f.reviewed?'done':''}" style="--h:${Math.sqrt(s[0]+s[1])*(f.reviewed?.6:2)}" data-a="go" data-v="${i}" data-tip="${last(f)}\n+${s[0]} −${s[1]}${f.reviewed?' · reviewed':''}" aria-label="${last(f)}">${cs.map((c,j)=>`<i style="--c:var(--ch-${c=='priv'?'local':'gitlab'});top:${3+j*11}px"></i>`).join('')}</button>`}).join('');markCur()}
+function markCur(){const p=$('#paper');let cur;for(const s of p.querySelectorAll('.file'))if(s.offsetTop<=p.scrollTop+60)cur=s.id.slice(1);document.querySelectorAll('.sp-f').forEach(b=>b.classList.toggle('cur',b.dataset.v==cur))}
+function round(){const n=t().threads.filter(h=>h.st=='ready').length;$('#round')?.remove();if(!n||S.sheet)return;$('#desk').insertAdjacentHTML('beforeend',`<div id="round"><span style="color:var(--ch-local)">${ic('lock')}</span><b style="white-space:nowrap">${n} comment${n>1?'s':''}</b><input id="ov" placeholder="Anything overall? (optional)" value="${esc(S.overall)}"><button class="b p" data-a="send-round" data-tip="⌘ Return">Send round 5 to Claude</button></div>`)}
+
+/* Tiles and instruments */
+const chatMark=x=>x.chat=='work'?blob('work'):x.chat=='ask'?'<span class="ask">1</span>':'';
+const chatWord=x=>({work:'Claude is working',ask:'Claude asks you something',ready:'Chat is ready'}[x.chat]);
+function gitWords(x){const un=touchedOf(x,x.head,x.now),a=[];if(un)a.push(`${un} uncommitted`);const c=x.commits.filter(c=>c[0]>x.pushed).length;if(c)a.push(`${c} to push`);if(x.behind)a.push(`${x.behind} behind`);return a}
+function touchedOf(x,L,R){return x.files.filter(f=>{const s=stat(f,L,R);return s[0]+s[1]}).length}
+function tiles(){const one=id=>{const x=T[id];return`<button class="tile ${S.id==id?'on':''}" style="--c:${x.c}" data-a="ticket" data-v="${id}" data-tip="#${id} ${esc(x.title)}\n${x.state} · ${chatWord(x)}${x.running?'\nRunning on '+x.running.dev:''}\n${x.none?'No branch':gitWords(x).join(', ')||'All pushed, up to date'}"><b>${id}</b><span class="w">${x.word}</span>${x.running?`<span class="run">${ic('play',9)}</span>`:''}<span class="ch">${chatMark(x)}</span></button>`};
+ $('#tiles').innerHTML=`<div class="top"><button class="sq ${S.sheet=='menu'?'on':''}" data-a="sheet" data-v="menu" data-tip="Workbench: other pages" aria-label="Workbench menu">${ic('menu',18)}</button></div><button class="sq ${S.sheet=='tickets'?'on':''}" data-a="sheet" data-v="tickets" data-tip="Tickets with their names (T)" aria-label="Tickets">${ic('list',17)}</button><span class="repo">app</span>${[355,353,352].map(one).join('')}<span class="repo">api</span>${one(14)}<span class="repo">miebooks</span>${one(1166)}${S.merged?`<span class="repo" style="margin-top:12px">merged</span><button class="tile pile" style="--c:#b392f0" data-a="sheet" data-v="tickets" data-tip="${S.merged} merged tickets, ready to clear away"><b>${S.merged}</b><span class="w" style="margin-top:-2px">to clear</span></button>`:''}`}
+function strip(){const x=t(),w=gitWords(x),g=(k,a,z,tip)=>`<button class="g ${S.sheet==k?'on':''}" data-a="sheet" data-v="${k}" data-tip="${tip}" aria-expanded="${S.sheet==k}"><span class="a">${a}</span><span class="z">${z}</span></button>`;
+ const op=x.threads.filter(h=>h.ch=='git'&&h.st=='open').length;
+ $('#strip').innerHTML=g('ticket',`<span class="muted">#${x.id}</span><span class="el">${esc(x.title)}</span>`,`<span class="dot" style="--c:${x.c}"></span><span style="color:${x.c}">${x.state}</span><span class="el">${x.repo}</span>`,'The ticket’s text (I)')+
+ g('git',x.none?'<span class="muted">No branch</span>':w.length?`<span class="warn">${w.join(' · ')}</span>`:x.files.length?'<span class="ok">All pushed, up to date</span>':'<span>Branch ready</span>',x.none?`would start from ${x.target}`:`${ic('branch',13)} ${x.mr?`!${x.mr} → ${x.target}`:'No MR yet → '+x.target}${op?` · ${op} open thread`:x.mr?' · ready to merge':''}`,'Branch, commits and merge request (G)')+
+ g('run',x.running?`<span class="ok">${ic('play',11)}</span>${x.running.dev}`:'<span class="muted">Not running</span>',x.running?`${x.running.conf} · ${x.running.t}`:x.net?'API · staging':x.none?'no worktree yet':'Local Debug','Run the app (R)')+
+ g('pipeline',x.pips.length?`<span class="pips">${x.pips.map(p=>`<i class="${p}"></i>`).join('')}</span>`:'<span class="muted">No pipeline</span>',`<span class="${x.pipe.includes('failed')?'bad':''}">${x.pipe}</span>`,'Pipeline (P)')+
+ g('usage',`${x.cost} <span class="muted" style="font-weight:400">${x.tok}</span>`,'$58.13 today','Cost and tokens of this ticket, and today’s total')}
+
+/* Sheets */
+const closeB='<button class="esc" data-a="close">Esc</button>';
+function md(s){const f=x=>esc(x).replace(/`(.+?)`/g,'<code>$1</code>'),L=s.split('\n');if(/^1\. /.test(s))return'<ol>'+L.map(l=>`<li>${f(l.replace(/^\d+\. /,''))}</li>`).join('')+'</ol>';if(/^- /.test(s))return'<ul>'+L.map(l=>`<li>${f(l.slice(2))}</li>`).join('')+'</ul>';return'<p>'+L.map(f).join('<br>')+'</p>'}
+function textPart(x){const raw=x.mail&&!x.sorted;const emp=x.sections.filter(s=>!s[1]).length;
+ return`<textarea class="ttl" rows="1" id="title" aria-label="Title">${esc(x.title)}</textarea><div class="row small muted" style="margin:4px 0 12px"><span class="dot" style="--c:${x.c}"></span>${x.state} · ${x.repo} · assigned to you<span class="sp"></span><button class="lk" data-a="noop" data-v="Opens #${x.id} in GitLab">Open in GitLab</button></div>`+
+ (raw?`<div class="row"><b>This ticket is a forwarded email</b><span class="sp"></span><button class="b p" data-a="sort">Sort it into the template, Claude</button></div><div class="mail">${esc(x.mail)}</div>`:
+ x.sections.map((s,i)=>{if(S.edit===i)return`<div class="sec ed"><h3>${s[0]}</h3><textarea id="sect" rows="${Math.max(4,s[1].split('\n').length+2)}">${esc(s[1])}</textarea><div class="acts"><button class="b p" data-a="sec-ok" data-v="${i}">Done</button><button class="b q" data-a="sec-x">Cancel</button><span class="sp"></span><button class="b" data-a="sec-claude" data-v="${i}">${blob()} Write it for me, Claude</button></div></div>`;
+  if(s.claude)return`<div class="sec cl"><h3>${s[0]}<span class="small" style="color:var(--ch-local);font-weight:400">${s.claude=='go'?'Claude is writing…':'Claude wrote this. GitLab does not have it yet.'}</span></h3>${md(s.part||s[1])}${s.claude=='go'?'<span class="caret"></span>':''}<div class="acts">${s.claude=='go'?`<button class="b" data-a="sec-undo" data-v="${i}">Stop</button>`:`<button class="b p" data-a="sec-keep" data-v="${i}">Keep</button><button class="b" data-a="edit" data-v="${i}">Edit</button><button class="b q" data-a="sec-undo" data-v="${i}">Throw away</button>`}</div></div>`;
+  if(!s[1])return`<div class="sec nil"><h3>${s[0]}<span class="muted small" style="font-weight:400">empty</span><span class="sp"></span><button class="b" data-a="edit" data-v="${i}">Write</button><button class="b" data-a="sec-claude" data-v="${i}">${blob()} Fill it in, Claude</button></h3></div>`;
+  return`<div class="sec" data-dbl="${i}"><h3>${s[0]}${S.dirty[x.id+'-'+i]?'<span class="small warn" style="font-weight:400">not saved to GitLab</span>':''}<span class="sp"></span><span class="hov"><button class="b" data-a="edit" data-v="${i}">Edit</button><button class="b" data-a="sec-claude" data-v="${i}">${blob()} Rewrite</button></span></h3>${md(s[1])}</div>`}).join('')+
+  (x.mail?`<details style="margin-top:12px"><summary>The original email</summary><div class="mail">${esc(x.mail)}</div></details>`:''))+
+  (x.none&&Object.keys(S.dirty).some(k=>k.startsWith(x.id+'-'))?`<div class="acts" style="margin-top:14px"><button class="b p" data-a="save">Save to GitLab</button><span class="muted small">Colleagues still see the old text.</span></div>`:'')}
+const sheets={
+ ticket(x){const d=Object.keys(S.dirty).filter(k=>k.startsWith(x.id+'-')).length;return[760,`<div class="in1"><div style="position:absolute;right:16px;top:18px">${closeB}</div>${textPart(x)}</div><div class="foot"><span class="small muted">${x.sections.some(s=>s.claude)?'Keep or throw away Claude’s text, then save':d?`${d} change${d>1?'s':''} only on this Mac`:'Same as on GitLab'}</span><span class="sp"></span><button class="b p" data-a="save" ${d&&!x.sections.some(s=>s.claude)?'':'disabled'}>Save to GitLab</button></div>`]},
+ git(x){if(x.none)return[560,`<div class="in1"><div class="sheet-h"><h1>No branch yet</h1>${closeB}</div><p class="muted">Start the ticket to get a branch from ${x.target} in its own worktree.</p><button class="b p" data-a="start">Start</button></div>`];
+  const un=x.files.filter(f=>{const s=stat(f,x.head,x.now);return s[0]+s[1]}),np=x.commits.filter(c=>c[0]>x.pushed),op=x.threads.filter(h=>h.ch=='git'&&h.st=='open').length;const row=c=>`<button class="cm-r" data-a="commit" data-v="${c[0]}" data-tip="See this commit on the desk"><span class="mono muted">${c[1]}</span><span class="el">${esc(c[2])}</span></button>`;
+  const bad=x.pipe.includes('failed'),go=x.pipe=='Running';
+  return[740,`<div class="in1"><div class="sheet-h" style="margin-bottom:4px"><h1 class="mono" style="font-size:13px;overflow-wrap:anywhere">${x.branch}</h1><button class="b q" style="height:22px" data-a="noop" data-v="Branch name copied" aria-label="Copy branch name" data-tip="Copy branch name">${ic('copy',14)}</button>${closeB}</div>
+  <div class="row small muted" style="padding-bottom:10px;border-bottom:1px solid var(--border)"><span class="el">Worktree: ~/Development/Worktrees/${x.repo}/${x.id}</span><span class="sp"></span><button class="lk" data-a="noop" data-v="Opens the worktree in VS Code">Open in VS Code</button><button class="lk" data-a="noop" data-v="Opens a terminal in the worktree">Terminal</button><button class="lk" style="color:var(--bad)" data-a="noop" data-v="Asks first: ${un.length} uncommitted files would be lost">Remove</button></div>
+  <div class="step ${un.length?'':'done'}" style="--c:var(--ly-unc)"><span class="nd"></span><span class="h">${un.length?`${un.length} files uncommitted`:'All committed'}</span>${un.length?`<button class="lk" data-a="lv" data-v="un">See on the desk</button>`:'<span></span>'}${un.length?`<div class="bd"><div class="mono muted" style="margin-bottom:8px">${un.map(last).join(', ')}</div><div class="row"><input id="cmsg" placeholder="Commit message" value="Finish part files before opening a book"><button class="b" data-a="do-commit">Commit</button></div><div class="acts"><button class="b p" data-a="do-sensible">Commit sensibly and push, Claude</button><span class="small muted">It splits and words the commits for you.</span></div></div>`:''}</div>
+  <div class="step ${x.behind?'':'done'}" style="--c:${x.behind?'var(--warn)':'var(--ok)'}"><span class="nd"></span><span class="h">${x.behind?`${x.behind} commit${x.behind>1?'s':''} behind ${x.target}`:`Up to date with ${x.target}`}</span>${x.behind?`<button class="b" data-a="do-merge">Bring ${x.target} in</button>`:'<span></span>'}${x.behind?`<div class="bd small muted">No conflicts expected. If there are any, Claude can handle them.</div>`:''}</div>
+  <div class="step ${np.length?'':'done'}" style="--c:var(--ly-local)"><span class="nd"></span><span class="h">${np.length?`${np.length} commit${np.length>1?'s':''} not pushed`:'All pushed'}</span>${np.length?`<button class="b" data-a="do-push">Push</button>`:'<span></span>'}<div class="bd">${np.map(row).join('')}<details><summary>${x.commits.length-np.length} on GitLab</summary>${x.commits.filter(c=>c[0]<=x.pushed).reverse().map(row).join('')}</details></div></div>
+  <div class="step ${bad||op?'':'done'}" style="--c:var(--ch-gitlab)"><span class="nd"></span><span class="h">${x.mr?`!${x.mr} into ${x.target}`:`No merge request yet`} <span class="muted" style="font-weight:400">${x.mr?x.state.toLowerCase():''}</span></span>${x.mr?`<button class="b" data-a="noop" data-v="Opens !${x.mr} in GitLab">Open in GitLab ${ic('out',13)}</button>`:'<button class="b p" data-a="noop" data-v="Opens the MR form, filled in by Claude">Open a merge request</button>'}<div class="bd" style="margin-top:4px">${x.mr?`
+   <div class="ck"><span class="i ${bad?'bad':'ok'}">${go?'<span class="dot" style="--c:var(--accent)"></span>':ic(bad?'x':'ok')}</span>${bad?'Pipeline: macos-staging failed':go?'Pipeline running':'Pipeline passed'}<span class="sp"></span>${bad?`<button class="b" data-a="handle" data-v="Find out why macos-staging failed and fix it.">${blob()} Handle it, Claude</button>`:''}<button class="lk" data-a="sheet" data-v="pipeline">See pipeline</button></div>
+   ${op?`<div class="ck"><span class="i warn"><span class="dot" style="--c:var(--warn)"></span></span>1 open thread from Lena Vogt<span class="sp"></span><button class="lk" data-a="to-th" data-v="g1">Go to it</button></div>`:`<div class="ck"><span class="i ok">${ic('ok')}</span>No open threads</div>`}
+   <div class="ck"><span class="i ok">${ic('ok')}</span>No conflicts</div><div class="ck"><span class="i muted"><span class="dot" style="--c:var(--muted)"></span></span>1 of 2 approvals: Tom Baker yes, Lena Vogt not yet</div>`:''}</div></div></div>`]},
+ run(x){if(x.none)return[460,`<div class="in1"><div class="sheet-h"><h1>Nothing to run yet</h1>${closeB}</div><p class="muted" style="margin:0">The app runs from the ticket's worktree. Start the ticket first.</p></div>`];
+  const c=(n,s)=>`<button class="opt ${S.conf==n?'on':''}" data-a="conf" data-v="${n}"><span class="m">${n}<br><span class="small muted">${s}</span></span>${S.conf==n?`<span class="ok">${ic('ok')}</span>`:''}</button>`;
+  const on=x.running;
+  if(x.net){if(!['API · staging','API · local'].includes(S.conf))S.conf='API · staging';return[480,`<div class="in1"><div class="sheet-h"><h1>${on?'Running on localhost:5080':'Run the API'}</h1>${closeB}</div><h3>What <span class="muted small" style="font-weight:400">from .vscode/launch.json</span></h3>${c('API · staging','coreclr · port 5080')}${c('API · local','coreclr · port 5080, local database')}<div class="acts" style="margin-top:14px">${on?'<button class="b" data-a="stop">Stop</button><button class="b" data-a="sheet" data-v="log">Log</button>':'<button class="b p" data-a="run">Run</button>'}</div><p class="small muted" style="margin:10px 0 0">An API needs no device, so there is none to choose.</p></div>`]}
+  const d=(n,s,o='')=>`<button class="opt ${S.dev==n?'on':''}" data-a="dev" data-v="${n}" ${o=='off'?'disabled':''}>${ic(n=='This Mac'?'mac':'phone',17)}<span class="m">${n}<br><span class="small muted">${s}</span></span>${on&&on.dev==n?`<span class="tag" style="--c:var(--ok)">Running</span>`:o&&o!='off'?`<span class="small muted">${o}</span>`:''}</button>`;
+  const same=on&&on.dev==S.dev&&on.conf==S.conf;
+  return[800,`<div class="in1"><div class="sheet-h"><h1>${on?`Running on ${on.dev} <span class="muted" style="font-weight:400">${on.conf} · ${on.t}</span>`:'Run the app'}</h1>${closeB}</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:26px"><div><h3>Device</h3>${d('Pixel 8','Android 16 · USB')}${d('Pixel Tablet','Android 15 · emulator','Starts first, about 20s')}${d('iPhone 16','iOS 19 · simulator','Starts first, about 15s')}${d('This Mac','macOS app')}
+  <h3 style="margin-top:14px">What <span class="muted small" style="font-weight:400">from .vscode/launch.json</span></h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${c('Local Debug','debug · env.local')}${c('Staging','debug · env.staging')}${c('Local Profile','profile · env.local')}${c('Production','release · env.prod')}</div>
+  <div class="acts" style="margin-top:14px">${same?`<button class="b p" data-a="noop" data-v="Hot reload done in 0.6s">Hot reload</button><button class="b" data-a="noop" data-v="Restarted on ${on.dev}">Restart</button><button class="b" data-a="stop">Stop</button>`:`<button class="b p" data-a="run">${on?'Switch to':'Run on'} ${S.dev}${on&&on.dev==S.dev?' · '+S.conf:''}</button>${on?'<button class="b" data-a="stop">Stop</button>':''}`}<button class="b" data-a="sheet" data-v="log">Log</button></div>
+  <div style="margin-top:16px"><input placeholder="Run a task: build, test, generate… (38)" aria-label="Run a task"></div></div>
+  <div><div class="phone" style="${on?'':'background:#161b22;color:#8d96a0'}">${on?`<b style="font-size:16px">Library</b><div class="bk">${[['#31572c','Walden'],['#7f4f24','Moby-Dick'],['#1d3557','Emma'],['#6d2e46','Dracula'],['#3d405b','Ulysses'],['#8a5a00','Middlemarch']].map((b,i)=>`<span><div style="background:${b[0]}">${b[1]}</div>${i==1?'62% downloaded':'Ready to read'}</span>`).join('')}</div>`:'<div style="margin-top:170px;text-align:center">The screen shows here while the app runs.</div>'}</div><div class="acts" style="justify-content:center"><button class="b" data-a="noop" data-v="Screenshot copied. Paste it anywhere." ${on?'':'disabled'}>${ic('cam')} Copy screenshot</button></div><div class="acts" style="justify-content:center;margin-top:6px"><button class="b" data-a="handle" data-v="Take a screenshot of every screen this ticket changes." ${on?'':'disabled'}>${blob()} Shoot changed screens</button></div></div></div></div>`]},
+ log(x){return['r560',`<div class="in1"><div class="sheet-h"><h1>Run log <span class="muted" style="font-weight:400">${x.running?x.running.dev:'last run'}</span></h1><button class="b" style="height:24px" data-a="handle" data-v="Read the run log and explain the warning.">${blob()} Read it, Claude</button>${closeB}</div><pre class="log">Launching lib/main.dart on Pixel 8 in debug mode...
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+Installing build/app/outputs/flutter-apk/app-debug.apk... 4.2s
+Syncing files to device Pixel 8... 118ms
+
+I/flutter (21044): [settings] Cloudflare download failure rate: 1.0
+I/flutter (21044): [library] 42 books, 6 covers to load
+<span class="warn">W/flutter (21044): [artifact] Cloudflare failed for bk_20917, trying the artifact service</span>
+I/flutter (21044): [artifact] bk_20917 cover from service, 84 KB
+I/flutter (21044): [artifact] bk_20917 download from service, 3.1 MB
+<span class="warn">W/flutter (21044): [artifact] Cloudflare failed for bk_20922, trying the artifact service</span>
+I/flutter (21044): [artifact] bk_20922 cover from service, 61 KB
+Reloaded 2 of 1874 libraries in 612ms.</pre></div>`]},
+ pipeline(x){if(!x.pips.length)return[460,`<div class="in1"><div class="sheet-h"><h1>No pipeline yet</h1>${closeB}</div><p class="muted" style="margin:0">One starts with the first push.</p></div>`];
+  const api=x.pips.length==3,st=api?[['Check',['format']],['Test',['unit']],['Build',['docker-staging']]]:[['Check',['analyze','format']],['Test',['unit','widget']],['Build',['android-staging','ios-staging','macos-staging']]],tm={analyze:'1:12',format:'0:18',unit:'4:41',widget:'3:05','android-staging':'8:20','ios-staging':'6:10','macos-staging':'2:33','docker-staging':'1:58'};let i=0;const js={};
+  const h=st.map(s=>`<div><h3 class="muted">${s[0]}</h3>${s[1].map(j=>{const p=js[j]=x.pips[i++];return`<button class="job ${sel(j)}" data-a="job" data-v="${j}"><span class="${p=='ok'?'ok':p=='bad'?'bad':''}">${p=='go'?blob2():ic(p=='ok'?'ok':'x')}</span><span class="el" style="flex:1">${j}</span><span class="muted">${tm[j]}</span></button>`}).join('')}</div>`).join('');
+  function sel(j){return S.job==j?'on':''}function blob2(){return'<span class="dot" style="--c:var(--accent);animation:pl 1.3s infinite"></span>'}
+  if(!js[S.job])S.job=Object.keys(js)[0];const p=js[S.job],nh=x.commits.find(c=>c[0]==x.pipeAt)||x.commits[0],miss=x.commits.filter(c=>c[0]>x.pipeAt).length,un=touchedOf(x,x.head,x.now);
+  return[820,`<div class="in1"><div class="sheet-h"><h1>${x.pipe=='Passed'?'Pipeline passed':x.pipe=='Running'?'Pipeline running':'1 of 7 jobs failed, 1 still running'}<div class="small muted" style="font-weight:400">For <span class="mono">${nh[1]}</span> “${esc(nh[2])}”, pushed 38 minutes ago</div></h1><button class="b" data-a="noop" data-v="Opens the pipeline in GitLab">Open in GitLab ${ic('out',13)}</button>${closeB}</div>
+  ${miss||un?`<div class="small warn">Not in this run: ${[miss?miss+' commit'+(miss>1?'s':'')+' not pushed':'',un?un+' uncommitted files':''].filter(Boolean).join(' and ')}.</div>`:''}<div class="stages">${h}</div>
+  <div class="row" style="margin-bottom:8px"><b>${S.job}</b><span class="muted small">${p=='bad'?'failed, last lines of its log':p=='go'?'running':'passed'}</span><span class="sp"></span>${p=='bad'?`<button class="b" data-a="retry">Retry</button><button class="b p" data-a="handle" data-v="Find out why macos-staging failed and fix it.">Handle it, Claude</button>`:''}</div>
+  <pre class="log">${p=='bad'?`$ flutter build macos --release --dart-define-from-file=config/env/env.staging
+Building macOS application...
+<span class="bad">Error: config/env/env.staging has no ARTIFACT_SERVICE_URL, which config/env/env.example asks for.</span>
+Build process failed.
+ERROR: Job failed: exit code 1`:p=='go'?'$ flutter build ipa --export-method ad-hoc\nArchiving com.optimi.app...\nRunning Xcode build...':'Job succeeded'}</pre>
+  <details style="margin-top:12px"><summary>Earlier runs</summary>${x.commits.filter(c=>c[0]<x.pipeAt).reverse().map(c=>`<div class="ck small"><span class="ok">${ic('ok')}</span><span class="mono muted">${c[1]}</span>${esc(c[2])}</div>`).join('')||'<div class="small muted">None</div>'}</details></div>`]},
+ usage(x){const r=[['Workbench',59,'$34.39'],['#354 Login: Remove EC migration',17,'$10.05'],['#355 Fall back to the artifact service',12,'$6.82'],['Chat',3,'$1.90'],['#14 ECUser: Remove the EC migration',3,'$1.66']];return[440,`<div class="in1"><div class="sheet-h"><h1>${x.cost} on this ticket<div class="small muted" style="font-weight:400">${x.tok||'No'} tokens${x.time?' · Claude worked '+x.time:''}</div></h1>${closeB}</div><div class="row" style="margin-bottom:8px"><b>$58.13 today</b><span class="muted">$33.67 in the last 5 hours</span></div>${r.map(a=>`<div class="ub small"><span class="el">${a[0]}</span><span class="bar"><i style="width:${a[1]}%"></i></span><span>${a[2]}</span></div>`).join('')}</div>`]},
+ tickets(){const row=id=>{const x=T[id];return`<button class="tr ${S.id==id?'on':''}" style="--c:${x.c}" data-a="ticket" data-v="${id}"><b>${id}</b><span>${esc(x.title)}</span><span style="color:${x.c};font-size:12.5px">${x.state}</span><span class="l2"><span class="${x.none||!gitWords(x).length?'':'warn'}">${x.none?'No branch':gitWords(x).join(', ')||`!${x.mr} up to date`}</span>${x.running?`<span class="ok row" style="gap:4px">${ic('play',9)} ${x.running.dev}</span>`:''}${x.pips.length?`<span class="pips">${x.pips.map(p=>`<i class="${p}"></i>`).join('')}</span>`:''}${x.chat!='ready'?`<span class="row" style="gap:5px;color:${x.chat=='ask'?'var(--warn)':'var(--ok)'}">${chatMark(x)} ${chatWord(x)}</span>`:''}<span class="sp"></span>${x.cost}</span></button>`};
+  return['l600',`<div style="padding:9px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;background:var(--bg);z-index:1;border-bottom:1px solid var(--border)"><input id="filter" placeholder="Find a ticket by number or word">${closeB}</div><div id="trs"><div class="gh">optimi-app</div>${[355,353,352].map(row).join('')}<div class="gh">optimi-app-api</div>${row(14)}<div class="gh">miebooks-android</div>${row(1166)}${S.merged?`<div class="gh row" style="padding-top:18px"><span>Merged</span><span class="sp"></span><button class="b" data-a="clear">Close all ${S.merged} and remove their worktrees</button></div>${MERGED.map(m=>`<div class="row small" style="padding:4px 16px;gap:10px"><span class="muted" style="width:34px">${m[0]}</span><span class="el" style="flex:1">${esc(m[1])}</span><span style="color:#b392f0">${m[3]} merged</span><span class="muted" style="width:82px;text-align:right">${m[4]}</span></div>`).join('')}`:''}</div>`]},
+ files(x){const fs=shown(),g={};fs.forEach(f=>(g[dir(f)]??=[]).push(f));return['r520',`<div style="padding:9px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;background:var(--bg);z-index:1;border-bottom:1px solid var(--border)"><input id="ffilter" placeholder="Find a file">${closeB}</div><div style="padding-bottom:16px">${Object.keys(g).sort().map(d=>`<div class="gh mono" style="font-weight:400;font-size:11.5px;padding:9px 14px 2px;overflow-wrap:anywhere">${d||'/'}</div>${g[d].map(f=>{const s=stat(f,S.L,S.R);return`<button class="fr" data-a="go" data-v="${x.files.indexOf(f)}" data-tip="${last(f)}"><span style="width:15px" class="ok">${f.reviewed?ic('ok',14):''}</span><span class="el ${f.reviewed?'muted':''}" style="flex:1">${last(f)}</span><span class="ok">+${s[0]}</span><span class="bad">−${s[1]}</span></button>`}).join('')}`).join('')}</div>`]},
+ menu(){return['l250',`<div style="padding:10px"><div class="row" style="padding:4px 10px 8px"><b>Workbench</b><span class="sp"></span>${closeB}</div>${[['Dashboard',''],['Loose ends','9'],['Chat',''],['Board',''],['Agents','1 working'],['Pipelines',''],['Packages','']].map(a=>`<button class="opt" style="min-height:34px" data-a="noop" data-v="${a[0]} opens in place of the ticket"><span class="m">${a[0]}</span><span class="muted small">${a[1]}</span></button>`).join('')}</div>`]}
+};
+function sheet(keep){const o=$('#sheet'),sc=keep&&o?o.scrollTop:0;o?.remove();$('#scrim')?.remove();if(!S.sheet)return;const[w,h]=sheets[S.sheet](t()),side=typeof w=='string',W=side?+w.slice(1):w,dk=$('#desk').clientWidth;let style=`width:min(${W}px,calc(100% - 24px));`;
+ if(!side){const g=document.querySelector(`.g[data-v=${S.sheet}]`),gl=g.getBoundingClientRect(),d=$('#desk').getBoundingClientRect();let l=S.sheet=='ticket'?12:gl.right-d.left-Math.min(W,dk-24);style+=`left:${Math.max(12,Math.min(l,dk-Math.min(W,dk-24)-12))}px`}
+ $('#desk').insertAdjacentHTML('beforeend',`<div id="scrim" data-a="close"></div><div id="sheet" role="dialog" tabindex="-1" class="${side?'side '+w[0]:''}" style="${style}">${h}</div>`);fit();$('#sheet').scrollTop=sc}
+
+/* Chat */
+const tool=c=>`<div class="tool"><b>Bash</b><span class="mono el">${esc(c)}</span><span class="ok">${ic('ok',13)}</span></div>`,done=(s,x='')=>`<div class="dn"><span>Done · ${s}${x}</span></div>`;
+const CH={355:`<p>Covers and downloads now share one rule: try Cloudflare, then the artifact service, unless the reader cancelled.</p>${done('1m 48s')}<div class="you"><span class="rv">Review</span>Round 4 on <code>355-fall-back-to-the-artifact-service-url…</code> (2 comments)</div>${tool('cd ~/Development/Worktrees/optimi-app/355 && git diff')}${tool('flutter test test/features/library')}<p>Both comments are done.</p><ul><li><b>Failing books are remembered.</b> After one failure a book goes straight to the artifact service for ten minutes. That is commit <code>e93d5b8</code>.</li><li><b>Covers stopped loading twice.</b> <code>BookCoverImage</code> asked for its cover on every build, so scrolling the library downloaded it again. It now asks once.</li></ul><p>All 214 tests pass. I tried it on the Pixel 8 with the failure rate at 100%: every cover loads, and downloads finish.</p><p>The cover change is not committed yet, in case you want to look first.</p>${done('52s',` · <button class="lk" style="font-size:12px" data-a="lv" data-v="turn">1 file changed</button>`)}`,
+ 353:`<div class="you">Lena asks if hidden books still count against storage. Check, please.</div>${tool('rg "hidden" lib/features/library')}${tool('rg "storageUsed" lib')}<p>Reading how storage is counted…</p>`,
+ 352:`<p>The staging job builds on the Windows runner and keeps its installer for two weeks.</p>${done('41s')}`,
+ 14:`<div class="you">Remove the migration table too?</div>${tool('dotnet ef migrations list')}<p>The endpoints and the worker are gone. The table still has 1,204 rows.</p><div class="qa"><b>What should happen to the EcMigrations table?</b><button data-a="answer">Keep it for now</button><button data-a="answer">Drop it in this ticket</button><button data-a="answer">Make a new ticket for it</button></div>`,
+ 1166:`<div style="text-align:center;margin-top:120px" class="muted">${blob()}<p style="margin-top:8px">Nothing said yet.<br>Claude can read this ticket and its repo.</p></div>`};
+function chat(){const x=t();$('#chat').innerHTML=`<header><button class="b" style="background:var(--bg)" data-a="noop" data-v="Lists this ticket’s chats">${x.none?'New chat':'Chat 1 · 2:13 PM'} ${ic('down',12)}</button><span class="row" style="gap:6px;color:${x.chat=='ask'?'var(--warn)':'inherit'}">${x.chat=='ask'?chatMark(x):blob(x.chat)} ${{ready:'Ready',work:'Working',ask:'Asks you'}[x.chat]}</span><span class="tag wide" style="--c:var(--muted)">Ticket · edits</span><span class="sp"></span><button class="b" style="background:var(--bg)" data-a="noop" data-v="Auto, plan or ask first">Auto ${ic('down',12)}</button><button class="sq" style="width:28px" data-a="noop" data-v="Starts a new chat on this ticket" aria-label="New chat">${ic('plus')}</button></header><div id="msgs">${CH[x.id]}${(S.chat[x.id]||[]).join('')}</div><form id="comp"><span class="muted">${ic('img',17)}</span><input id="cin" placeholder="Message Claude about #${x.id}" autocomplete="off"><button class="send" aria-label="Send">${ic('up',16)}</button></form>`;$('#msgs').scrollTop=1e6}
+function tell(m,rev){(S.chat[S.id]??=[]).push(`<div class="you">${rev?'<span class="rv">Review</span>':''}${esc(m)}</div><p class="row muted">${blob('work')} Reading…</p>`);t().chat='work';chat();tiles()}
+
+/* Drawing and moving about */
+function desk(keep){const p=$('#paper'),s=p.scrollTop;p.className=S.split?'split':'';p.innerHTML=paper();fit();p.scrollTop=keep?s:0;ruler();spine();round()}
+function all(keep){tiles();strip();desk(keep);sheet(keep)}
+let mute=0;function hash(){const s=S.sheet||(S.lv!='all'&&S.lv!='own'?S.lv:S.split?'split':'');const h='#'+S.id+(s?'/'+s:'');if(location.hash!=h){mute=1;location.hash=h}}
+function pick(id){if(!T[id])return;S.id=+id;S.sheet=null;S.draft=null;S.edit=null;S.pile=false;setLv('all')}
+function toast(m,undo){const e=$('#toast');e.innerHTML=esc(m)+(undo?'<button>Undo</button>':'');e.className='on';if(undo)e.querySelector('button').onclick=()=>{undo();e.className='';all(true)};clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',4200)}
+function claudeWrites(i,txt){const x=t(),s=x.sections[i];s.old=s[1];s.claude='go';s.part='';delete S.dirty[x.id+'-'+i];const w=txt.split(/(?<= )|(?<=\n)/);let n=0;clearInterval(s.tm);s.tm=setInterval(()=>{n++;s.part=w.slice(0,n).join('').trimEnd();if(n>=w.length){clearInterval(s.tm);s.claude='done';s[1]=txt;s.part=null}if(t()==x&&S.edit===null||n>=w.length){x.files.length?S.sheet=='ticket'&&sheet(true):desk(true)}},110)}
+function goTh(id){const x=t(),h=x.threads.find(h=>h.id==id);if(!$(`[data-th=${id}]`)){setLv('all');const f=x.files[h.f];if(f.reviewed){S.pile=true;S.open[f.path]=1}all()}const e=$(`[data-th=${id}]`);if(e)$('#paper').scrollTop=e.getBoundingClientRect().top-$('#paper').getBoundingClientRect().top+$('#paper').scrollTop-180}
+function commitNow(split){const x=t(),m=$('#cmsg')?.value||'Update';if(split&&x.now-x.head>1)x.commits.push([7,'4be21f0','Finish part files before opening a book'],[8,'9d03c7a','Ask for a cover once']);else x.commits.push([x.now,'4be21f0',m]);x.head=x.now}
+const A={
+ ticket:v=>{pick(v);all();chat();hash()},sheet:v=>{S.sheet=S.sheet==v?null:v;S.edit=null;all(true);hash();if(S.sheet=='tickets')$('#filter').focus();if(S.sheet=='files')$('#ffilter').focus()},close:()=>{S.sheet=null;S.edit=null;all(true);hash()},
+ lv:v=>{S.sheet=null;S.draft=null;setLv(v);all();hash()},commit:v=>{S.sheet=null;S.lv='own';S.R=+v;S.L=v-1;all();hash()},split:v=>{S.split=!!v;desk(true);hash()},
+ pile:()=>{S.pile=!S.pile;desk(true)},peek:v=>{const p=t().files[v].path;S.open[p]=!S.open[p];desk(true)},full:v=>{const p=t().files[v].path;S.full[p]=!S.full[p];desk(true)},
+ mark:v=>{const f=t().files[v],was=f.reviewed,top=$('#f'+v).offsetTop;f.reviewed=!was;S.open[f.path]=0;desk(true);if(!was){$('#paper').scrollTop=Math.min($('#paper').scrollTop,top);toast(`Reviewed. ${t().files.filter(f=>!f.reviewed).length} left.`,()=>f.reviewed=false)}},
+ go:v=>{S.sheet=null;const f=t().files[v];if(f.reviewed){S.pile=true;S.open[f.path]=1}all(true);$('#paper').scrollTop=$('#f'+v).offsetTop;markCur();hash()},
+ next:()=>{const l=t().threads.filter(h=>h.st=='open'||h.st=='answered');if(!l.length)return;S.th=((S.th??-1)+1)%l.length;goTh(l[S.th].id)},'to-th':v=>{S.sheet=null;all(true);goTh(v);hash()},
+ 'd-ch':v=>{S.draft.text=$('#dtext').value;S.draft.ch=v;desk(true);$('#dtext').focus()},'d-x':()=>{S.draft=null;desk(true)},
+ 'd-save':()=>{const d=S.draft,v=$('#dtext').value.trim();if(!v)return $('#dtext').focus();t().threads.push({id:'n'+Date.now(),f:d.f,line:d.to,ch:d.ch,st:d.ch=='git'?'posted':'ready',msgs:[['you',v]]});S.draft=null;all(true);if(d.ch=='git')toast('Posted to GitLab as you')},
+ reply:v=>{S.reply[v]='';desk(true);$(`[data-reply=${v}]`).focus()},'reply-x':v=>{delete S.reply[v];desk(true)},'reply-add':v=>{if(!S.reply[v])return;const h=t().threads.find(h=>h.id==v);h.msgs.push(['you',S.reply[v]]);h.st='ready';delete S.reply[v];desk(true)},
+ resolve:v=>{const x=t(),o=x.threads;x.threads=o.filter(h=>h.id!=v);all(true);toast('Thread put away',()=>x.threads=o)},
+ 'gl-draft':v=>{S.reply[v]='No. A lost connection fails on the service as well, so it gives up after that one try. I will skip the second try when the phone is offline.';desk(true)},
+ 'gl-post':v=>{if(!S.reply[v])return $(`[data-reply=${v}]`).focus();const h=t().threads.find(h=>h.id==v);h.msgs.push(['you',S.reply[v],'just now']);h.st='posted';delete S.reply[v];all(true);toast('Posted to GitLab as you')},
+ 'gl-hand':v=>{const h=t().threads.find(h=>h.id==v);h.handed=1;tell('Handle Lena Vogt’s comment on artifact_remote_data_source.dart. Answer me here.');desk(true)},
+ 'send-round':()=>{const l=t().threads.filter(h=>h.st=='ready');l.forEach(h=>h.st='sent');tell(`Round 5 (${l.length} comment${l.length>1?'s':''})${S.overall?': '+S.overall:''}`,1);S.overall='';desk(true)},
+ 'say-chat':v=>tell(v),handle:v=>{S.sheet=null;all(true);tell(v);hash()},answer:()=>{t().chat='work';CH[14]=CH[14].replace(/<div class="qa">.*<\/div>/,'')+'<div class="you">Keep it for now</div>';chat();tiles()},
+ edit:v=>{const s=t().sections[v];if(s.claude)S.dirty[S.id+'-'+v]=1;s.claude=null;S.edit=+v;redrawText();$('#sect').focus()},'sec-x':()=>{S.edit=null;redrawText()},'sec-ok':v=>{const s=t().sections[v];if(s[1]!=$('#sect').value){s[1]=$('#sect').value;S.dirty[S.id+'-'+v]=1}S.edit=null;redrawText()},
+ 'sec-claude':v=>{S.edit=null;const x=t(),s=x.sections[v];claudeWrites(+v,x.mail?MAIL_FILL[v]:s[0]=='Testing steps'&&x.id==355?TEST_FILL:s[1]||'Claude writes this part from the code and the rest of the ticket.');redrawText()},
+ 'sec-keep':v=>{t().sections[v].claude=null;S.dirty[S.id+'-'+v]=1;redrawText()},'sec-undo':v=>{const s=t().sections[v];clearInterval(s.tm);s.claude=null;s[1]=s.old||'';delete S.dirty[S.id+'-'+v];redrawText()},
+ sort:()=>{t().sorted=1;MAIL_FILL.forEach((m,i)=>claudeWrites(i,m));redrawText()},save:()=>{for(const k in S.dirty)if(k.startsWith(S.id+'-'))delete S.dirty[k];t().sections.forEach(s=>s.claude=null);redrawText();toast('Saved to GitLab as you')},
+ 'do-commit':()=>{commitNow();after('Committed')},'do-push':()=>{push();after('Pushed. A new pipeline started.')},'do-merge':()=>{const x=t();x.behind=0;if(x.head>x.pushed)x.commits.push([x.head,'c8812e4','Merge develop']);after(`${t().target} is in. No conflicts.`)},'do-sensible':()=>{commitNow(true);push();after('Claude made 2 commits and pushed 3')},
+ conf:v=>{S.conf=v;sheet(true)},dev:v=>{S.dev=v;sheet(true)},run:()=>{const x=t();x.running={dev:x.net?'localhost:5080':S.dev,conf:S.conf,t:'just now'};all(true)},stop:()=>{t().running=null;all(true)},
+ job:v=>{S.job=v;sheet(true)},retry:()=>{t().pips[6]='go';t().pipe='Running';all(true)},clear:()=>{const n=S.merged;S.merged=0;all(true);toast(`${n} tickets closed, worktrees removed`,()=>S.merged=n)},
+ start:()=>{const x=t();x.branch=$('#bn')?.value||x.branch;x.none=false;x.word='Doing';x.state='In progress';x.c='var(--accent)';S.sheet=null;all();chat();hash()},'start-claude':()=>{A.start();tell('Read the ticket and bring me a plan before touching code.')},noop:v=>toast(v)};
+const fit=()=>{const e=$('#title');if(e){e.style.height='0';e.style.height=e.scrollHeight+2+'px'}};
+function redrawText(){t().files.length?sheet(true):desk(true)}
+function push(){const x=t();x.pushed=x.head;x.pipeAt=x.head;x.pips=x.pips.map((_,i)=>i?'':'go');x.pipe='Running'}
+function after(m){setLv(S.lv=='own'?'all':S.lv);all(true);toast(m)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||b.dataset.a=='plus')return;$('#tip').style.display='none';A[b.dataset.a](b.dataset.v)});
+document.addEventListener('dblclick',e=>{const s=e.target.closest('[data-dbl]');if(s)A.edit(s.dataset.dbl)});
+document.addEventListener('submit',e=>{e.preventDefault();const v=$('#cin').value.trim();if(v)tell(v)});
+document.addEventListener('input',e=>{const i=e.target;if(i.dataset.reply)S.reply[i.dataset.reply]=i.value;if(i.id=='ov')S.overall=i.value;if(i.id=='dtext')S.draft.text=i.value;if(i.id=='title'){t().title=i.value;S.dirty[S.id+'-t']=1;fit();strip();const sv=$('.foot .p');if(sv)sv.disabled=false}
+ if(i.id=='filter'||i.id=='ffilter')document.querySelectorAll(i.id=='filter'?'.tr':'.fr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(i.value.toLowerCase())?'':'none')});
+// Drag: over lines to comment on several, over the ruler's parts to join them
+let dg=null;document.addEventListener('pointerdown',e=>{const p=e.target.closest('.plus,.ln>.n'),s=e.target.closest('.seg');if(p){const r=p.closest('.ln');dg={f:+r.dataset.f,a:+r.dataset.i,b:+r.dataset.i};e.preventDefault()}else if(s&&!s.disabled){dg={s:s.dataset.seg,e:s.dataset.seg};e.preventDefault()}});
+document.addEventListener('pointermove',e=>{if(!dg)return;const el=document.elementFromPoint(e.clientX,e.clientY);if(dg.s){const s=el?.closest('.seg');if(s&&!s.disabled)dg.e=s.dataset.seg}else{const r=el?.closest('.ln');if(r&&+r.dataset.f==dg.f){dg.b=+r.dataset.i;document.querySelectorAll(`.ln[data-f="${dg.f}"]`).forEach(q=>q.classList.toggle('sel',+q.dataset.i>=Math.min(dg.a,dg.b)&&+q.dataset.i<=Math.max(dg.a,dg.b)))}}});
+document.addEventListener('pointerup',()=>{if(!dg)return;const d=dg;dg=null;if(d.s){if(d.s==d.e)return A.lv(d.s);const l=levels();S.lv='own';S.L=Math.min(l[d.s][1],l[d.e][1]);S.R=Math.max(l[d.s][2],l[d.e][2]);if(S.L==0&&S.R==t().now)S.lv='all';all();hash()}else{S.draft={f:d.f,from:Math.min(d.a,d.b),to:Math.max(d.a,d.b),ch:'priv',text:''};desk(true);$('#dtext')?.focus()}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){if(S.edit!==null)return A['sec-x']();if(S.sheet)return A.close();if(S.draft)return A['d-x']();return}if(e.key=='Enter'&&e.metaKey&&!S.sheet&&t().threads.some(h=>h.st=='ready'))return A['send-round']();if(/INPUT|TEXTAREA/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
+ const k=e.key.toLowerCase(),m={t:'tickets',i:'ticket',g:'git',r:'run',p:'pipeline',f:'files'}[k];if(m){e.preventDefault();return A.sheet(m)}if(!t().files.length||S.sheet)return;const lv=['all','gl','np','un','rev','turn','todo'][k-1];if(lv)return A.lv(lv);if(k=='n')A.next();
+ if('jkx'.includes(k)){const fs=[...document.querySelectorAll('.file')],p=$('#paper');let i=fs.findLastIndex(f=>f.offsetTop<=p.scrollTop+5);if(k=='x'&&fs[i])return A.mark(fs[i].id.slice(1));i=Math.max(0,Math.min(fs.length-1,i+(k=='j'?1:-1)));if(fs[i])p.scrollTop=fs[i].offsetTop}});
+document.addEventListener('mouseover',e=>{const x=e.target.closest('[data-tip]'),p=$('#tip');if(!x){p.style.display='none';return}p.textContent=x.dataset.tip;p.style.display='block';const r=x.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;if(x.closest('#tiles')){p.style.left=r.right+8+'px';p.style.top=r.top+'px'}else if(x.closest('#spine')){p.style.left=r.left-w-8+'px';p.style.top=Math.min(r.top,innerHeight-h-6)+'px'}else{p.style.left=Math.max(6,Math.min(r.left,innerWidth-w-8))+'px';p.style.top=(r.bottom+h+8>innerHeight?r.top-h-6:r.bottom+6)+'px'}});
+function route(){if(mute){mute=0;return}let[id,s]=location.hash.slice(1).split('/');pick(T[id]?id:355);S.split=s=='split';const x=t();
+ if(levels()[s])setLv(s);else if(sheets[s])S.sheet=s;
+ if(s=='ticket-edit'&&S.id==355){S.sheet='ticket';S.edit=1;x.sections[3][1]=TEST_FILL;x.sections[3].claude='done'}
+ if(s=='ticket-claude'){S.sheet='ticket';S.edit=null;x.sections[3][1]='';claudeWrites(3,TEST_FILL)}
+ if(s=='threads')setTimeout(()=>goTh('g1'));if(s=='comment')S.draft={f:0,from:27,to:30,ch:'priv',text:''};if(s=='pile')S.pile=true;
+ all();chat();if(s=='comment'){const c=$('#composer');c&&($('#paper').scrollTop=c.offsetTop-320)}}
+addEventListener('hashchange',route);addEventListener('resize',()=>{ruler();sheet(true)});$('#paper').addEventListener('scroll',markCur);route();
+</script></body></html>

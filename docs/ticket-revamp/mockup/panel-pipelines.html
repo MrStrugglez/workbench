@@ -1,0 +1,282 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ticket panel: Pipelines</title><style>
+:root{--bg:#0d1117;--bg-soft:#161b22;--bg-strong:#21262d;--border:#30363d;--text:#e6edf3;--muted:#8d96a0;--accent:#4493f8;--accent-soft:rgba(56,139,253,.15);--ok:#3fb950;--bad:#f85149;--warn:#d29922;--on-fill:#0d1117;--accent-strong:#3fb950;--accent-strong-hover:#56d364;--ch-gitlab:#a994ea;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(139,148,158,.3) transparent}html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--bg);color:var(--text);font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}button{cursor:pointer}svg{flex:none}:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.muted{color:var(--muted)}.spacer{flex:1}.mono{font-family:var(--mono);font-size:12px}.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.lk{border:0;background:none;color:var(--accent);padding:0;font-size:12.5px}.lk:hover{text-decoration:underline}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);white-space:nowrap;font-size:13px;flex:none}.button:hover{background:var(--bg-strong)}
+.button.primary{background:var(--accent-strong);border-color:transparent;color:var(--on-fill);font-weight:600}.button.primary:hover{background:var(--accent-strong-hover)}
+.icon-button{width:28px;height:28px;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted);display:grid;place-items:center;padding:0}.icon-button:hover{color:var(--text);background:var(--bg-strong)}
+input[type=text]{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:5px 9px;width:100%}::placeholder{color:var(--muted);opacity:1}
+.blob{width:13px;height:13px;border-radius:52% 48% 55% 45%/58% 52% 48% 42%;background:radial-gradient(circle at 34% 28%,#aff5b4,#3fb950 45%,#1a7f37);flex:none;display:inline-block}
+.gl-link{display:inline-flex;gap:5px;align-items:center;height:24px;padding:0 8px;border:1px solid #30363d;border-radius:6px;color:#8d96a0;font-size:12px;flex:none;cursor:pointer;text-decoration:none;white-space:nowrap}.gl-link:hover{color:var(--text);background:var(--bg-strong)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;width:max-content;max-width:calc(100% - 40px);background:var(--text);color:var(--bg);border-radius:9px;padding:8px 14px;display:none;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5)}#toast.on{display:block}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* The rest up to "Only here" is modules/pipelines/web/pipelines.css, as it is today */
+.ci-s-success { --st: var(--ok); }
+.ci-s-failed { --st: var(--bad); }
+.ci-s-warning { --st: var(--warn); }
+.ci-s-running { --st: var(--accent); }
+.ci-s-manual { --st: var(--text); }
+.ci-s-pending, .ci-s-created, .ci-s-canceled, .ci-s-skipped, .ci-s-scheduled { --st: var(--muted); }
+.ci-ico { --ci-ink: var(--bg); flex: none; width: 16px; height: 16px; color: var(--st, var(--muted)); vertical-align: middle; }
+.ci-ico.ci-lg { width: 20px; height: 20px; }
+.ci-ico.ci-xl { width: 28px; height: 28px; }
+.ci-ico.ci-sm { width: 13px; height: 13px; }
+.ci-ico.ci-s-running { animation: ci-spin 1.1s linear infinite; }
+@keyframes ci-spin { to { transform: rotate(360deg); } }
+.ci-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 6px; border-radius: 12px; background: color-mix(in srgb, var(--st) 14%, transparent); color: var(--st); font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+.ci-pill.ci-s-manual, .ci-pill.ci-s-pending, .ci-pill.ci-s-created, .ci-pill.ci-s-canceled, .ci-pill.ci-s-skipped, .ci-pill.ci-s-scheduled { background: var(--bg-strong); }
+.ci-pill .ci-ico { --ci-ink: color-mix(in srgb, var(--st) 14%, var(--bg)); }
+.ci-stagebar { display: flex; gap: 2px; width: 100%; height: 6px; }
+.ci-seg { flex: 1; min-width: 6px; border-radius: 3px; background: var(--bg-strong); }
+.ci-seg.ci-s-success { background: color-mix(in srgb, var(--ok) 50%, var(--bg-strong)); }
+.ci-seg.ci-s-failed { background: var(--bad); }
+.ci-seg.ci-s-warning { background: var(--warn); }
+.ci-seg.ci-s-manual { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent); }
+.ci-seg.ci-s-running { background: var(--accent) repeating-linear-gradient(-45deg, transparent 0 4px, rgba(255, 255, 255, 0.28) 4px 8px); background-size: 11.3px 11.3px; animation: ci-march 0.8s linear infinite; }
+@keyframes ci-march { to { background-position: 11.3px 0; } }
+.ci-stagebar.ci-tall { height: 8px; gap: 3px; }
+.ci-av { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg-strong); color: var(--muted); font-size: 9.5px; font-weight: 750; letter-spacing: 0.02em; }
+.ci-av.ci-me { box-shadow: 0 0 0 1.5px var(--accent-strong); color: var(--text); }
+.ci-av.ci-bot { border-radius: 6px; }
+.ci-av.ci-lg { width: 26px; height: 26px; font-size: 10.5px; }
+.ci-ref { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--bg-strong); color: var(--text); font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-ref svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.ci-ref > span { overflow: hidden; text-overflow: ellipsis; }
+.ci-ref.ci-mr { background: color-mix(in srgb, var(--ch-gitlab) 14%, transparent); color: var(--ch-gitlab); font-weight: 600; }
+.ci-ref.ci-mr svg { stroke: currentColor; }
+.ci-tk { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 650; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ci-tk:hover { text-decoration: underline; }
+.ci-sha { color: var(--muted); font: 12px var(--mono); }
+.ci-dot-sep { color: var(--muted); opacity: 0.6; }
+.ci-num { font-variant-numeric: tabular-nums; }
+.ci-k { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.ci-k-play { fill: currentColor; stroke: none; }
+@keyframes ci-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+.ci-page { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.ci-wrap { display: flex; flex-direction: column; gap: 14px; max-width: 1240px; margin: 0 auto; padding: 16px 20px 40px; }
+.ci-h { display: flex; align-items: center; gap: 8px; margin: 6px 2px -4px; color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; }
+.ci-h .ci-h-n { color: var(--text); letter-spacing: 0; }
+.ci-h .spacer { flex: 1; }
+.ci-h .ci-filter { width: 240px; height: 28px; border-radius: 8px; background: var(--bg); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12.5px; }
+@keyframes ci-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.ci-meta { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 3px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ci-stage-names { display: flex; gap: 3px; margin-top: 5px; }
+.ci-stage-names span { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-stage-names span.on { color: var(--accent); font-weight: 650; }
+.ci-stage-names span.bad { color: var(--bad); font-weight: 650; }
+.ci-eta { flex: 1; height: 4px; border-radius: 2px; background: var(--bg-strong); overflow: hidden; }
+.ci-eta i { display: block; height: 100%; width: var(--p); border-radius: 2px; background: var(--accent); }
+.ci-list { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
+.ci-day { padding: 7px 16px; border-top: 1px solid var(--border); background: var(--bg-soft); color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; }
+.ci-day:first-child { border-top: 0; }
+.ci-row { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) 140px 170px 64px 90px; align-items: center; gap: 16px; padding: 11px 16px 11px 18px; border-top: 1px solid var(--border); cursor: pointer; }
+.ci-day + .ci-row { border-top-color: transparent; }
+.ci-row:hover { background: color-mix(in srgb, var(--bg-strong) 45%, transparent); }
+.ci-row.ci-s-failed { box-shadow: inset 3px 0 0 var(--bad); }
+.ci-row.ci-s-failed:not(:hover) { background: color-mix(in srgb, var(--bad) 4%, transparent); }
+.ci-row.ci-s-manual { box-shadow: inset 3px 0 0 var(--warn); }
+.ci-row-main { min-width: 0; }
+.ci-row-title { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-row.ci-s-success .ci-row-title, .ci-row.ci-s-canceled .ci-row-title { font-weight: 500; }
+.ci-row-why { color: var(--bad); font-weight: 600; }
+.ci-row-wait { color: var(--warn); font-weight: 600; }
+.ci-row-stages .ci-stagebar { margin-top: 1px; }
+.ci-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+.ci-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-dur { font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.ci-when { color: var(--muted); font-size: 12.5px; text-align: right; white-space: nowrap; }
+.ci-row-acts { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: none; gap: 4px; padding-left: 16px; background: linear-gradient(90deg, transparent, var(--bg) 14px); }
+.ci-row:hover .ci-row-acts { display: flex; }
+.ci-row-acts .icon-button { width: 28px; min-width: 28px; height: 28px; border: 1px solid var(--border); background: var(--bg); }
+.ci-crumb { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.ci-crumb a { color: var(--muted); text-decoration: none; }
+.ci-crumb a:hover { color: var(--accent); }
+.ci-crumb svg.icon { width: 14px; height: 14px; }
+.ci-dhead { position: relative; display: flex; gap: 16px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: inset 0 3px 0 var(--st), 0 1px 2px rgba(0, 0, 0, 0.06); }
+.ci-dhead-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ci-dhead-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
+.ci-dhead h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+.ci-dhead-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 12.5px; }
+.ci-fact { display: inline-flex; align-items: center; gap: 6px; }
+.ci-fact b { color: var(--text); font-weight: 600; }
+.ci-fact svg.icon { width: 14px; height: 14px; }
+.ci-actions { display: flex; flex: none; align-items: flex-start; gap: 8px; }
+.ci-actions .button.ci-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.button.ci-danger:hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--border)); }
+.ci-callout { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--st) 35%, var(--border)); border-radius: 12px; background: color-mix(in srgb, var(--st) 7%, var(--bg)); }
+.ci-callout-text { flex: 1; min-width: 0; font-size: 13px; }
+.ci-callout-text b { font-weight: 650; }
+.ci-callout-text code { font-size: 12px; }
+.ci-callout-text .muted { display: block; margin-top: 1px; font-size: 12px; }
+.ci-graph-card { border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); overflow: hidden; }
+.ci-graph-head { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.ci-graph-head h2 { margin: 0; font-size: 13px; font-weight: 700; }
+.ci-legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; }
+.ci-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.ci-graph { --job-h: 54px; --gap: 60px; --stub: 15px; display: flex; gap: var(--gap); padding: 18px 22px 24px; overflow-x: auto; background: radial-gradient(circle, color-mix(in srgb, var(--muted) 18%, transparent) 1px, transparent 1.2px) 0 0 / 16px 16px, var(--bg-soft); }
+.ci-stage { flex: 0 0 214px; display: flex; flex-direction: column; gap: 10px; }
+.ci-stage-head { display: flex; align-items: center; gap: 7px; height: 22px; padding: 0 2px; font-size: 12px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; }
+.ci-stage-head .ci-stage-time { margin-left: auto; color: var(--muted); font-weight: 500; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.ci-jobs { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.ci-stage:not(:first-child) .ci-jobs::before, .ci-stage:not(:last-child) .ci-jobs::after { content: ''; position: absolute; top: calc(var(--job-h) / 2 - 1px); bottom: calc(var(--job-h) / 2 - 1px); width: 2px; border-radius: 1px; background: var(--border); }
+.ci-stage:not(:first-child) .ci-jobs::before { left: calc(-1 * var(--stub) - 1px); }
+.ci-stage:not(:last-child) .ci-jobs::after { right: calc(-1 * var(--stub) - 1px); }
+.ci-job { position: relative; display: flex; align-items: center; gap: 10px; height: var(--job-h); padding: 0 10px 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.07); cursor: pointer; transition: border-color 0.12s, transform 0.12s, box-shadow 0.12s; }
+.ci-stage:not(:first-child) .ci-job::before, .ci-stage:not(:last-child) .ci-job::after { content: ''; position: absolute; top: calc(50% - 1px); width: var(--stub); height: 2px; background: var(--border); }
+.ci-stage:not(:first-child) .ci-job::before { right: 100%; margin-right: 1px; }
+.ci-stage:not(:first-child) .ci-job:first-child::before { width: calc(var(--gap) - var(--stub)); }
+.ci-stage:not(:last-child) .ci-job::after { left: 100%; margin-left: 1px; }
+.ci-job:hover { border-color: color-mix(in srgb, var(--st) 60%, var(--border)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); transform: translateY(-1px); }
+.ci-job.ci-open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ci-job-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ci-job-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-job-sub { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-job.ci-s-failed { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); background: color-mix(in srgb, var(--bad) 7%, var(--bg)); }
+.ci-job.ci-s-failed .ci-job-sub { color: var(--bad); }
+.ci-job.ci-s-failed .ci-ico { --ci-ink: color-mix(in srgb, var(--bad) 7%, var(--bg)); }
+.ci-job.ci-s-warning .ci-job-sub { color: var(--warn); }
+.ci-job.ci-s-running { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.ci-job.ci-s-running .ci-job-sub { color: var(--accent); }
+.ci-job-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 40%); border-radius: 0 2px 0 9px; background: var(--accent); }
+.ci-job.ci-s-manual { border-style: dashed; border-color: color-mix(in srgb, var(--text) 35%, var(--border)); }
+.ci-job.ci-s-created, .ci-job.ci-s-skipped, .ci-job.ci-s-canceled { background: transparent; box-shadow: none; }
+.ci-job.ci-s-created .ci-job-name, .ci-job.ci-s-skipped .ci-job-name, .ci-job.ci-s-canceled .ci-job-name { color: var(--muted); font-weight: 500; }
+.ci-job-act { flex: none; display: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; }
+.ci-job-act svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ci-job:hover .ci-job-act, .ci-job-act.ci-always { display: inline-flex; }
+.ci-job-act.ci-play { border-color: transparent; background: var(--accent-strong); color: var(--on-fill); border-radius: 50%; }
+.ci-job-act.ci-play svg { fill: currentColor; stroke: none; margin-left: 2px; }
+.ci-job-act:hover { border-color: var(--accent); }
+.ci-pad { padding: 14px 16px; margin: 0; }
+.ci-calm { padding: 36px 16px; border: 1px dashed var(--border); border-radius: 14px; text-align: center; color: var(--muted); }
+.ci-calm p { margin: 4px 0; }
+.ci-calm b { color: var(--text); }
+.ci-yaml { margin: 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad); font-size: 12.5px; white-space: pre-wrap; }
+.ci-down { color: var(--accent); text-decoration: none; }
+.ci-pill-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ci-row-acts .ci-play-row { height: 28px; }
+.ci-callout .ci-ico { --ci-ink: color-mix(in srgb, var(--st) 7%, var(--bg)); }
+.ci-ref.ci-mr .ci-k, .ci-ref .ci-k { width: 12px; height: 12px; }
+a.ci-ref, a.ci-tk { text-decoration: none; }
+.ci-job .ci-down { flex: none; font-size: 12px; }
+.ci-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.ci-vars p { margin: 0 0 4px; }
+.ci-var { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; margin-bottom: 6px; }
+.ci-var input[name="key"] { font-family: var(--mono); }
+.ci-wrap > div:empty { display: none; }
+.ci-detail { display: flex; flex-direction: column; gap: 12px; }
+/* Only here */
+.ci-h .button{color:var(--text);font-weight:400;letter-spacing:0;text-transform:none}
+.ci-page{background:var(--bg)}.ci-h{margin-bottom:-2px;min-height:28px}.ci-h b{color:var(--text);font-size:14px;letter-spacing:0;text-transform:none;font-weight:650}.ci-dhead h1{font-size:18px}
+.ci-graph{--gap:44px;--stub:12px}.ci-stage{flex:1 1 0;min-width:150px;max-width:250px}.ci-row-main .ci-meta{margin-top:1px}.ci-job{text-align:left;color:inherit}.ci-job:focus-visible{outline-offset:2px}
+.ci-actions{align-items:center;align-self:flex-start}.ci-row:focus-visible{outline-offset:-2px}.ci-job .ci-job-sub{font-size:12px}.ci-job.ci-s-failed .ci-job-sub,.ci-row-why{color:#ff7b72}
+.ci-crumb button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--muted);padding:0}.ci-crumb button:hover{color:var(--accent)}.ci-crumb svg{transform:rotate(180deg)}
+
+@media(max-width:1020px){.ci-job:not(:hover) .ci-job-act:not(.ci-play){display:none}}
+@media(max-width:900px){.ci-graph{--gap:26px;--stub:8px;padding:16px 16px 20px}.ci-row{grid-template-columns:22px minmax(0,1fr) 110px 60px 88px}.ci-who{display:none}.ci-job{padding:0 8px;gap:7px}.ci-job .ci-ico.ci-lg{width:16px;height:16px}.ci-job:not(:hover) .ci-job-act:not(.ci-play){display:none}.ci-job:hover .ci-job-act{width:24px;height:24px}.ci-job.ci-s-manual .ci-ico{display:none}.ci-job-name{font-size:12.5px}.ci-stage{min-width:140px}}
+#dim{position:fixed;inset:0;z-index:20;background:rgba(1,4,9,.66);display:grid;place-items:center}.dlg{width:min(480px,calc(100% - 40px));background:var(--bg-soft);border:1px solid #484f58;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.7);padding:18px 20px 16px}.dlg h2{font-size:16px;margin:0 0 10px}.dlg p{margin:0 0 10px;color:#b1bac4}.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+/* Chips: one for each real thing. Filled is done, moving is running, square and red is failed, outlined waits. */
+#tip{position:fixed;z-index:60;pointer-events:none;background:#2d333b;border:1px solid #484f58;border-radius:7px;padding:5px 10px;font-size:12px;line-height:19px;white-space:pre;box-shadow:0 8px 24px rgba(0,0,0,.5)}#tip:empty{display:none}
+.ci-stagebar{align-items:center;border-radius:3px}.ci-seg{height:100%}.ci-seg.ci-s-failed{height:calc(100% + 5px);border-radius:2px}.ci-seg.ci-s-pending,.ci-seg.ci-s-created,.ci-seg.ci-s-manual{background:none;box-shadow:inset 0 0 0 1.5px #6e7681}.ci-seg.ci-s-skipped,.ci-seg.ci-s-canceled{background:#484f58}.ci-fact .ci-stagebar{width:110px}
+</style></head><body><svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-pipelines" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 11 9.8 7.4M7.5 13l2.3 3.6M14.2 7.4 16.5 11M14.2 16.6 16.5 13"/></symbol>
+  <symbol id="ci-success" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M6 10.4l2.7 2.6L14.2 7.4" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ci-failed" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M7 7l6 6M13 7l-6 6" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round"/></symbol>
+  <symbol id="ci-warning" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M10 5.6v5" fill="none" style="stroke:var(--ci-ink)" stroke-width="2.3" stroke-linecap="round"/><circle cx="10" cy="14" r="1.35" style="fill:var(--ci-ink)"/></symbol>
+  <symbol id="ci-running" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="2.6" opacity=".22"/><path d="M10 2.4a7.6 7.6 0 0 1 7.6 7.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></symbol>
+  <symbol id="ci-pending" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6.6" cy="10" r="1.2" fill="currentColor"/><circle cx="10" cy="10" r="1.2" fill="currentColor"/><circle cx="13.4" cy="10" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="ci-created" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.3"/></symbol>
+  <symbol id="ci-manual" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.3 6.7v6.6l5.2-3.3z" fill="currentColor"/></symbol>
+  <symbol id="ci-canceled" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.4 13.6l7.2-7.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="ci-skipped" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.8 7.2l2.8 2.8-2.8 2.8M10.6 7.2l2.8 2.8-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ci-scheduled" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 6v4.3l2.9 1.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ci-r-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.7"/><circle cx="4.5" cy="12.5" r="1.7"/><circle cx="11.5" cy="5" r="1.7"/><path d="M4.5 5.2v5.6M11.5 6.7c0 3-4 2.6-6.6 4.4"/></symbol>
+  <symbol id="ci-r-mr" viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="12.5" r="1.7"/><path d="M4 5.2v5.6M12 10.8V6.5a2 2 0 0 0-2-2H7.5M9 3l-1.5 1.5L9 6"/></symbol>
+  <symbol id="ci-r-tag" viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r="1"/></symbol>
+  <symbol id="ci-r-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></symbol>
+  <symbol id="ci-r-retry" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></symbol>
+  <symbol id="ci-r-play" viewBox="0 0 16 16"><path d="M5 3.2v9.6l7.4-4.8z"/></symbol>
+  <symbol id="ci-r-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="ci-r-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></symbol>
+  <symbol id="ci-r-chev" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></symbol>
+  <symbol id="ci-r-ext" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+  <symbol id="ci-r-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="ci-r-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="ci-r-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="ci-r-arrow" viewBox="0 0 40 14"><path d="M2 7h34M30 2l6 5-6 5"/></symbol>
+  <symbol id="ci-r-box" viewBox="0 0 24 24"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/><path d="M4 7.2l8 4.4 8-4.4M12 11.6v9.6"/></symbol>
+  <symbol id="ci-r-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+</svg>
+<div class="ci-page" id="page"></div><div id="over"></div><div id="toast" role="status"></div><script src="gloop-parts.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tt;function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),3800)}
+const post=m=>{if(parent!==window)parent.postMessage(m,'*');else toast(m.wb=='say'?`To the chat: ${m.text}`:m.wb=='tab'?`Opens the ${m.tab[0].toUpperCase()+m.tab.slice(1)} tab`:m.wb=='drawer'?m.src?`Side panel: ${m.src}`:'Closes the side panel':m.wb=='close'?'Closes this panel':m.text)};
+const gl=(ref,what)=>`<a class="gl-link" href="#" data-a="gl" data-v="${what}" title="Open ${what} on GitLab"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="m12 21 4-12H8zM2 13l10 8L5 9zm20 0-10 8 7-12zM5 9h3L6 3zm14 0h-3l2-6z"/></svg>${ref}</a>`;
+const blob='<span class="blob"></span>',LABEL={success:'Passed',failed:'Failed',running:'Running',pending:'Pending',created:'Waiting',manual:'Manual',canceled:'Canceled',skipped:'Skipped'};
+const ico=(s,z='')=>`<svg class="ci-ico ci-s-${s} ${z&&'ci-'+z}" aria-hidden="true"><use href="#ci-${s}"/></svg>`,gy=n=>`<svg class="ci-k ci-k-${n}" viewBox="0 0 16 16" aria-hidden="true"><use href="#ci-r-${n}"/></svg>`;
+const pill=s=>`<span class="ci-pill ci-s-${s}">${ico(s)}${LABEL[s]}</span>`,dur=t=>t==null?'':t>=60?`${Math.floor(t/60)}m ${String(t%60).padStart(2,'0')}s`:`${t}s`;
+const SAY='The pipeline job `macos-staging` (stage build) failed on this branch, pipeline 84757. Find out why. If the cause is in this branch, fix it; if it looks flaky or like the runner, say so instead of changing code.';
+
+// Any other ticket: the frame sends what it knows of it in the address
+const TK=location.hash.startsWith('#as=')?JSON.parse(decodeURIComponent(location.hash.slice(4))):null;
+const API=TK&&TK.repo!='optimi-app',ME=['AR','You'],STAGES=API?{build:['build'],test:['unit'],deploy:['deploy-staging']}:{check:['analyze','format'],test:['unit','widget'],build:['android-staging','ios-staging','macos-staging'],deploy:['deploy-staging']};
+const T=API?{build:64,unit:118,'deploy-staging':41}:{analyze:72,format:18,unit:281,widget:185,'android-staging':500,'ios-staging':370,'macos-staging':153,'deploy-staging':41},OK7=Object.fromEntries(Object.keys(T).slice(0,-1).map(j=>[j,'success']));
+const P=(id,sha,title,when,st,jobs,x={})=>({id,sha,title,when,st,jobs:{...OK7,'deploy-staging':'manual',...jobs},who:ME,...x});
+const OLD=()=>[P(84731,'d02b9c7','Do not fall back on cancel or 404','7 hours ago','success',{},{d:851,day:'Today'}),
+ P(84702,'9be2c71',"Merge branch 'develop' into 355-fall-back-to-the-artifact-service-url",'22 hours ago','success',{},{d:868,day:'Yesterday'}),
+ P(84688,'58ce0f4','Cover: same fallback as downloads','23 hours ago','failed',{widget:'failed','android-staging':'skipped','ios-staging':'skipped','macos-staging':'skipped','deploy-staging':'skipped'},{d:352,day:'Yesterday',why:'3 widget tests failed'}),
+ P(84671,'b7719ae','Download: try the artifact service when Cloudflare fails','1 day ago','success',{},{d:844,day:'Yesterday'}),
+ P(84650,'3f0c2d1','Add the artifact source and its settings','2 days ago','canceled',{'android-staging':'canceled','ios-staging':'canceled','macos-staging':'canceled','deploy-staging':'skipped'},{d:301,day:'Monday, December 7'})];
+const top1=(st,jobs,x)=>P(84757,'a41f0c2','Test the fallback for downloads and covers','38 min ago',st,jobs,x);
+const FAIL=()=>top1('failed',{'macos-staging':'failed','deploy-staging':'skipped'},{d:839,why:'env.staging has no ARTIFACT_SERVICE_URL',behind:1});
+const RUN=()=>P(84761,'e93d5b8','Remember a failing book for ten minutes','8 min ago','running',{'android-staging':'running','ios-staging':'running','macos-staging':'pending','deploy-staging':'created'},{so:450,left:7});
+const SC={failed:()=>({runs:[FAIL(),...OLD()]}),running:()=>({runs:[RUN(),{...FAIL(),day:'Today',behind:0},...OLD()]}),passed:()=>({runs:[P(84761,'e93d5b8','Remember a failing book for ten minutes','22 min ago','success',{},{d:847}),{...FAIL(),day:'Today',behind:0},...OLD()]}),none:()=>({runs:[]}),one:()=>({...SC.failed(),one:84688}),run:()=>({...SC.failed(),dlg:'run'}),play:()=>({...SC.passed(),dlg:'play'})};
+const took=API?182:851,other=()=>({runs:TK.pushed.map((c,i)=>P(84400+TK.id%100*2-i*6,c[0],c[1],TK.merged||(i?'Yesterday':'Today'),'success',{},{d:took+i*9,day:i==1?'Yesterday':'Earlier',behind:i?0:TK.ahead}))});
+let S;const cur=()=>S.runs.find(r=>r.id==S.one)||S.runs[0];
+function stageSt(p,s){const j=STAGES[s].map(n=>p.jobs[n]);return['failed','running','pending','canceled','manual','skipped','created'].find(x=>j.includes(x))||'success'}
+const order=Object.keys(STAGES),bar=(p,tall)=>{const l=order.map(s=>`${s}: ${LABEL[stageSt(p,s)].toLowerCase()}`);return`<span class="ci-stagebar ${tall?'ci-tall':''}" ${tall?'tabindex="0"':''} role="img" aria-label="${l.join(', ')}" data-tip="${l.join('\n')}">${order.map(s=>`<i class="ci-seg ci-s-${stageSt(p,s)}"></i>`).join('')}</span>`};
+function job(p,n,s){const st=p.jobs[n],sub={success:dur(T[n]),failed:`failed · ${dur(T[n])}`,running:`running · ${dur(Math.max(4,(p.so||0)-353))}`,pending:'waiting for a runner',created:`waits for ${order[order.indexOf(s)-1]}`,manual:'manual',skipped:'skipped',canceled:'canceled'}[st],
+ act=st=='manual'?['play','play','ci-play ci-always']:/running|pending/.test(st)?['cancel','x','']:/failed|canceled|success/.test(st)?['retry','retry',st=='failed'?'ci-always':'']:null;
+ return`<div class="ci-job ci-s-${st} ${S.open==n?'ci-open':''}" role="button" tabindex="0" data-a="job" data-v="${n}" title="${n}: ${LABEL[st]}">${ico(st,'lg')}<div class="ci-job-text"><span class="ci-job-name">${n}</span><span class="ci-job-sub">${sub}</span></div>${act?`<button class="ci-job-act ${act[2]}" data-a="${act[0]}" data-v="${n}" title="${act[0][0].toUpperCase()+act[0].slice(1)} ${n}" aria-label="${act[0]} ${n}">${gy(act[1])}</button>`:''}</div>`}
+function pipeline(p){const run=p.st=='running',bad=Object.keys(T).filter(n=>p.jobs[n]=='failed');
+ return`<section class="ci-dhead ci-s-${p.st}"><div class="ci-dhead-main"><div class="ci-dhead-line">${pill(p.st)}<span class="ci-sha">${p.sha}</span></div><h1>${esc(p.title)}</h1><div class="ci-dhead-facts"><span class="ci-fact"><span class="ci-av ci-me">AR</span><b>You</b> ${p.hand?'started':'pushed'} it ${p.when}</span>${run?`<span class="ci-fact">${gy('clock')}<b class="ci-num">${dur(p.so)}</b> so far</span><span class="ci-fact">${bar(p,1)}${order.filter(s=>stageSt(p,s)=='success').length} of ${order.length} stages done, about ${p.left}m left</span>`:p.d?`<span class="ci-fact">${gy('clock')}took <b class="ci-num">${dur(p.d)}</b></span>`:''}${p.behind?`<span class="ci-fact">${p.behind>1?`${p.behind} newer commits aren’t`:'1 newer commit isn’t'} pushed. <button class="lk" data-a="git">Go to Git</button></span>`:''}</div></div>
+ <div class="ci-actions">${bad.length?`<button class="button" data-a="retry-all" title="Run the failed jobs again">${gy('retry')}Retry failed</button>`:p.st=='canceled'?`<button class="button" data-a="retry-all">${gy('retry')}Retry</button>`:''}${run?`<button class="button ${S.watch?'ci-on':''}" data-a="watch" title="Get a Mac notification when it ends">${S.watch?'Watching':'Watch'}</button><button class="button ci-danger" data-a="cancel-all">${gy('x')}Cancel</button>`:''}${gl('#'+p.id,'pipeline #'+p.id)}</div></section>
+ ${bad.length?`<div class="ci-callout ci-s-failed">${ico('failed','lg')}<div class="ci-callout-text"><b>${bad[0]} failed</b> after ${dur(T[bad[0]])}<span class="muted">${esc(p.why)}</span></div><button class="button" data-a="job" data-v="${bad[0]}">Show the log</button>${Gloop.arm('fix',{key:`pipe-${p.id}-${bad[0]}`,attrs:`data-a="claude" data-v="${bad[0]}"`,about:bad[0]+' failed',line:`Finds out why ${bad[0]} failed and changes the code on this Mac. You commit it.`})}</div>`:''}
+ <section class="ci-graph-card"><div class="ci-graph">${order.map(s=>{const st=stageSt(p,s);return`<div class="ci-stage"><div class="ci-stage-head" style="${st=='failed'?'color:#ff7b72':/success|running/.test(st)?'':'color:var(--muted)'}">${ico(st,'sm')}${s}</div><div class="ci-jobs">${STAGES[s].map(n=>job(p,n,s)).join('')}</div></div>`}).join('')}</div></section>`}
+function row(p){return`<div class="ci-row ci-s-${p.st}" role="button" tabindex="0" data-a="one" data-v="${p.id}">${ico(p.st,'lg')}<div class="ci-row-main"><span class="ci-row-title" title="${esc(p.title)}">${esc(p.title)}</span><div class="ci-meta"><span class="ci-num">#${p.id}</span><span class="ci-sha">${p.sha}</span>${p.why?`<span class="ci-row-why el">${esc(p.why)}</span>`:''}</div></div><div class="ci-row-stages">${bar(p)}</div><div class="ci-who"><span class="ci-av ci-me">AR</span><span>You</span></div><div class="ci-dur">${dur(p.d)||'—'}</div><div class="ci-when">${p.when}</div></div>`}
+const vars='<p style="margin:12px 0 4px">Variables, if it needs any</p><div class="ci-var" style="grid-template-columns:1fr 1.4fr"><input type="text" placeholder="NAME" aria-label="Name"><input type="text" placeholder="value" aria-label="Value"></div>';
+function dlg(){if(!S.dlg)return'';const h=S.dlg=='run'?`<h2>Run a pipeline</h2><p>On this branch, as it is on GitLab: <span class="mono" style="overflow-wrap:anywhere">${TK?.branch||'355-fall-back-to-the-artifact-service-url-when-a-cloudflare-download-or-cover-fails'}</span></p>${vars}<div class="acts"><button class="button" data-a="no">Cancel</button><button class="button primary" data-a="run-go">Run pipeline</button></div>`:`<h2>Run deploy-staging?</h2><p>This puts the branch’s build on staging, where others use it.</p>${vars}<div class="acts"><button class="button" data-a="no">Cancel</button><button class="button primary" data-a="play-go">Run job</button></div>`;return`<div id="dim"><div class="dlg" role="dialog" aria-modal="true">${h}</div></div>`}
+/* With the frame: what is true now, how tall this is, and the keys this has no use for */
+const told={};function frame(k,m){const j=JSON.stringify(m);if(parent!==window&&told[k]!==j){told[k]=j;parent.postMessage({wb:k,...m},'*')}}
+addEventListener('keydown',e=>{if(parent===window||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.key.length!==1||/ /.test(e.key)||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||document.querySelector('.dlg'))return;e.preventDefault();parent.postMessage({wb:'key',key:e.key},'*')});
+const tellState=()=>{const r=S.runs[0];if(r)frame('state',{pipelines:{st:r.st,jobs:Object.keys(T).map(n=>r.jobs[n]),bad:Object.keys(T).find(n=>r.jobs[n]=='failed')}})},fit=()=>{const c=$('.ci-wrap');if(c?.offsetHeight)frame('size',{height:c.offsetHeight})};addEventListener('resize',fit);
+function draw(){tellState();paint();fit()}
+function paint(){const a=document.activeElement?.dataset,y=$('#page').scrollTop,key=S.one||0,one=S.runs.some(r=>r.id==S.one);let h;const runB=`<button class="button" data-a="run"><svg class="ci-k" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>Run pipeline</button>`;
+ if(!S.runs.length)h=`<div class="ci-calm" style="margin-top:40px"><p><b>No pipeline yet</b></p><p>One starts when you push the branch.</p><p style="margin-top:14px;display:flex;gap:8px;justify-content:center"><button class="button" data-a="git">Go to Git</button></p></div>`;
+ else if(one)h=`<div class="ci-crumb"><button data-a="back">${gy('chev')}This branch’s pipelines</button></div>${pipeline(cur())}`;
+ else{let day='';h=`<div class="ci-h"><b>Latest pipeline</b><div class="spacer"></div>${runB}</div>${pipeline(S.runs[0])}${S.runs[1]?'<div class="ci-h" style="margin-top:10px"><b>Earlier on this branch</b></div>':''}<div class="ci-list" ${S.runs[1]?'':'hidden style="display:none"'}>${S.runs.slice(1).map(p=>{const d=p.day!=day?`<div class="ci-day">${day=p.day}</div>`:'';return d+row(p)}).join('')}</div>`}
+ $('#page').innerHTML=`<div class="ci-wrap">${h}</div>`;$('#over').innerHTML=dlg();$('#page').scrollTop=draw.key==key?y:0;draw.key=key;if(S.dlg)$('.dlg button.primary').focus();else if(a?.a)$(`[data-a="${a.a}"]${a.v?`[data-v="${a.v}"]`:''}`)?.focus({preventScroll:true})}
+const later=(ms,f)=>{const s=S;setTimeout(()=>{if(S==s){f();draw()}},ms)},settle=p=>{const j=Object.values(p.jobs);p.st=j.includes('failed')?'failed':j.some(x=>/running|pending/.test(x))?'running':j.includes('canceled')?'canceled':'success'};
+const go1=p=>{p.st='running';p.so=p.so||357;p.left=3};
+const A={gl:v=>toast(`Opens ${v} on GitLab`),git:()=>post({wb:'tab',tab:'git'}),one:v=>{S.one=+v},back:()=>{S.one=null},run:()=>{S.dlg='run'},play:()=>{S.dlg='play'},no:()=>{S.dlg=null},watch:()=>{S.watch=!S.watch;toast(S.watch?'You’ll get a Mac notification when it ends':'Stopped watching')},
+ job:v=>{const p=cur(),s=p.jobs[v];if(/created|skipped/.test(s))return toast(`${v} hasn’t run, so it has no log`);S.open=v;S.logOf=p;post({wb:'drawer',src:`panel-job-log.html#${v}${s=='failed'&&v=='macos-staging'?'':'/'+s}`})},
+ claude:v=>post({wb:'say',text:v=='macos-staging'?SAY:`The pipeline job \`${v}\` failed on this branch, pipeline ${cur().id}. Find out why, and fix it if the cause is in this branch.`}),
+ retry:v=>{const p=cur();p.jobs[v]='running';go1(p);toast(`Retrying ${v}`)},'retry-all':()=>{const p=cur();for(const n in p.jobs)if(/failed|canceled/.test(p.jobs[n]))p.jobs[n]='running';go1(p);toast('Retrying')},
+ cancel:v=>{const p=cur();p.jobs[v]='canceled';settle(p);toast(`Cancelled ${v}`)},'cancel-all':()=>{const p=cur();for(const n in p.jobs)if(/running|pending/.test(p.jobs[n]))p.jobs[n]='canceled';else if(/created/.test(p.jobs[n]))p.jobs[n]='skipped';p.st='canceled';p.d=p.so;toast('Cancelled')},
+ 'play-go':()=>{S.dlg=null;const p=cur();p.jobs['deploy-staging']='running';go1(p);Object.assign(p,{so:4,left:1});toast('Started deploy-staging');later(5000,()=>{p.jobs['deploy-staging']='success';settle(p)})},
+ 'run-go':()=>{S.dlg=null;S.one=null;start(S.runs[0].sha,S.runs[0].title,1);toast('Started. You’ll hear when it ends.')}};
+function start(sha,title,hand){const o=S.runs[0];if(o){o.day='Today';o.behind=0}const j=Object.fromEntries(Object.keys(T).map(n=>[n,'created']));for(const n of Object.values(STAGES)[0])j[n]='running';S.runs.unshift(P((o?.id||84752)+5,sha,title,'just now','running',j,{so:4,left:14,hand}))}
+addEventListener('message',e=>{const m=e.data;if(e.source!==parent||m?.wb!=='state')return;const p=m.pipelines?.push;if(p)start(p.sha,p.title);if('ahead'in m&&S.runs[0])S.runs[0].behind=m.ahead;if(m.job){const r=S.logOf||S.runs[0];r.jobs[m.job.n]=m.job.st;if(m.job.st=='running')go1(r);else settle(r)}draw()});
+function act(t){A[t.dataset.a](t.dataset.v);draw()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;e.preventDefault();act(t)});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){if(S.dlg){S.dlg=null;draw()}else if(S.one){S.one=null;draw()}else post({wb:'close'})}if((e.key=='Enter'||e.key==' ')&&e.target.getAttribute('role')=='button'){e.preventDefault();act(e.target)}});
+/* What each chip stands for, on hover and on focus */
+const tipEl=document.body.appendChild(Object.assign(document.createElement('div'),{id:'tip'})),tip=e=>{const t=e.target.closest?.('[data-tip]')||e.type=='focusin'&&e.target.matches(':focus-visible')&&e.target.querySelector('[data-tip]');if(!t)return tipEl.textContent='';tipEl.textContent=t.dataset.tip;const r=t.getBoundingClientRect();tipEl.style.left=Math.max(6,Math.min(r.left,innerWidth-tipEl.offsetWidth-6))+'px';tipEl.style.top=(r.bottom+7+tipEl.offsetHeight>innerHeight?r.top-7-tipEl.offsetHeight:r.bottom+7)+'px'};
+for(const k of['mouseover','focusin'])document.addEventListener(k,tip);for(const k of['focusout','click'])document.addEventListener(k,()=>tipEl.textContent='');document.addEventListener('scroll',()=>tipEl.textContent='',true);
+addEventListener('hashchange',go);function go(){S=TK?other():(SC[location.hash.slice(1)]||SC.failed)();draw()}go();
+</script></body></html>
