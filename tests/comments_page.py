@@ -12,7 +12,7 @@ sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 
 from tests.review_page import KEY, ReviewServer  # noqa: E402
 from tests.test_page import build_page_check  # noqa: E402
-from tests.ticket_page import BRANCH, LENA, ME, look, note  # noqa: E402
+from tests.ticket_page import BRANCH, LENA, ME, look, merge_request, note  # noqa: E402
 
 TOM = {'id': 3, 'username': 'tom', 'name': 'Tom Baker'}
 
@@ -38,7 +38,7 @@ class CommentServer(ReviewServer):
         commit = lambda name: subprocess.run(['git', '-C', self.clone, 'rev-parse', name], check=True, capture_output=True, text=True).stdout.strip()
         refs = {'base_sha': commit('origin/develop'), 'start_sha': commit('origin/develop'), 'head_sha': commit(f'origin/{BRANCH}')}
         with open(self.answers_file, 'w', encoding='utf-8') as file:
-            json.dump([{'match': r'-X GET projects/\d+/merge_requests/177$', 'out': {'iid': 177, 'diff_refs': refs}}, *answers], file)
+            json.dump([{'match': r'-X GET projects/\d+/merge_requests/177$', 'out': {**merge_request(177, 355, 'opened', BRANCH), 'diff_refs': refs}}, *answers], file)
 
     def gitlab(self, **change):
         """GitLab's side: { threads, writes, down }, changed or only read."""

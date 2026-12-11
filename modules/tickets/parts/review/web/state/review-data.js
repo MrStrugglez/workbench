@@ -1,7 +1,7 @@
 // What the server knows of a ticket's diff and review, one desk per ticket: WB.reviewPage.desk(key), kept while the page is open.
 //   all, uncommitted (the diff at those levels), review (your marks and private comments), threads (GitLab's), print (a cheap
 //   fingerprint, asked every few seconds while the diff is on screen: when it changed, the diff is read again)
-//   inTurn(task) (for whatever changes your review)
+//   inTurn(task) (for whatever changes your review), reply(id) (one of Claude's replies' changes)
 //   files (the branch's, in the tree's order), hasChanges
 // A file that's the same in a new answer stays the same object, so only what changed is drawn again.
 
@@ -34,12 +34,13 @@
     };
   }
 
-  function changes(key, level) {
+  // reply: one of Claude's replies (its id), for the level 'reply'.
+  function changes(key, level, reply = null) {
     const share = sharer((file) => file.path);
-    return WB.resource(`review-page ${level} ${key}`, {
+    return WB.resource(`review-page ${level}${reply ? `-${reply}` : ''} ${key}`, {
       fresh: Infinity, // `print` says when it's out of date.
       load: async (abort) => {
-        const answer = await WB.api(`/api/changes?${query(key)}&level=${level}`, undefined, { signal: abort });
+        const answer = await WB.api(`/api/changes?${query(key)}&level=${level}${reply ? `&reply=${reply}` : ''}`, undefined, { signal: abort });
         return { ...answer, files: R.tree.order(share(answer.files)) };
       },
     });
@@ -47,6 +48,11 @@
 
   function makeDesk(key) {
     const desk = { key, ids: ids(key), all: changes(key, 'all'), uncommitted: changes(key, 'uncommitted') };
+    const replies = new Map();
+    desk.reply = (id) => {
+      if (!replies.has(id)) replies.set(id, changes(key, 'reply', id));
+      return replies.get(id);
+    };
     desk.review = WB.resource(`review-page review ${key}`, { url: `/api/review?${query(key)}` });
     desk.threads = WB.resource(`review-page threads ${key}`, { url: `/api/mr-threads?${query(key)}`, fresh: THREADS_FRESH_MS });
     desk.print = WB.resource(`review-page print ${key}`, {

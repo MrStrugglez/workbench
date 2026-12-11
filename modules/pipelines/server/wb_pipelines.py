@@ -7,12 +7,14 @@ handed back for a general chat when no ticket of yours has that branch."""
 import copy
 import os
 import threading
+import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
 import wb_ci_ask
 import wb_ci_gitlab as ci
 import wb_ci_log
+import wb_ci_ticket
 import wb_ci_watch
 import wb_gitlab
 from wb_ci_gitlab import number, project_path
@@ -21,26 +23,30 @@ from wb_shared import Conflict
 
 DONE = ('success', 'failed', 'canceled', 'skipped')
 KEPT = 60
+FINAL_FOR_SECONDS = 60
 
 
 class Kept:
     """The newest KEPT answers about things that are over (a finished pipeline, a finished job): they can't change, so
-    looking at one again doesn't ask GitLab again. forget() drops one that's run again."""
+    looking at one again doesn't ask GitLab again. forget() drops one that's run again. `longest`: seconds an answer is
+    used for (a finished pipeline can still be retried from GitLab, rule 5)."""
 
-    def __init__(self):
+    def __init__(self, longest=None):
         self.items = OrderedDict()
         self.lock = threading.Lock()
+        self.longest = longest
 
     def get(self, key):
         with self.lock:
             found = self.items.get(key)
-            if found is not None:
-                self.items.move_to_end(key)
-            return copy.deepcopy(found)
+            if found is None or (self.longest and time.time() - found[0] > self.longest):
+                return None
+            self.items.move_to_end(key)
+            return copy.deepcopy(found[1])
 
     def keep(self, key, value):
         with self.lock:
-            self.items[key] = copy.deepcopy(value)
+            self.items[key] = (time.time(), copy.deepcopy(value))
             self.items.move_to_end(key)
             while len(self.items) > KEPT:
                 self.items.popitem(last=False)
@@ -55,7 +61,8 @@ class Pipelines:
     def __init__(self, app):
         self.app = app
         self.logs = wb_ci_log.Logs(ci.trace)
-        self.pipelines, self.jobs = Kept(), Kept()
+        self.pipelines, self.jobs = Kept(FINAL_FOR_SECONDS), Kept()
+        self.ticket = wb_ci_ticket.TicketPipelines(self)
         self.watches = wb_ci_watch.Watches(os.path.join(app.data, 'modules', 'pipelines'), newest_on, ci.status_of)
 
     def projects(self):
@@ -103,26 +110,23 @@ class Pipelines:
         return found
 
     def branch(self, query):
-        """A branch's pipelines (its MR's too), newest first, and the newest one in full."""
+        """A branch's pipelines and its merge request's, newest first, and the newest one in full (wb_ci_ticket)."""
         path, ref = project_path(query.get('project')), query.get('ref') or ''
         if not ref:
             raise ValueError('Bad branch.')
-        mr = query.get('mr')
-        refs = [ref] + ([f'refs/merge-requests/{number(mr)}/head'] if mr else [])
+        mr = number(query['mr']) if query.get('mr') else None
         picked = number(query['id']) if query.get('id') else None
-        with ThreadPoolExecutor(len(refs) + 1) as pool:
-            early = pool.submit(self.detail, path, picked) if picked else None
-            runs = sorted((p for found in pool.map(lambda r: ci.for_ref(path, r), refs) for p in found),
-                          key=lambda p: p['id'], reverse=True)[:12]
-            wanted = picked or (runs[0]['id'] if runs else None)
-            shown = early.result() if early else (self.detail(path, wanted) if wanted else None)
-        return {'runs': runs, 'shown': shown}
+        return {**self.ticket.branch(path, ref, mr, (query.get('target') or '').strip(), picked), 'me': my_username()}
+
+    def why(self, query):
+        """Why an earlier pipeline failed, in one line."""
+        return self.ticket.why(project_path(query.get('project')), number(query.get('id')))
 
     def job(self, query):
         path, job_id = project_path(query.get('project')), number(query.get('id'))
         kept = self.jobs.get((path, job_id))
         if kept is not None:
-            return kept
+            return self.with_about(path, kept)
         job = ci.job(path, job_id)
         tests = []
         if job['status'] == 'failed' and job.get('pipelineId'):
@@ -133,7 +137,13 @@ class Pipelines:
         found = {'job': job, 'tests': tests, 'artifactsUrl': ci.artifacts_url(path, job['id']) if job['artifacts'] else None}
         if job['status'] in DONE:
             self.jobs.keep((path, job_id), found)
-        return found
+        return self.with_about(path, found)
+
+    def with_about(self, path, found):
+        """Whether the job deploys and why it failed are added each time, never kept with the job: whether it deploys may
+        not have been known when it was asked."""
+        job = dict(found['job'])
+        return {**found, 'job': job, **self.ticket.about_job(path, job, found['tests'])}
 
     def log(self, query):
         path, job_id = project_path(query.get('project')), number(query.get('id'))
@@ -150,12 +160,12 @@ class Pipelines:
     def act(self, body):
         path, item_id = project_path(body.get('project')), number(body.get('id'))
         ci.act(path, body.get('kind'), item_id, body.get('action'), body.get('variables'))
-        if body.get('kind') == 'job':
-            self.logs.forget(path, item_id)
-            self.jobs.forget(lambda key: key == (path, item_id))
-            self.pipelines.forget(lambda key: key[0] == path)
-        else:
-            self.pipelines.forget(lambda key: key == (path, item_id))
+        # A retry or cancel changes other jobs too (the skipped ones after it start again, under the same ids): nothing
+        # of the project's kept is trusted after it.
+        self.logs.forget_project(path)
+        self.jobs.forget(lambda key: key[0] == path)
+        self.pipelines.forget(lambda key: key[0] == path)
+        self.ticket.forget(path)
         return {'ok': True}
 
     def run(self, body):
@@ -190,7 +200,7 @@ class Pipelines:
         what = body.get('what') if body.get('what') in ('test', 'error', 'job') else 'job'
         log = '' if what == 'test' else wb_ci_log.excerpt(self.logs.text(path, job_id, job['status'] in DONE),
                                                           body.get('line') if what == 'error' else '')
-        text = wb_ci_ask.message(job, path, what, body.get('test'), log)
+        text = wb_ci_ask.message(job, path, what, body.get('test'), log, hands_off=bool(body.get('handsOff')))
         chat = self.ticket_chat(path, job.get('ref'), body.get('chatId'))
         if not chat:
             return {'text': text}
@@ -269,6 +279,7 @@ def routes(app):
         'GET /api/pipelines/job': pipelines.job,
         'GET /api/pipelines/log': pipelines.log,
         'GET /api/pipelines/failed': pipelines.failed,
+        'GET /api/pipelines/why': pipelines.why,
         'POST /api/pipelines/act': pipelines.act,
         'POST /api/pipelines/ask': pipelines.ask,
     }

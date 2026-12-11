@@ -6,6 +6,7 @@ import unittest
 import wb_next_step
 import wb_ticket_list
 import wb_ticket_state
+from wb_merge_checks import stops
 from wb_ticket_branch import own_merge_requests, seconds
 
 ME = 'me'
@@ -40,7 +41,7 @@ def mr(*reviewers, iid=177, branch='355-fix', state='opened', author=YOU, descri
             'mergedAt': MERGED_AT if state == 'merged' else None, 'author': author, 'people': [author['username']], 'draft': False,
             'mergeStatus': status, 'conflicts': False, 'needsRebase': False, 'autoMerge': False, 'pipeline': None, 'pushedAt': None, 'details': True,
             'reviewers': list(reviewers), 'approvedBy': [{key: each[key] for key in ('username', 'name', 'bot')} for each in reviewers if each['approved']],
-            'threads': [], **more}
+            'threads': [], 'stops': stops(None, status, more.get('pipeline'), 1), **more}
 
 
 def branch(name='355-fix', out=True, at=0):

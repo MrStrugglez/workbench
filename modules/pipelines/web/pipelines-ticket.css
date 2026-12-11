@@ -1,0 +1,50 @@
+/* The ticket's Pipelines screen and its job log (ui/ci-*.js). The cards, graph and rows are pipelines.css's. */
+.cis { display: flex; flex-direction: column; gap: 14px; max-width: 1240px; padding: 14px 20px 40px; }
+.cis-body { display: flex; flex-direction: column; gap: 14px; }
+.cis-body.cis-stale .ci-dhead, .cis-body.cis-stale .ci-callout, .cis-body.cis-stale .ci-graph-card, .cis-body.cis-stale .ci-list { opacity: 0.6; }
+.cis-top { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.cis-top h2, .cie-h { margin: 0; font-size: 15px; font-weight: 650; }
+.cis-top .cis-run { margin-left: auto; }
+.cie-h { margin-top: 10px; }
+.cis-calm { padding: 28px 4px; color: var(--muted); }
+.cis-calm p { margin: 0 0 12px; font-size: 14px; }
+.cis-calm-acts { display: flex; gap: 8px; }
+.cis-crumb .link-button { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.cis-crumb .link-button:hover { color: var(--accent); }
+.cis-crumb svg.icon { width: 14px; height: 14px; }
+.cih-head .ci-actions { align-self: flex-start; align-items: center; }
+.cig-card .ci-graph { --gap: 34px; --stub: 14px; padding: 16px 18px 20px; }
+.cig-card .ci-stage { flex: 1 1 0; min-width: 150px; max-width: 230px; }
+.cih-head .ci-fact .link-button { font-size: 12.5px; }
+.cih-progress { gap: 8px; }
+.cih-progress .chips { width: 110px; flex: none; }
+.cig-job { height: auto; min-height: var(--job-h); padding-top: 7px; padding-bottom: 7px; }
+.cig-job .ci-job-name { white-space: normal; overflow-wrap: anywhere; }
+/* Its time is never cut: at 1280 a running job's line wraps under its name instead */
+.cig-job .ci-job-sub { white-space: normal; overflow: visible; }
+.cih-failed .ci-callout-text .muted { white-space: normal; overflow-wrap: anywhere; }
+.cig-job { cursor: pointer; }
+.cig-job:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ci-job-act.cig-play, .ci-job-act.cig-retry { border-color: transparent; background: var(--ch-gitlab); color: var(--on-fill); }
+.ci-job-act.cig-play { border-radius: 50%; }
+.ci-job-act.cig-play svg { fill: currentColor; stroke: none; }
+.ci-job-act.cig-cancel { color: var(--ch-gitlab); border-color: color-mix(in srgb, var(--ch-gitlab) 55%, var(--border)); }
+.ci-job-act:disabled { opacity: 0.45; cursor: default; }
+.cie-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ci-row .ci-meta { flex-wrap: wrap; white-space: normal; }
+.cie-row .ci-row-why { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cia-ref { overflow-wrap: anywhere; }
+
+.cil { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.cil-head { display: flex; align-items: flex-start; gap: 14px; padding: 16px 16px 12px; box-shadow: inset 0 3px 0 var(--st, var(--border)); }
+.cil-title { flex: 1; min-width: 0; }
+.cil-title h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 2px 0 4px; font: 700 16px var(--mono); }
+.cil-name { overflow-wrap: anywhere; }
+.cil-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 12.5px; }
+.cil-facts b { color: var(--text); font-weight: 600; }
+.cil-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.cil-error { display: flex; align-items: center; gap: 12px; margin: 0 16px 12px; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--bad) 12%, var(--bg)); }
+.cil-error > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cil-error b { color: var(--bad); font-size: 13px; }
+.cil-error code { font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cie-row { grid-template-columns: 22px minmax(0, 1fr) 120px 110px 64px 96px; }

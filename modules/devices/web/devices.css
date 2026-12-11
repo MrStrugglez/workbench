@@ -1,0 +1,88 @@
+/* Devices: the picker on the Run screen and the panel behind the phone in the bar (docs/ticket-revamp/mockup/panel-run.html). */
+
+.dv-picker { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; }
+.dv-tools { display: flex; gap: 8px; align-items: center; padding: 14px 20px 8px; min-width: 0; }
+.dv-seg { border-radius: 8px; background: var(--bg-soft); padding: 2px; }
+.dv-seg button { height: 26px; padding: 0 11px; border-radius: 6px; background: none; color: var(--muted); border: 0; }
+.dv-seg button + button { border-left: 0; }
+.dv-seg button:hover { color: var(--text); }
+.dv-seg button.on { background: var(--bg-strong); color: var(--text); font-weight: 600; }
+.dv-find { flex: 1 1 120px; min-width: 0; position: relative; }
+.dv-find svg.icon { position: absolute; left: 9px; top: 9px; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
+.dv-find input { width: 100%; height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--text); padding: 0 10px 0 31px; font: inherit; }
+.dv-find input::placeholder { color: var(--muted); opacity: 1; }
+.dv-find input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dv-list { overflow-y: auto; overscroll-behavior: contain; padding: 2px 12px 16px; min-height: 0; }
+.dv-head { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 12px 8px 5px; min-height: 38px; }
+.dv-section:first-child .dv-head { padding-top: 6px; min-height: 32px; }
+
+.dv-row { display: flex; align-items: center; border-radius: 9px; border: 1px solid transparent; min-width: 0; padding-right: 5px; }
+.dv-row:hover { background: var(--bg-soft); }
+.dv-row.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.dv-main { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  padding: 0 8px 0 10px; min-height: 52px; border-radius: 9px; }
+button.dv-main { cursor: pointer; }
+.dv-row.is-small .dv-main { min-height: 36px; gap: 9px; }
+.dv-row.is-small .dv-name b { font-weight: 500; }
+.dv-glyph { width: 32px; height: 32px; border-radius: 8px; background: var(--bg-strong); display: grid; place-items: center; color: var(--muted); position: relative; flex: none; }
+.dv-glyph svg.icon { width: 18px; height: 18px; }
+.dv-glyph.is-up { color: var(--text); }
+.dv-glyph.is-up::after, .dv-glyph.is-asks::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--ok); border: 2px solid var(--bg); }
+.dv-glyph.is-asks::after { background: var(--warn); }
+.dv-name { flex: 1 1 0; min-width: 0; line-height: 1.35; }
+.dv-name b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.dv-name > span { display: block; font-size: 12.5px; color: var(--muted); }
+.dv-word { font-size: 12.5px; white-space: nowrap; display: inline-flex; gap: 7px; align-items: center; color: var(--muted); }
+.dv-word.is-ok { color: var(--ok); }
+.dv-word.is-warn { color: var(--warn); }
+.dv-word .spinner { width: 12px; height: 12px; }
+.dv-more { width: 28px; min-width: 28px; height: 28px; color: var(--muted); }
+.dv-more-space { width: 28px; flex: none; }
+.dv-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; align-items: start; }
+.dv-versions { margin-left: auto; display: flex; gap: 2px; align-items: center; font-weight: 500; }
+.dv-versions > span { padding: 0 6px; }
+.dv-versions button { border: 0; background: none; border-radius: 6px; height: 25px; padding: 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 500; cursor: pointer; }
+.dv-versions button:hover { color: var(--text); }
+.dv-versions button.on { background: var(--bg-strong); color: var(--text); font-weight: 600; }
+.dv-more-row { display: flex; gap: 8px; padding: 14px 8px 0; flex-wrap: wrap; }
+.dv-note { margin: 10px 8px 4px; font-size: 13px; color: var(--muted); }
+.dv-failed { color: var(--warn); }
+.dv-bad { color: var(--bad); font-size: 13px; margin: 8px 0 0; }
+.dv-warn { color: var(--warn); }
+
+.dv-none { max-width: 560px; margin: 30px auto 0; padding: 0 10px; }
+.dv-none h2 { font-size: 17px; margin: 0 0 4px; }
+.dv-none > p { color: var(--muted); margin: 0 0 16px; }
+.dv-way { display: flex; gap: 14px; align-items: center; border-top: 1px solid var(--border); padding: 15px 0; }
+.dv-way p { margin: 0; flex: 1; }
+.dv-way p span { display: block; color: var(--muted); font-size: 13px; }
+
+/* The phone in the bar, and its panel */
+.dv-phone { position: relative; width: auto; min-width: 32px; padding: 0 8px; gap: 5px; display: inline-flex; align-items: center; }
+.dv-count { color: var(--ok); font-weight: 600; font-size: 13px; }
+.dv-panel { position: fixed; z-index: 70; max-height: calc(100vh - 80px); border: 1px solid var(--border); border-radius: 13px; background: var(--bg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; text-align: left; }
+.dv-panel:focus { outline: none; }
+.dv-panel .dv-tools { padding: 12px 14px 6px; }
+.dv-panel .dv-list { padding: 2px 6px 10px; }
+.dv-row.is-panel .dv-main { gap: 12px; }
+.dv-user { display: block; font-size: 12.5px; color: var(--muted); }
+.dv-ticket { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 5px; padding: 0 6px; font: 600 12.5px/20px inherit; cursor: pointer; margin-right: 4px; }
+.dv-ticket:hover { text-decoration: underline; }
+.dv-stop { color: var(--bad); }
+.dv-camera { color: var(--muted); }
+
+/* A new one */
+.dv-new { display: flex; flex-direction: column; gap: 4px; min-width: 380px; }
+.dv-new label { display: block; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.dv-new label .form-control, .dv-new label select { display: block; width: 100%; margin-top: 4px; }
+.dv-new-kind { align-self: flex-start; }
+.dv-new-end { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+@media (max-width: 900px) {
+  .dv-tools { padding: 12px 14px 6px; }
+  .dv-list { padding: 2px 6px 12px; }
+  .dv-seg button { padding: 0 9px; }
+  .dv-main { min-height: 49px; }
+}

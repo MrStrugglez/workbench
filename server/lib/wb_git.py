@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 
 BLOB_ID = re.compile(r'^[0-9a-f]{40}$')
 HUNK_HEADER = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$')
@@ -28,16 +29,16 @@ class PushRejected(GitError):
     """origin's copy of the branch has commits this one doesn't, so a push would drop them."""
 
 
-def git(repo, *args, env=None, check=True, timeout=60):
+def git(repo, *args, env=None, check=True, timeout=60, input=None):
     full_env = dict(os.environ)
     full_env.update(env or {})
     full_env['GIT_OPTIONAL_LOCKS'] = '0'
     full_env['GIT_TERMINAL_PROMPT'] = '0'
     try:
         result = subprocess.run(
-            ['git', '-c', 'core.quotePath=false', *args],
+            ['git', '-c', 'core.quotePath=false', '-c', 'log.showSignature=false', *args],
             cwd=repo, env=full_env, capture_output=True, text=True, encoding='utf-8', errors='replace',
-            timeout=timeout, stdin=subprocess.DEVNULL,
+            timeout=timeout, **({'input': input} if input is not None else {'stdin': subprocess.DEVNULL}),
         )
     except subprocess.TimeoutExpired:
         raise GitError(f'git {args[0]} took too long')
@@ -186,18 +187,59 @@ def slug(title):
     return re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
 
 
-def working_tree(repo):
-    """The working tree (tracked, staged and untracked files, .gitignore respected) as a tree object, built in a
-    throwaway copy of the index so the real index is never touched."""
+_SHADOWS = {}
+_SHADOWS_LOCK = threading.Lock()
+
+
+def working_tree(repo, biggest=None, name='workbench-snapshot'):
+    """The working tree (tracked, staged and untracked files, .gitignore respected) as a tree object, the real index
+    never touched. It's built in a shadow index of ours in the git folder, kept between calls so git re-reads only what
+    changed (a copy made afresh would hash every untracked file again each time), and seeded again from the real index
+    when that changes. `biggest`: untracked files larger than that many bytes are left out. Unreadable files are skipped."""
     git_dir = git(repo, 'rev-parse', '--absolute-git-dir').strip()
-    with tempfile.TemporaryDirectory() as folder:
-        index = os.path.join(folder, 'index')
+    shadow = os.path.join(git_dir, f'{name}.index')
+    with _SHADOWS_LOCK:
+        lock = _SHADOWS.setdefault(shadow, threading.Lock())
+    with lock:
         real_index = os.path.join(git_dir, 'index')
-        if os.path.exists(real_index):
-            shutil.copyfile(real_index, index)
-        env = {'GIT_INDEX_FILE': index}
-        git(repo, 'add', '-A', env=env, timeout=120)
+        seed = str(os.stat(real_index).st_mtime_ns) if os.path.exists(real_index) else ''
+        seeded = shadow + '.seed'
+        if not os.path.exists(shadow) or _read(seeded) != seed:
+            if seed:
+                shutil.copyfile(real_index, shadow)
+            elif os.path.exists(shadow):
+                os.remove(shadow)
+            with open(seeded, 'w', encoding='utf-8') as file:
+                file.write(seed)
+        env = {'GIT_INDEX_FILE': shadow}
+        big = _big_untracked(repo, biggest) if biggest else []
+        spec = '\0'.join(['.', *(f':(exclude,literal){path}' for path in big)]) + '\0'
+        git(repo, 'add', '-A', '--ignore-errors', '--pathspec-from-file=-', '--pathspec-file-nul', env=env, timeout=120, input=spec, check=False)
+        if big:
+            git(repo, 'rm', '--cached', '-q', '--ignore-unmatch', '--pathspec-from-file=-', '--pathspec-file-nul', env=env,
+                input=''.join(f':(literal){path}\0' for path in big), check=False)
         return git(repo, 'write-tree', env=env).strip()
+
+
+def _read(path):
+    try:
+        with open(path, encoding='utf-8') as file:
+            return file.read()
+    except OSError:
+        return None
+
+
+def _big_untracked(repo, biggest):
+    """Untracked, not ignored files over `biggest` bytes (a dev database, a build), as paths in the repo."""
+    names = git(repo, 'ls-files', '--others', '--exclude-standard', '-z', timeout=120).split('\0')
+    big = []
+    for name in filter(None, names):
+        try:
+            if os.lstat(os.path.join(repo, name)).st_size > biggest:
+                big.append(name)
+        except OSError:
+            continue
+    return big
 
 
 def keep_tree(repo, tree, ref, message):
@@ -235,16 +277,6 @@ def merge_blob(repo, ours, base, theirs):
     except GitError:
         return None
     return out if BLOB_ID.match(out) else None
-
-
-def merge_tree(repo, ours, base, theirs):
-    """The commit or tree `ours` with the changes from `base` to `theirs` applied, as a tree id; None when they touch
-    the same lines."""
-    try:
-        out = git(repo, 'merge-tree', '--write-tree', f'--merge-base={base}', ours, theirs, timeout=120)
-    except GitError:
-        return None
-    return out.split('\n', 1)[0].strip() or None
 
 
 def empty_blob(repo):

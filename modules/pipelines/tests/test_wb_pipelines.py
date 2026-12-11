@@ -68,6 +68,13 @@ class StagesTest(unittest.TestCase):
         self.assertEqual([j['name'] for j in found[1]['jobs']], ['lint', 'unit'])
         self.assertEqual([s['status'] for s in found], ['success', 'failed', 'manual'])
 
+    def test_a_retried_job_keeps_its_stage_in_place(self):
+        # Review of phase 9, page 8: GitLab gives a retry a new, higher id; the old try comes too (include_retried).
+        found = ci.stages([job(1, 'compile', 'build', 'failed'), job(2, 'unit', 'test'), job(3, 'store', 'deploy', 'skipped'),
+                           job(9, 'compile', 'build', 'running')])
+        self.assertEqual([s['name'] for s in found], ['build', 'test', 'deploy'])
+        self.assertEqual([(j['id'], j['status']) for j in found[0]['jobs']], [(9, 'running')])
+
     def test_a_job_allowed_to_fail_doesnt_fail_its_stage(self):
         self.assertEqual(ci.stages([job(1, 'audit', 'test', 'failed', allow=True), job(2, 'unit', 'test')])[0]['status'], 'success')
 
@@ -188,7 +195,8 @@ class KeptTest(unittest.TestCase):
     def setUp(self):
         self.pipelines = wb_pipelines.Pipelines(AppStub(None))
         self.patches = [mock.patch.object(wb_pipelines, 'loaded_tickets', return_value=[]),
-                        mock.patch.object(ci, 'failing_tests', return_value={})]
+                        mock.patch.object(ci, 'failing_tests', return_value={}), mock.patch.object(ci, 'deploying', return_value=({}, set())),
+                        mock.patch.object(wb_pipelines, 'my_username', return_value='me')]
         for patch in self.patches:
             patch.start()
 
@@ -231,7 +239,7 @@ class KeptTest(unittest.TestCase):
 
     def test_the_branch_shows_the_picked_run(self):
         runs = [{'id': 7, 'status': 'success'}, {'id': 5, 'status': 'failed'}]
-        with mock.patch.object(ci, 'for_ref', return_value=runs), \
+        with mock.patch.object(ci, 'rows', return_value=runs), mock.patch.object(ci, 'deploying', return_value=({}, set())), \
                 mock.patch.object(ci, 'pipeline', return_value=self.detail('failed')) as asked:
             found = self.pipelines.branch({'project': 'group/api', 'ref': 'main', 'id': '5'})
         asked.assert_called_once_with('group/api', 5)

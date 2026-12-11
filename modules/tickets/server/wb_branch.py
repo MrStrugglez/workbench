@@ -6,6 +6,7 @@ pushed); one that would conflict is refused, since someone has to choose how to 
 import functools
 
 import wb_git
+import wb_git_turn
 from wb_shared import Conflict, ticket_ids
 
 
@@ -36,11 +37,12 @@ def merge_target(workspace):
     if now['conflicts'] is None or now['conflicts']:
         files = ', '.join(now['conflicts'] or []) or 'files git couldn\'t name'
         raise Conflict(f"Merging {now['targetRef']} in would conflict in {files}. Resolve it with Claude instead.")
-    try:
-        wb_git.git(folder, 'merge', '--no-edit', '--quiet', now['targetRef'], timeout=120)
-    except wb_git.GitError as error:
-        wb_git.git(folder, 'merge', '--abort', check=False)
-        raise Conflict(f"git couldn't merge {now['targetRef']} in, so nothing changed: {error}")
+    with wb_git_turn.turn(workspace['repo'], 'merge'):
+        try:
+            wb_git.git(folder, 'merge', '--no-edit', '--quiet', now['targetRef'], timeout=120)
+        except wb_git.GitError as error:
+            wb_git.git(folder, 'merge', '--abort', check=False)
+            raise Conflict(f"git couldn't merge {now['targetRef']} in, so nothing changed: {error}")
     return health(workspace, fetch=False)
 
 

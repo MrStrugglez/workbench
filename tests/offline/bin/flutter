@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Stands in for flutter in tests: `flutter run` prints what a real start prints, step by step, writes its pid file, answers hot reload
+(SIGUSR1) and hot restart (SIGUSR2), and ends on SIGTERM; `flutter devices --machine` finds nothing. What it does is set by files in the
+folder it runs in: .offline-flutter-fails (the build fails), .offline-reload-fails (a reload doesn't compile). $WORKBENCH_OFFLINE_FLUTTER_STEP:
+seconds between lines (0.2)."""
+
+import os
+import signal
+import sys
+import time
+
+STEP = float(os.environ.get('WORKBENCH_OFFLINE_FLUTTER_STEP', '0.2'))
+
+
+def say(*lines):
+    for line in lines:
+        print(line, flush=True)
+        time.sleep(STEP)
+
+
+def run(args):
+    target = args[args.index('-d') + 1] if '-d' in args else 'device'
+    mode = 'profile' if '--profile' in args else 'release' if '--release' in args else 'debug'
+    say(f'Launching lib/main.dart on {target} in {mode} mode...')
+    android = target.startswith('emulator-') or (target.isalnum() and target != 'macos')
+    say("Running Gradle task 'assembleDebug'..." if android else 'Building macOS application...' if target == 'macos' else 'Running Xcode build...')
+    if os.path.exists('.offline-flutter-fails'):
+        say("lib/features/artifact/data/artifact_remote_data_source.dart:41:18: Error: The getter 'fallbackWindow' isn't defined for the class 'ArtifactRemoteDataSourceImpl'.",
+            "FAILURE: Build failed with an exception.", '', '* What went wrong:', "Execution failed for task ':app:compileFlutterBuildDebug'.")
+        return 1
+    say('✓ Built build/app/outputs/flutter-apk/app-debug.apk')
+    if android:
+        say('Installing build/app/outputs/flutter-apk/app-debug.apk...')
+    say(f'Syncing files to device {target}...')
+    def reload(signum, frame):
+        if os.path.exists('.offline-reload-fails'):
+            say('Performing hot reload...', "lib/main.dart:3:1: Error: Expected ';' after this.", 'Try again after fixing the above error(s).')
+        elif signum == signal.SIGUSR1:
+            say('Performing hot reload...', 'Reloaded 3 of 912 libraries in 402ms (compile: 38 ms, reload: 171 ms, reassemble: 142 ms).')
+        else:
+            say('Performing hot restart...', 'Restarted application in 812ms.')
+
+    def end(signum, frame):
+        say('Application finished.')
+        sys.exit(0)
+
+    signal.signal(signal.SIGUSR1, reload)
+    signal.signal(signal.SIGUSR2, reload)
+    signal.signal(signal.SIGTERM, end)
+    if '--pid-file' in args and mode == 'debug':
+        with open(args[args.index('--pid-file') + 1], 'w', encoding='utf-8') as file:
+            file.write(str(os.getpid()))
+    say('', 'Flutter run key commands.', 'r Hot reload. 🔥🔥🔥', 'R Hot restart.', 'q Quit (terminate the application on the device).', '')
+    say('I/flutter ( 4242): [Startup] Environment: local', 'D/EGL_emulation( 4242): app_time_stats: avg=16.67ms', 'I/flutter ( 4242): [HTTP] GET /api/v1/library 200 in 184 ms',
+        'E/flutter ( 4242): [Artifact] Cloudflare download failed for Biology Grade 11')
+
+    while True:
+        time.sleep(1)
+
+
+if __name__ == '__main__':
+    words = sys.argv[1:]
+    words = [word for word in words if word != '--no-color']
+    if words[:1] == ['run']:
+        sys.exit(run(words[1:]))
+    if words[:1] == ['devices']:
+        print('[]')
+        sys.exit(0)
+    sys.exit(1)

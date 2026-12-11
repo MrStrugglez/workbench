@@ -272,3 +272,24 @@ Until answered, build what's in the last column.
 | | Question | Until then |
 |---|---|---|
 | 1 | Screenshots of the app on This Mac need macOS's Screen Recording permission for Workbench. Worth it? | no screenshots of This Mac (24) |
+
+## As built (phase 7)
+
+Checked on this Mac, reading only:
+
+- `xcrun devicectl list devices` lists simulators ("simulated") and real devices ("physical") together. A paired iPhone that isn't connected
+  shows as "unavailable": in `--json-output` it has `pairingState: paired`, `tunnelState: unavailable` and no `transportType`. So
+  `transportType` present means connected, and `pairingState` other than `paired` means it asks (Tap Trust). **No untrusted iPhone was
+  connected, so "Tap Trust on it" is built from devicectl's documented fields and untried.**
+- `adb` is in `~/Library/Android/sdk/platform-tools`, not on the PATH; Workbench uses the SDK's own tools. `adb devices -l`, `emulator
+  -list-avds` and `avdmanager list device` read as the tests show (`modules/devices/tests`).
+- Booting, shutting down, wiping, making and deleting emulators and simulators, Wi-Fi for phones and screenshots are built and tested only
+  against stand-ins (`tests/offline/devices/fake_devices.py`). **Untried on real devices.**
+
+Where it differs from the text above:
+
+- Usual devices are kept by the server (`data/modules/devices/usual.json`), so every window and browser agree; the old page's stars are
+  carried once from the browser (`POST /api/devices/carry`).
+- Under test (`WORKBENCH_OFFLINE`) the tools come only from `WORKBENCH_OFFLINE_XCRUN` and `WORKBENCH_OFFLINE_ANDROID_HOME`, and the clipboard is
+  a file (`WORKBENCH_OFFLINE_CLIPBOARD`), so no test ever lists, boots or photographs a real device or replaces your clipboard.
+- A device's buttons that touch it (Stop app, Start, the camera, a row's double press) do nothing for 650 ms after they appear or move.

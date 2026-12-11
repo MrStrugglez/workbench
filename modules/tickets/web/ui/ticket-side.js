@@ -106,5 +106,5 @@
       <div class="tt-field"><div class="tt-field-head"><b>Project</b></div><span class="small tt-project">${page.project}</span></div></aside>`;
   }
 
-  Object.assign(T.text, { Side, Face, FieldClash });
+  Object.assign(T.text, { Side, Face, Label, FieldClash });
 })();

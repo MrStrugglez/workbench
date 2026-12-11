@@ -6,6 +6,7 @@ nothing there is uncommitted. Tickets reach it as its service (opening and lendi
 import os
 
 import wb_git
+import wb_git_turn
 import wb_gitlab
 import wb_worktrees
 from wb_gitlab import GitLabError
@@ -42,7 +43,8 @@ class Worktrees:
             raise Conflict(f'{branch} is checked out in its worktree ({holder}). Use "Try it in my clone" to move it here.')
         self.app.require_quiet(repo, f"this clone ({wb_git.current_branch(repo) or 'a detached HEAD'})")
         fetch_for(repo, branch, base)
-        wb_git.switch_branch(repo, branch, base)
+        with wb_git_turn.turn(repo, 'switch'):
+            wb_git.switch_branch(repo, branch, base)
 
     def open(self, repo, iid, branch, base, fetch=True):
         """The ticket's worktree with the branch checked out: the one it has (checked out again if it was lent out), or
@@ -53,13 +55,15 @@ class Worktrees:
             if mine['branch'] not in (None, branch):
                 raise Conflict(f"{path} has {mine['branch']} checked out, not {branch}.")
             if mine['branch'] is None:
-                wb_worktrees.attach(path, branch)
+                with wb_git_turn.turn(repo, 'switch'):
+                    wb_worktrees.attach(path, branch)
             return path, False
         if os.path.exists(path):
             raise Conflict(f'{path} is in the way of the ticket\'s worktree: move or delete it first.')
         if fetch:
             fetch_for(repo, branch, base)
-        wb_worktrees.create(repo, path, branch, base)
+        with wb_git_turn.turn(repo, 'switch'):
+            wb_worktrees.create(repo, path, branch, base)
         self.repos().forget(worktrees_only=True)
         return path, True
 
@@ -68,6 +72,22 @@ class Worktrees:
         setup = self.app.config().get('worktreeSetup', {}).get(project, {})
         wb_worktrees.copy_setup_files(repo, path, setup.get('copy', []))
         wb_worktrees.start_setup(path, setup.get('setup'), then)
+
+    def copy_missing(self, repo, project, path):
+        """The gitignored files Settings copies into new worktrees, into an older one that lacks them; files already there stay (tasks.md, rule 35)."""
+        setup = self.app.config().get('worktreeSetup', {}).get(project, {})
+        return wb_worktrees.copy_setup_files(repo, path, setup.get('copy', []))
+
+    def setup_command(self, project):
+        return self.app.config().get('worktreeSetup', {}).get(project, {}).get('setup') or None
+
+    def setup_files(self, project, path):
+        """The gitignored files in a worktree that were copied in at setup, or would be."""
+        return wb_worktrees.setup_files(path, self.app.config().get('worktreeSetup', {}).get(project, {}).get('copy', []))
+
+    @staticmethod
+    def setup_log(path):
+        return wb_worktrees.setup_log(path)
 
     def open_for(self, workspace, iid, project):
         """Puts a ticket's branch (its workspace, from tickets) in its worktree: a new one, or back from the clone
@@ -96,10 +116,11 @@ class Worktrees:
 
     def lend(self, repo, path, branch):
         """Moves the branch from its worktree to the clone, remembering what the clone was on to go back to."""
-        self.app.require_quiet(path, 'its worktree')
-        self.app.require_quiet(repo, 'your clone')
-        self.remember_lent(repo, branch, wb_git.current_branch(repo))
-        wb_worktrees.lend(repo, path, branch)
+        self.app.require_quiet(path, 'its worktree', act='lend')
+        self.app.require_quiet(repo, 'your clone', act='lend')
+        with wb_git_turn.turn(repo, 'lend'):
+            self.remember_lent(repo, branch, wb_git.current_branch(repo))
+            wb_worktrees.lend(repo, path, branch)
 
     def remove(self, body):
         """Removes one of Workbench's worktrees (the branch stays): only when Claude isn't working there, nothing is
@@ -110,11 +131,12 @@ class Worktrees:
                      if any(w['path'] == path for w in wb_worktrees.listing(repo))), None)
         if not repo or not path.startswith(root + os.sep):
             raise NotFound("That isn't one of Workbench's worktrees.")
-        self.app.require_quiet(path, 'the worktree', untracked=True)
+        self.app.require_quiet(path, 'the worktree', untracked=True, act='remove')
         detached = next(w for w in wb_worktrees.listing(repo) if w['path'] == path)['branch'] is None
         if detached and not wb_git.git(path, 'branch', '--all', '--contains', 'HEAD', check=False).strip():
             raise Conflict('The worktree is on commits no branch has. Put them on a branch first, or they\'d be lost.')
-        wb_worktrees.remove(repo, path)
+        with wb_git_turn.turn(repo, 'remove'):
+            wb_worktrees.remove(repo, path)
         self.repos().forget(worktrees_only=True)
         return {'ok': True}
 

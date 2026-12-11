@@ -1,8 +1,6 @@
 """The device each ticket's app runs on, for My tickets (the ticket.facts slot)."""
 
-import os
-
-from wb_app_run import the_runner
+from wb_run_routes import the_runner
 
 
 class RunFacts:
@@ -12,15 +10,11 @@ class RunFacts:
         self.runner = runner
 
     def __call__(self, tickets):
-        run = self.runner.app_facts()
-        return {ticket['key']: {'running': device_of(run, ticket)} for ticket in tickets}
-
-
-def device_of(run, ticket):
-    """The device, when the app runs from the ticket's folder; '' when it doesn't."""
-    folder = ticket['workspace'].get('folder')
-    here = run.get('state') == 'running' and folder and os.path.realpath(folder) == os.path.realpath(run.get('folder') or '/')
-    return (run.get('deviceName') or run.get('device') or '') if here else ''
+        running = {}
+        for run in self.runner.runs.all():
+            if run.get('kind') == 'app' and run.get('state') == 'running' and run.get('ticket') not in running:
+                running[run['ticket']] = run.get('deviceName') or run.get('device') or ''
+        return {ticket['key']: {'running': running.get(ticket['key'], '')} for ticket in tickets}
 
 
 def fills(app):

@@ -105,7 +105,7 @@ class Chats:
 
 
 class FakeApp:
-    require_quiet, deliver, _load, _save = App.require_quiet, App.deliver, App._load, App._save
+    require_quiet, busy_in, working_in, deliver, _load, _save = App.require_quiet, App.busy_in, App.working_in, App.deliver, App._load, App._save
 
     def __init__(self, root, clone, chats):
         self.data, self.clone, self.chats, self.slots, self.settings = os.path.join(root, 'data'), clone, chats, Slots(), {}

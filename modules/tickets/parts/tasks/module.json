@@ -1,0 +1,22 @@
+{
+  "name": "tickets-tasks",
+  "title": "Tasks",
+  "about": "The Tasks screen on a ticket's page: finds and runs the folder's .vscode/tasks.json tasks where the ticket's branch is checked out, one at a time per folder, asking first before one that publishes, builds production, stops hot reload or another task; a log per step at the side with the error, its file and line and the code round it, and 💪 to hand a failure to the ticket's chat; and changing tasks as a pipeline of cards, saved so that only the edited characters of tasks.json change. Ticket chats run tasks through it too, never the ones it would ask about.",
+  "needs": [],
+  "fills": ["worktrees"],
+  "server": ["server/domain/wb_task_list.py", "server/domain/wb_task_asks.py", "server/domain/wb_task_words.py", "server/domain/wb_task_again.py", "server/domain/wb_task_changes.py",
+             "server/data/wb_jsonc_text.py", "server/data/wb_jsonc_edits.py", "server/data/wb_tasks_writing.py", "server/data/wb_task_files.py", "server/data/wb_task_runs.py",
+             "server/wb_tasks_model.py", "server/wb_tasks_place.py", "server/wb_tasks_job.py", "server/wb_tasks_runner.py", "server/wb_tasks_screen.py", "server/wb_tasks_hand.py",
+             "server/wb_tasks_agent.py", "server/wb_tasks_saving.py", "server/wb_tasks_routes.py"],
+  "scripts": ["web/domain/tasks-words.js", "web/domain/tasks-draft.js", "web/state/tasks-store.js", "web/state/tasks-editing.js",
+              "web/ui/tasks-parts.js", "web/ui/tasks-recent.js", "web/ui/tasks-list.js", "web/ui/tasks-change.js", "web/ui/tasks-cards.js", "web/ui/tasks-add.js",
+              "web/ui/tasks-detail.js", "web/ui/tasks-edit.js", "web/ui/tasks-save.js", "web/ui/task-log-step.js", "web/ui/task-log.js", "web/ui/tasks-screen.js", "web/ui/tasks-tab.js"],
+  "styles": ["web/tasks.css"],
+  "icons": "web/icons.svg",
+  "views": [],
+  "routes": ["GET /api/tasks/screen", "GET /api/tasks/runs", "GET /api/tasks/output", "GET /api/tasks/again", "POST /api/tasks/run", "POST /api/tasks/stop",
+             "POST /api/tasks/hand", "POST /api/tasks/open", "POST /api/tasks/preview", "POST /api/tasks/save", "POST /api/tasks/agent"],
+  "offers": [],
+  "data": ["modules/tickets-tasks"],
+  "config": []
+}

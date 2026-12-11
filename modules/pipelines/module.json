@@ -10,10 +10,13 @@
     "general"
   ],
   "server": [
+    "server/domain/wb_ci_rules.py",
+    "server/domain/wb_ci_error.py",
     "server/wb_ci_gitlab.py",
     "server/wb_ci_log.py",
     "server/wb_ci_ask.py",
     "server/wb_ci_watch.py",
+    "server/wb_ci_ticket.py",
     "server/wb_pipelines.py"
   ],
   "scripts": [
@@ -25,6 +28,13 @@
     "web/pipeline-graph.js",
     "web/pipeline-run.js",
     "web/pipeline-tab.js",
+    "web/state/ci-ticket.js",
+    "web/ui/ci-asks.js",
+    "web/ui/ci-graph.js",
+    "web/ui/ci-head.js",
+    "web/ui/ci-earlier.js",
+    "web/ui/ci-log.js",
+    "web/ui/ci-screen.js",
     "web/ui/pipeline-panel.js",
     "web/pipeline-health.js",
     "web/pipeline-list.js",
@@ -32,7 +42,8 @@
     "web/pipelines.js"
   ],
   "styles": [
-    "web/pipelines.css"
+    "web/pipelines.css",
+    "web/pipelines-ticket.css"
   ],
   "icons": "web/icons.svg",
   "views": [
@@ -56,6 +67,7 @@
     "GET /api/pipelines/job",
     "GET /api/pipelines/log",
     "GET /api/pipelines/failed",
+    "GET /api/pipelines/why",
     "GET /api/pipelines/watched",
     "POST /api/pipelines/run",
     "POST /api/pipelines/act",

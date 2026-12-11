@@ -35,7 +35,8 @@ STRIPPED_ENV_PREFIXES = ('CLAUDE_CODE_', 'CLAUDE_PLUGIN_', 'CLAUDECODE', 'CLAUDE
 GITLAB_TOOLS = ('Bash(glab:*)', 'Bash(/opt/homebrew/bin/glab:*)', 'Bash(/usr/local/bin/glab:*)', 'mcp__gitlab')
 GITLAB_TOKEN_ENV = ('GITLAB_TOKEN', 'GITLAB_ACCESS_TOKEN', 'GITLAB_PRIVATE_TOKEN', 'OAUTH_TOKEN', 'GLAB_')
 NO_GLAB_CONFIG = os.path.join(tempfile.gettempdir(), 'workbench-no-glab')
-ALWAYS_ASK_GITLAB = json.dumps({'permissions': {'ask': list(GITLAB_TOOLS)}})
+UNSIGNED = {'attribution': {'commit': '', 'pr': ''}, 'includeCoAuthoredBy': False}  # no chat puts its name under a commit or merge request
+ALWAYS_ASK_GITLAB = {'permissions': {'ask': list(GITLAB_TOOLS)}}
 GLAB_UNASKED = {'issue': {'view', 'list', 'show'}, 'repo': {'view'}, 'release': {'view', 'list'}, 'label': {'list'},
                 'ci': {'status', 'list', 'get', 'trace'}, 'auth': {'status'},
                 'mr': {'view', 'list', 'diff', 'show', 'create', 'new', 'update', 'checkout', 'rebase', 'close', 'reopen'}}
@@ -131,6 +132,9 @@ class Chat:
         self.live = None
         self.live_version = 0
         self.removed = False
+        self.turn_open = False
+        # Held while a reply's start or end is noted, so a turn's start never runs before the last one's end is done.
+        self.turn_lock = threading.Lock()
         self._load_events()
 
     # Fields
@@ -262,8 +266,7 @@ class Chat:
         kept_from_gitlab = gitlab == 'kept'
         if kept_from_gitlab:
             args += ['--disallowedTools', *GITLAB_TOOLS]
-        if gitlab in ('asks', 'mrs'):
-            args += ['--settings', ALWAYS_ASK_GITLAB]
+        args += ['--settings', json.dumps({**UNSIGNED, **(ALWAYS_ASK_GITLAB if gitlab in ('asks', 'mrs') else {})})]
         for plugin in wb_scopes.spec(wb_scopes.name_of(self.meta)).get('plugins', []):
             args += ['--plugin-dir', plugin]
         args += ['--resume', self.id] if self.meta.get('started') else ['--session-id', self.id]
@@ -311,6 +314,7 @@ class Chat:
         process.wait()
         with self.lock:
             if self.process is process:
+                self.turn_open = False
                 self._cancel_pending(list(self.pending))
                 self.set_live(None)
                 self.set_state('stopped')
@@ -338,6 +342,7 @@ class Chat:
             return
         if kind in ('stream_event', 'assistant'):
             # Claude can start a turn by itself (a background task finished), not only when you send.
+            self._turn_starts()
             self.set_state('working')
         if kind == 'system' and subtype == 'init':
             self.meta['model'] = message.get('model')
@@ -375,15 +380,27 @@ class Chat:
             return
         if kind == 'result':
             self.set_live(None)
-            self.emit('turn_end', isError=bool(message.get('is_error')), durationMs=message.get('duration_ms'),
-                      costUsd=message.get('total_cost_usd'))
+            self.turn_open = False
+            self.turn_lock.acquire()
+            ended = self.emit('turn_end', isError=bool(message.get('is_error')), durationMs=message.get('duration_ms'),
+                              costUsd=message.get('total_cost_usd'))
             self.set_state('idle')
+            # What the reply changed is noted off this thread: Claude's output keeps being read meanwhile.
+            threading.Thread(target=self._turn_ends, args=(ended['seq'],), daemon=True).start()
 
     # Actions
 
     def send(self, text, source='you', images=(), blocks=(), refs=(), note=''):
         """Sends a message, with images (their ids, shown in the chat) as `blocks` (the images themselves, for Claude),
         and its @ mentions (`refs`, kept for the chat's links) told to Claude in `note`."""
+        self._turn_starts()
+        try:
+            self._send(text, source, images, blocks, refs, note)
+        except Exception:
+            self.turn_open = False  # no reply comes: the next message notes the files afresh
+            raise
+
+    def _send(self, text, source, images, blocks, refs, note):
         with self.lock:
             if not self._is_running():
                 self._start()
@@ -393,6 +410,29 @@ class Chat:
             content = [*before, *([{'type': 'text', 'text': text}] if text else [])] if before else text
             self._write({'type': 'user', 'message': {'role': 'user', 'content': content}})
             self.set_state('working')
+
+    def _turn_starts(self):
+        """Once per turn, before Claude can change anything: whoever listens notes how things are."""
+        if self.turn_open:
+            return
+        self.turn_open = True
+        with self.turn_lock:
+            try:
+                self.manager.on_turn(self, 'start')
+            except Exception as error:  # noting how things are must never stop the message
+                self.emit('notice', text=f'Workbench could not note the files before this reply: {error}', isError=True)
+
+    def _turn_ends(self, ended):
+        """After the turn's end (the event `ended`, by its seq): what listeners noted goes out as turn_changes. Runs
+        holding turn_lock, taken for it by the reader."""
+        try:
+            fields = self.manager.on_turn(self, 'end') or {}
+            if fields:
+                self.emit('turn_changes', of=ended, **fields)
+        except Exception as error:  # a listener's failure mustn't lose the turn's end
+            self.emit('notice', text=f'Workbench could not note what this reply changed: {error}', isError=True)
+        finally:
+            self.turn_lock.release()
 
     def _unasked(self, request):
         return (wb_scopes.spec(wb_scopes.name_of(self.meta)).get('gitlab') == 'mrs'
@@ -453,8 +493,10 @@ class Chat:
 
 
 class ChatManager:
-    def __init__(self, folder, find_claude, on_assistant_text, scope_edits):
+    def __init__(self, folder, find_claude, on_assistant_text, scope_edits, on_turn=None):
         self.folder = folder
+        # (chat, 'start' | 'end') → fields for the turn's end: what was changed during a reply, say.
+        self.on_turn = on_turn or (lambda chat, when: {})
         self.scope_edits = scope_edits
         self.find_claude = find_claude
         self.on_assistant_text = on_assistant_text

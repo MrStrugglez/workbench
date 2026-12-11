@@ -21,7 +21,7 @@
 
   function Since({ desk, file }) {
     const level = desk.shown.value.level;
-    if (level === 'uncommitted') return null;
+    if (level === 'uncommitted' || R.replyOf(level)) return null;
     const since = desk.since(file);
     if (file.undone) return html`<div class="cr-since">You reviewed this change, and it was taken back since.</div>`;
     if (!since) return html`<div class="cr-since">Changed since you reviewed it. Git no longer has the version you reviewed, so this is the whole change.</div>`;

@@ -1,0 +1,20 @@
+{
+  "name": "devices",
+  "title": "Devices",
+  "about": "The phones, emulators and simulators this Mac can use, and the Mac itself: a phone in the bar with a panel of what's on and what runs there, your usual devices, starting, shutting down, wiping, making and deleting emulators and simulators, Wi-Fi for Android phones, and screenshots copied to the clipboard. Run draws its device list from here.",
+  "needs": [],
+  "fills": [],
+  "server": ["server/domain/wb_device_read.py", "server/domain/wb_device_list.py", "server/domain/wb_device_rules.py",
+             "server/data/wb_adb.py", "server/data/wb_xcrun.py", "server/data/wb_clipboard.py", "server/data/wb_device_store.py",
+             "server/wb_device_look.py", "server/wb_device_chores.py", "server/wb_devices.py"],
+  "scripts": ["web/domain/devices-groups.js", "web/state/devices-store.js", "web/ui/devices-rows.js", "web/ui/devices-menu.js", "web/ui/devices-new.js",
+              "web/ui/devices-picker.js", "web/ui/devices-panel.js"],
+  "styles": ["web/devices.css"],
+  "icons": "web/icons.svg",
+  "views": [],
+  "routes": ["GET /api/devices", "GET /api/devices/used", "POST /api/devices/look", "POST /api/devices/chore", "POST /api/devices/usual", "POST /api/devices/carry",
+             "POST /api/devices/shot", "POST /api/devices/release", "GET /api/devices/new", "POST /api/devices/create"],
+  "offers": ["devices.users", "devices.release", "devices.shot"],
+  "data": ["modules/devices"],
+  "config": []
+}

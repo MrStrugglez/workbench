@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stands in for macOS's open: no test opens an app. What would have opened goes on a line of $WORKBENCH_OFFLINE_OPEN.
+[ -n "$WORKBENCH_OFFLINE_OPEN" ] && printf '%s\n' "$*" >> "$WORKBENCH_OFFLINE_OPEN"
+exit 0

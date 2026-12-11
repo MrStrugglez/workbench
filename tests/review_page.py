@@ -15,7 +15,7 @@ import http.client  # noqa: E402
 import subprocess  # noqa: E402
 
 from tests.test_page import build_page_check  # noqa: E402
-from tests.ticket_page import TicketServer, git, look, write  # noqa: E402
+from tests.ticket_page import TicketServer, git, look, merge_request, write  # noqa: E402
 
 KEY = '101-355'
 LENGTHS = (60, 140, 320, 90, 520, 210, 45, 900, 170, 260)
@@ -115,7 +115,7 @@ class ReviewServer(TicketServer):
         git(self.clone, 'fetch', '-q', 'origin')
         with open(self.answers_file, encoding='utf-8') as file:
             answers = json.load(file)
-        answers.insert(0, {'match': r'merge_requests/170$', 'out': {'iid': 170, 'diff_refs': {'base_sha': commit('origin/develop'), 'head_sha': commit('HEAD')}}})
+        answers.insert(0, {'match': r'merge_requests/170$', 'out': {**merge_request(170, 348, 'merged', '348-hide-unassigned-books'), 'diff_refs': {'base_sha': commit('origin/develop'), 'head_sha': commit('HEAD')}}})
         with open(self.answers_file, 'w', encoding='utf-8') as file:
             json.dump(answers, file)
 

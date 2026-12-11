@@ -30,11 +30,12 @@
     return resource;
   }
 
-  // The new page or the old: chosen once per load. ?new-ticket-page=1 (or 0) in the address sets it.
+  // The new page or the old: chosen once per load. The new one unless you chose the old (a kept '0').
+  // ?new-ticket-page=1 (or 0) in the address sets it.
   const PAGE_KEY = 'workbench.tickets.new-page';
   const asked = new URLSearchParams(location.search).get('new-ticket-page');
   if (asked !== null) localStorage.setItem(PAGE_KEY, asked);
-  const newPage = localStorage.getItem(PAGE_KEY) === '1';
+  const newPage = localStorage.getItem(PAGE_KEY) !== '0';
   function switchPage() {
     localStorage.setItem(PAGE_KEY, newPage ? '0' : '1');
     history.replaceState(history.state, '', location.pathname + location.hash);
@@ -91,7 +92,7 @@
 
   function BarEnd() {
     const refresh = useAction(() => WB.reloadTickets());
-    return html`<button class="button small" data-for-view="tickets" title="The ticket page being built. Its list has a way back." onClick=${switchPage}>Try the new page</button>
+    return html`<button class="button small" data-for-view="tickets" title="Its list has a way back to this page." onClick=${switchPage}>Use the new page</button>
       <button id="tickets-refresh" class="icon-button" data-for-view="tickets" title="Reload your tickets from GitLab"
         aria-busy=${refresh.busy ? 'true' : null} disabled=${refresh.busy} onClick=${() => refresh.run()}>
         ${refresh.busy ? html`<span class="spinner"></span>` : html`<${Icon} name="refresh" />`}</button>
@@ -189,7 +190,7 @@
     id: 'reload-tickets', order: 10,
     items: () => [
       { id: 'reload-tickets', label: 'Reload tickets', hint: 'From GitLab', icon: 'refresh', run: () => WB.reloadTickets() },
-      { id: 'switch-ticket-page', label: newPage ? 'Use the old ticket page' : 'Try the new ticket page', hint: 'Loads the page again', icon: 'tickets', run: switchPage },
+      { id: 'switch-ticket-page', label: newPage ? 'Use the old ticket page' : 'Use the new ticket page', hint: 'Loads the page again', icon: 'tickets', run: switchPage },
     ],
   });
 

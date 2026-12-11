@@ -34,7 +34,7 @@ def is_done(reviewer, mr):
     approval, only approving counts."""
     if reviewer['approved']:
         return True
-    if mr['mergeStatus'] == 'not_approved' or reviewer['state'] != 'reviewed':
+    if 'not_approved' in mr['stops']['blocking'] or reviewer['state'] != 'reviewed':
         return False
     return not any(is_open(thread) and starter(thread) == reviewer['username'] for thread in mr['threads'])
 

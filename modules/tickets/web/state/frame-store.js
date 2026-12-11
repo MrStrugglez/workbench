@@ -2,7 +2,8 @@
 // Screens and their tabs come from the ticket.panels slot, what's under them from ticket.centre (docs/modules.md).
 //   WB.tickets.frame: at (the ticket and tail of the address), panel (the open one, or null), behind(key) (the centre's own
 //   tail, also while a screen covers it), open(id), close(), toggle(id), go(tail), show(name) (a panel, one of the old page's
-//   tabs, or the centre), centre(), panels(), lastKey (the ticket before this one)
+//   tabs, or the centre), can(name) (whether show(name) has a place to go: a part that's off has none), centre(), panels(), lastKey (the ticket
+//   before this one)
 
 (() => {
   const { signal, computed, effect, untracked, hash } = WB.ui;
@@ -78,7 +79,7 @@
     });
   }));
 
-  T.frame = { at, panel, behind, open, close, toggle, go, show, centre, panels, lastKey, PLAIN };
+  T.frame = { at, panel, behind, open, close, toggle, go, show, can: (name) => Boolean(tailFor(name)), centre, panels, lastKey, PLAIN };
   WB.showWorkspaceTab = (name) => show(name);
   WB.on('want-tab', (asked) => show(asked.tab, asked.key));
 })();

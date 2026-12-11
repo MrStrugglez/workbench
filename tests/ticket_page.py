@@ -9,6 +9,7 @@ Tests use TicketServer and look()."""
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -108,6 +109,13 @@ def graphql_mr(mr, reviewers=(), threads=(), **more):
                 {'system': False, 'createdAt': at, 'author': person(who), 'systemNoteMetadata': None}]}} for who, at in threads]}, **more}
 
 
+def each_alone(nodes, mrs):
+    """The answers when one merge request is asked for: by GraphQL as My tickets has it, and by REST, without commits to fetch."""
+    found = [{'match': rf'(?s)graphql.*fullPath: "{re.escape(one["webUrl"].split("/-/")[0][len(HOST) + 1:])}".*mergeRequests\(iids: \["{one["iid"]}"\]',
+              'out': {'data': {'project': {'mergeRequests': {'nodes': [one]}}}}} for one in nodes]
+    return found + [{'match': rf'-X GET projects/{one["project_id"]}/merge_requests/{one["iid"]}$', 'out': {**one, 'diff_refs': None}} for one in mrs]
+
+
 def yours(nodes):
     """The answer to My tickets' one request for your open merge requests."""
     return {'match': r'(?s)graphql.*currentUser', 'out': {'data': {'currentUser': {'authoredMergeRequests': {'nodes': nodes}}}}}
@@ -129,21 +137,28 @@ def answers(paths):
               'approvedBy': {'nodes': [{'name': 'Tom Baker'}]}, 'resolvableDiscussionsCount': 2, 'resolvedDiscussionsCount': 0,
               'headPipeline': {'status': 'FAILED'}, 'mergeabilityChecks': [{'identifier': 'DISCUSSIONS_NOT_RESOLVED', 'status': 'FAILED'}]}
     run = {'id': 900, 'iid': 9, 'status': 'failed', 'ref': BRANCH, 'sha': 'abcdef1234', 'created_at': '2026-12-08T10:00:00Z', 'source': 'push'}
+    node = {'id': 'gid://gitlab/Ci::Pipeline/900', 'iid': '9', 'status': 'FAILED', 'ref': BRANCH, 'sha': run['sha'], 'createdAt': run['created_at'], 'source': 'push',
+            'commit': {'title': 'Retry downloads'}, 'stages': {'nodes': [{'name': name, 'status': status.upper()} for name, status in (('check', 'success'), ('test', 'success'), ('build', 'failed'), ('deploy', 'skipped'))]}}
     jobs = [{'id': 1 + n, 'name': name, 'stage': stage, 'status': status, 'duration': 60} for n, (name, stage, status) in enumerate(
         [('analyze', 'check', 'success'), ('unit', 'test', 'success'), ('macos-staging', 'build', 'failed'), ('store', 'deploy', 'skipped')])]
     threads = [{'id': 'd1', 'individual_note': False, 'notes': [note(1, LENA, 'Why ten minutes? The service recovers in two.', at(paths[3], 12))]},
                {'id': 'd2', 'individual_note': False, 'notes': [note(2, LENA, 'Can the README say how to try this?')]}]
     mrs = {355: [merge_request(177, 355, 'opened', BRANCH)], 348: [merge_request(170, 348, 'merged', '348-hide-unassigned-books')],
            14: [merge_request(52, 14, 'opened', '14-return-artifact-urls', detailed_merge_status='mergeable')]}
-    special = [{'match': r'-X GET issues\?scope=assigned_to_me', 'out': issues},
-               yours([graphql_mr(mrs[355][0], reviewers=[(LENA, 'UNREVIEWED', False)], threads=[(LENA, '2026-12-08T11:00:00Z'), (LENA, '2026-12-08T12:00:00Z')], headPipeline={'status': 'FAILED'}),
-                      graphql_mr(mrs[14][0], reviewers=[(LENA, 'UNREVIEWED', False)])])]
+    facts = [graphql_mr(mrs[355][0], reviewers=[(LENA, 'UNREVIEWED', False)], threads=[(LENA, '2026-12-08T11:00:00Z'), (LENA, '2026-12-08T12:00:00Z')], headPipeline={'status': 'FAILED'}),
+             graphql_mr(mrs[14][0], reviewers=[(LENA, 'UNREVIEWED', False)])]
+    special = [{'match': r'-X GET issues\?scope=assigned_to_me', 'out': issues}, yours(facts)]
+    special += each_alone([*facts, graphql_mr(mrs[348][0])], [one for found in mrs.values() for one in found])
     special += [{'match': rf'issues/{iid}/related_merge_requests', 'out': found} for iid, found in mrs.items()]
     special += [{'match': rf'-X GET projects/101/issues/{one["iid"]}$', 'out': one} for one in issues]
     special.append({'match': r'-X GET projects/\d+/issues/\d+/(notes|resource_\w+_events)\?', 'out': []})
-    special += [{'match': r'(?s)graphql.*mergeabilityChecks', 'out': {'data': {'project': {'mergeRequest': health}}}},
+    special += [{'match': r'(?s)graphql.*divergedFromTargetBranch', 'out': {'data': {'project': {'mergeRequest': health}}}},
                 {'match': r'pipelines/900/jobs', 'out': jobs}, {'match': r'pipelines/900/bridges', 'out': []}, {'match': r'pipelines/900$', 'out': run},
-                {'match': rf'pipelines\?ref={BRANCH}', 'out': [run]}, {'match': r'pipelines\?ref=', 'out': []}]
+                {'match': rf'pipelines\?ref={BRANCH}', 'out': [run]}, {'match': r'pipelines\?ref=', 'out': []},
+                # The ticket's pipelines (wb_ci_gitlab.rows), and whether a job deploys (wb_ci_gitlab.deploying).
+                {'match': rf'(?s)graphql.*pipelines\(ref: \\?"{BRANCH}', 'out': {'data': {'project': {'pipelines': {'nodes': [node]}}}}},
+                {'match': r'(?s)graphql.*pipelines\(ref: ', 'out': {'data': {'project': {'pipelines': {'nodes': []}}}}},
+                {'match': r'projects/[^/ ]+/deployments\?', 'out': []}]
     special += [{'match': r'merge_requests/177/discussions', 'out': threads}, {'match': r'merge_requests/\d+/discussions', 'out': []},
                 {'match': r'-X GET projects/[^/ ]+$', 'out': {'id': 101, 'default_branch': 'develop', 'namespace': {'kind': 'user'}}},
                 {'match': r'-X POST markdown', 'out': {'html': '<h2>Background</h2><p>Downloads fail when Cloudflare does.</p>' + '<p>More of the ticket.</p>' * 12}}]
@@ -174,15 +189,16 @@ class TicketServer(BootedServer):
         self.place.cleanup()
 
 
-# The new page is behind a switch kept in the browser, and each look is a new browser: turn it on, then load again.
+# The new page is behind a switch kept in the browser, on unless you chose the old one; each look is a new browser.
 SWITCH = '/?new-ticket-page=1'
+OLD = '/?new-ticket-page=0'
 
 
 def look(server, address, probe='null', size='1512x945', shot=None, seconds='6', dark='1', new_page=True, frames=False, timeout=120):
     """Opens the page at an address (#t/…), runs a probe in it, and answers page-check's report; `shot` keeps a picture;
     `frames`: as if on screen, with animation frames and polling."""
     env = dict(os.environ, PAGE_SIZE=size, PAGE_DARK=dark, **({'PAGE_SHOT': shot} if shot else {}), **({'PAGE_FRAMES': '1'} if frames else {}))
-    url = server.url.rstrip('/') + (SWITCH if new_page else '/') + address
+    url = server.url.rstrip('/') + (SWITCH if new_page else OLD) + address
     done = subprocess.run([PROGRAM, url, seconds, probe], capture_output=True, text=True, timeout=timeout, env=env)
     return json.loads(done.stdout)
 

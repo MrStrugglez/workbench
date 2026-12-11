@@ -9,13 +9,13 @@ Each fact of `ticket` is a value, or None for not known:
   clone                                          whether the project is on this Mac
   conflicts, behind, unpushed, uncommitted, changed, filesToReview, answered      from the ticket.facts slot
   columns, labels                                its board's columns (None: couldn't be read) and its own labels
-A merge request whose `details` is false came without its threads, pipeline and the rest."""
+A merge request whose `details` is false came without its threads, pipeline and the rest. `stops`: what blocks its merge (wb_merge_checks),
+with no count while GitLab is still checking."""
 
 import wb_board_columns as board
 from wb_ticket_branch import open_one
 from wb_ticket_state import is_done, is_open, reviewers_of
 
-WOULD_MERGE = {'mergeable', 'checking', 'unchecked', 'preparing', 'approvals_syncing'}
 RUNNING = {'running', 'pending', 'created', 'preparing', 'waiting_for_resource', 'waiting_for_callback', 'scheduled'}
 FAILED = {'failed': 'Pipeline failed', 'canceled': 'Pipeline cancelled', 'canceling': 'Pipeline cancelled'}
 STUCK = {'ask', 'conflicts', 'behind', 'pipeline', 'changes', 'answer'}
@@ -172,7 +172,7 @@ def in_review(mr, me):
     reviewers = reviewers_of(mr, me)
     waiting = [person for person in reviewers if not is_done(person, mr)]
     running = mr['pipeline'] in RUNNING or mr['autoMerge']
-    if len(waiting) < len(reviewers) and mr['mergeStatus'] in WOULD_MERGE and not mr['draft'] and not running:
+    if len(waiting) < len(reviewers) and not mr['stops']['count'] and not mr['draft'] and not running:
         return step('you', line('Merge it', 'merge', 'mr'))
     if waiting:
         return step('others', line(f'Waiting for {first_names(waiting, everyone(mr, me))}', 'waiting', 'mr'))

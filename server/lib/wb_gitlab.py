@@ -19,7 +19,8 @@ GLAB_TIMEOUT_SECONDS = 60
 OFFLINE_GLAB = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tests', 'offline', 'glab'))
 
 
-AUTH_FAILURES = ('401', 'unauthorized', 'unauthenticated', 'not authenticated', 'no token', 'auth login', 'invalid token',
+HTTP_401 = re.compile(r'\bhttp 401\b|\b401 unauthorized\b')  # GitLab's answer, not a 401 in an address or a hash
+AUTH_FAILURES = ('unauthorized', 'unauthenticated', 'not authenticated', 'no token', 'auth login', 'invalid token',
                  'token has expired', 'token was revoked')
 NETWORK_FAILURES = ('lookup', 'dial tcp', 'no such host', 'connection refused', 'i/o timeout', 'network is unreachable')
 
@@ -64,7 +65,7 @@ def glab_program():
 
 def classify(message):
     lower = message.lower()
-    if any(hint in lower for hint in AUTH_FAILURES):
+    if HTTP_401.search(lower) or any(hint in lower for hint in AUTH_FAILURES):
         return GitLabError(f"glab isn't logged in to {host()}, or its token has expired. Log in again in a terminal.",
                            'login', login_command())
     if any(hint in lower for hint in NETWORK_FAILURES):

@@ -114,12 +114,13 @@ class MyTickets:
 
 
 def row(ticket):
-    """A ticket as the page gets it. `columns`: what its board calls each step, None where it has none."""
+    """A ticket as the page gets it. `columns`: what its board calls each step, None where it has none.
+    `blockers`: how many things stop its open merge request, None while that's not known."""
     merged, columns = last_merged(ticket['own']), ticket['columns']
     mr = ticket['main'] or merged
     return {
         **{name: ticket[name] for name in ('key', 'projectId', 'iid', 'project', 'title', 'webUrl', 'running', 'group', 'state', 'next')},
-        'mr': mr and mr['iid'], 'mergedAt': merged['mergedAt'] if merged and ticket['state'] == 'merged' else None,
+        'mr': mr and mr['iid'], 'blockers': ((ticket['main'] or {}).get('stops') or {}).get('count'), 'mergedAt': merged['mergedAt'] if merged and ticket['state'] == 'merged' else None,
         'column': wb_board_columns.card_column(columns or [], ticket['labels']),
         'columns': columns and {'progress': wb_board_columns.in_progress(columns), 'review': wb_board_columns.review(columns), 'testing': wb_board_columns.testing(columns)},
         'hasSteps': bool(wb_testing.current(ticket['description'])),

@@ -9,7 +9,7 @@ import sys
 
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 
-from tests.ticket_page import BRANCH, HOST, LENA, ME, TICKETS, TicketServer, graphql_mr, look, merge_request, yours  # noqa: E402
+from tests.ticket_page import BRANCH, HOST, LENA, ME, TICKETS, TicketServer, each_alone, graphql_mr, look, merge_request, yours  # noqa: E402
 
 TOM = {'id': 3, 'username': 'tom', 'name': 'Tom Baker'}
 PATHS = {101: 'group/app', 102: 'group/app-api', 103: 'group/books-android'}
@@ -46,7 +46,9 @@ def day(mine=MINE):
               352: (mr(101, 178, 352, 'opened'), {'conflicts': True}),
               353: (mr(101, 179, 353, 'opened'), {'reviewers': [(LENA, 'UNREVIEWED', False), (TOM, 'UNREVIEWED', False)]}),
               351: (mr(101, 180, 351, 'opened'), {'reviewers': [(LENA, 'APPROVED', True)]})}
-    found = [{'match': r'-X GET issues\?scope=assigned_to_me', 'out': [issue(*each) for each in mine]}, yours([graphql_mr(one, **more) for one, more in opened.values()])]
+    facts, merged = [graphql_mr(one, **more) for one, more in opened.values()], [mr(project, 1000 + iid, iid, 'merged', merged_at=MERGED[iid]) for project, iid, *_ in mine if iid in MERGED]
+    found = [{'match': r'-X GET issues\?scope=assigned_to_me', 'out': [issue(*each) for each in mine]}, yours(facts)]
+    found += each_alone([*facts, *map(graphql_mr, merged)], [*(one for one, _ in opened.values()), *merged])
     for project, iid, title, label in mine:
         own = [opened[iid][0]] if iid in opened else [mr(project, 1000 + iid, iid, 'merged', merged_at=MERGED[iid])] if iid in MERGED else []
         found += [{'match': rf'projects/{project}/issues/{iid}/related_merge_requests', 'out': own}, {'match': rf'-X GET projects/{project}/issues/{iid}$', 'out': issue(project, iid, title, label)}]

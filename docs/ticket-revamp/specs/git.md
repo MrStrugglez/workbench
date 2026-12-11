@@ -36,7 +36,7 @@ A bar of five cells (folder, branch, base, fetch or pull, push), a banner when s
 | Folder, and whether it's the worktree or the clone | `git worktree list --porcelain`: where the branch is checked out |
 | Lent, and what the clone returns to | Workbench's `lent.json` |
 | Setup: running, done, failed, interrupted, with its log | `workbench-setup.json` and `.log` in the worktree's git folder |
-| Changed files: added, changed, deleted, renamed | `git status --porcelain=v2 -z --untracked-files=all`. Ignored files never show |
+| Changed files: added, changed, deleted, renamed | the last commit's tree compared with the snapshot's; `git status` only says where to look. Ignored files never show. A git repository inside the folder that isn't a submodule is named, never committed |
 | Each file's diff | the last commit against the **snapshot** (rule 1), whole file |
 | To push, to pull, behind | rules 4 to 6 |
 | "4 min ago" on Fetch | the last fetch that worked: the newest `FETCH_HEAD` of the clone and its worktrees. Each has its own, while what was fetched is shared |
@@ -45,7 +45,7 @@ A bar of five cells (folder, branch, base, fetch or pull, push), a banner when s
 | Conflicted files | `git ls-files -u -z` and the files' conflict markers |
 | Stashed files | `git stash list`, only this branch's (rule 12) |
 | Merged, by whom, as which commit | GitLab's merge request. Never from comparing commits |
-| History | `git log --topo-order --parents`, branch and base, back to where the branch starts; 30 more per press of "Older commits" |
+| History | `git log`, branch and base in two lanes by date, back to where the branch starts; 30 more per press of "Older commits". A merge shows only what it changed itself (against `merge-tree`). A merged ticket's begins at the commit it became |
 | Claude is working here | Workbench's own chats whose folder this is |
 
 **Shared with the rest of the page** (one resource, so all agree without a reload): changed files, to push, to pull, behind, conflicts, merging, lent, folder, setup, last commit.
@@ -60,19 +60,24 @@ Used by the Git tab, the next step, the Uncommitted level, the merge request's "
 | Folder | opens its menu | | |
 | Branch | opens its menu: copy the name, GitLab link, "Goes into develop. Set by !177.", See !177 | | |
 | Merge develop | opens what's new, whether it conflicts, and the merge button | "Nothing new"; "Merging now" | |
-| Fetch | `git fetch --prune origin` | while it runs | the time; "Nothing new on GitLab" or the new counts |
-| Pull ⚠ (takes Fetch's place when there's something to pull) | `git fetch`, then `git rebase --rebase-merges --autostash origin/<branch>` | "Finish the merge first"; Claude is working | "Pulled 2 commits. Yours now sits on top of them." |
-| Push to GitLab, purple | `git push origin <the commit shown>:refs/heads/<branch>`. **Never** `--force` in any form | "All pushed"; "Pull first"; "After the merge"; "Nothing to push" | "Pushed 1 commit to GitLab"; the `ticket.pushed` slot, so pipelines look at once |
+| Fetch | `git fetch --prune --no-prune-tags --no-recurse-submodules origin`: your own tags stay | while a fetch or push runs | the time; "Nothing new on GitLab" or the new counts |
+| Pull ⚠ (takes Fetch's place when there's something to pull) | `git fetch`, then a fast-forward without commits of your own, else `git rebase --rebase-merges --autostash origin/<branch>` | "Finish the merge first"; Claude is working; when it would write the base's own commits anew | "Pulled 2 commits. Yours now sits on top of them." |
+| Push to GitLab, purple | `git push --no-follow-tags --recurse-submodules=no origin <the commit shown>:refs/heads/<branch>`: that commit and nothing else, whatever git's settings say. **Never** `--force` in any form. A pre-push hook gets as long as a commit's hooks (15 minutes); its refusal is told with its output, never as the VPN | "All pushed" (only when GitLab's copy has the last commit: after merging the base it may not, with nothing of your own to push); "Pull first"; "After the merge"; "Nothing to push" | "Pushed 1 commit to GitLab"; the `ticket.pushed` slot, so pipelines look at once |
+
+A press on Fetch, Pull or Push within 0.7 s of that cell becoming something else does nothing: it was meant for what the cell was. The same holds for every public
+button of the screen (Commit, push; 🫸 Commit and push; the Push card): just after the commit, the files or the button's own state changed, a press does nothing.
+The screen is laid out so that they don't move meanwhile: the commit box grows upwards, and the Push card comes after the Merge card.
+A fetch or push doesn't hold up a commit, a commit doesn't hold up a fetch.
 
 ### Changes
 
 | Control | What it does | Off or asks | Then |
 |---|---|---|---|
 | A file | shows its diff. `↑` `↓` move | | focus stays in the list |
-| Its box, `Space`; the top box | in this commit or not; all or none. New files start ticked | | |
+| Its box, `Space`; the top box | in this commit or not; all or none. New files start ticked. A rename left out leaves out both its names, also when git later sees it as two files | | |
 | Commit message, description | typed text is kept per ticket, also over a reload | | |
-| ✍️ in the message | one small request with the diff of the **ticked** files; fills both boxes | no files ticked; already drafting | if it replaced your words: Undo. Focus on the message |
-| Commit 2 files, `⌘↩` | commits the ticked files as shown (rule 2) | no ticks, no message, Claude is committing | "Committed on this Mac". Boxes empty, focus on the message |
+| ✍️ in the message | one small request with the diff of the **ticked** files; fills both boxes | no files ticked; already drafting | if it replaced your words: Undo. Focus on the message. A draft that comes after a commit was made meanwhile is dropped |
+| Commit 2 files, `⌘↩` | commits the ticked files as shown (rule 2) | no ticks, no message, Claude is committing | "Committed on this Mac". Boxes empty, focus on the message unless you went elsewhere meanwhile. Files left out stay unticked. A failure where the screen isn't open is also said in a toast |
 | Commit, push 2 commits, `⇧⌘↩` | the same, then Push | also off when there's something to pull | if only the push fails, the commit stays and the message says so |
 | 🫸 Commit and push · Public | tells the chat: "Commit the uncommitted work in sensible commits, then push." The press is the permission for this one push | Claude is working; something to pull; a merge | "Claude is committing and pushing." until that turn ends |
 | Undo commit ⚠ | rule 8 | hidden when the newest commit is pushed or a merge | its files are ticked, others not; its message returns if both boxes are empty. Undo |
@@ -87,13 +92,13 @@ Used by the Git tab, the next step, the Uncommitted level, the merge request's "
 
 | Control | What it runs |
 |---|---|
-| Merge develop into this branch | `git fetch`, then `git merge --no-edit --autostash origin/<base>`. "Merged develop in. Not pushed yet." |
+| Merge develop into this branch | `git fetch`, then `git merge --no-squash --commit` of the commit the menu showed (the page sends it; newer ones stay new), with git's own message (rule 11). Refused with "Look again" when GitLab's base no longer has it. "Merged develop in. Not pushed yet." |
 | Merge and resolve | the same command; it stops at the conflicts and the screen shows them |
-| 💪 in the menu or banner | starts that merge if needed, then tells the chat: "Resolve the conflicts of merging develop, keeping what both sides meant. Ask me when it isn't clear. Don't commit the merge." |
+| 💪 in the menu or banner | starts that merge if needed (Workbench merges; refused while Claude works), then tells the chat: "Resolve the conflicts of merging develop, keeping what both sides meant. Ask me when it isn't clear. Don't commit the merge." A merge that turns out clean is just done, and nothing is told |
 | Resolve in VS Code | opens the file. Saving it without markers makes it resolved here |
-| Use one version ⚠ | this branch's: `git checkout --ours -- <file>`; develop's: `--theirs`; then `git add -- <file>`. If that side deleted it: `git rm -- <file>` |
-| Undo (a resolved file) ⚠ | keeps a copy, then `git checkout -m -- <file>`: the conflict is back |
-| Commit merge, `⌘↩` | `git add -- <the conflicted files>`, `git commit -F -`. Off with "Commit merge: 2 still to resolve" |
+| Use one version ⚠ | keeps a copy, then this branch's: `git restore --ours -- <file>`; develop's: `--theirs`; then `git add -- <file>`. If that side deleted it: `git rm -- <file>` |
+| Undo (a resolved file) ⚠ | keeps a copy, then `git update-index --unresolve` and, for a text conflict, `git restore --merge -- <file>`: the conflict is back. (`checkout -m` fails when one side deleted the file; then the side that has it is written back.) Only where git still remembers the conflict (`ls-files --resolve-undo`) |
+| Commit merge, `⌘↩` | `git add -- <the conflicted files, as the screen showed them>`, `git commit -F -` with the message in the box (git's own, from `MERGE_MSG`). Off with "Commit merge: 2 still to resolve". A hook that fails after the commit was made doesn't count |
 | Abort merge ⚠ | asks, focus on Keep merging; keeps a copy; `git merge --abort` |
 
 ### Folder menu
@@ -118,11 +123,16 @@ No single key changes git. Dialogs open with focus on the safe button, and closi
 ### What you saw is what happens
 
 1. **The snapshot.** Each time the folder changes, `working_tree` writes its files as a tree. The screen shows the last commit (`head`) against that tree (`seen`), and every press sends both back.
+1a. A path deleted in the index (`git rm --cached`) stays out of the snapshot whatever lies on disk there, unless git also lists it as new; a path behind a link, or gone, is out too. What git says
+   of each file (staged, deleted, flagged) is part of what tells the snapshot changed.
 2. **A commit holds exactly the ticked files as shown,** even if they changed a moment ago:
    - a temporary index from `head`, plus the ticked paths' entries from `seen` (both paths of a rename, removals too);
    - `git commit -F -` with that index, so hooks and signing run. Never `--no-verify`;
-   - `git reset -q -- <those paths>` on the real index. Newer edits stay in the file, uncommitted. What was staged in other files stays staged.
-3. If the branch has moved since it was shown, nothing is committed: "There's a new commit since you looked." Checked before, and again on the new commit's parent; if that's wrong, the branch is put back.
+   - `git reset -q -- <those paths, and every path the commit has, as hooks may add some>` on the real index. Newer edits stay in the file, uncommitted. What was staged in other files stays staged.
+     If another program holds the index too long, the commit stands and the answer says so;
+   - which commit is ours is told by its line in the branch's log (`GIT_REFLOG_ACTION`): also when another program committed right after it, or a hook amended it.
+3. If the branch has moved since it was shown, nothing is committed: "There's a new commit since you looked." Checked before, and again on our commit's parent; if that's wrong, the branch is put back,
+   unless someone committed on top of ours already: then it stays, and nothing is pushed: "Your commit is on the branch, on top of a commit that came meanwhile."
 
 ### Counting
 
@@ -151,30 +161,44 @@ A running task or app also refuses some of these, and is named: pull, merge, len
    Its Undo is the same, the other way round. Never `reset --hard`, anywhere.
 9. **Discard:** keep a copy, check the copy has the files, then `git restore --source=HEAD --staged --worktree -- <paths>`; new files are deleted. If keeping the copy fails, nothing is discarded.
 10. **A kept copy** is a commit of the snapshot on top of `head`, at `refs/workbench/kept/<project>-<iid>/<time>`, with what was done and to which files. Never pushed. Kept 30 days.
-    Restoring writes back only those files, and only where the file is now as the last commit has it. Otherwise: "book_cover_image.dart has changed since. Commit or stash it first."
-11. **Merge and pull with uncommitted work:** git sets it aside and puts it back itself (`--autostash`), also after Abort. Refused when an uncommitted file, new ones included, is also changed by what comes in, since putting it back would
-    conflict: "develop also changed book_cover_image.dart. Commit or stash it first." New files nobody else has stay where they are. A copy is kept first anyway.
+    Its files are only those the act changes (the discarded ones, the stashed ones, the file a version was chosen for; for an abort, the conflicted files and those edited by hand since git wrote them), so restoring it never brings in what a merge brought. Restoring keeps a copy first, of ignored files too.
+    In the clone itself, an ignored file comes back only where there's none; a file git tracks but was told not to look at comes back where it is as the last commit has it.
+    Discard and stash refuse a file shown as deleted where something else lies: a folder ("notes is a folder now…"), a file git no longer tracks ("…is no longer tracked, but it's still on disk…"), or a file where one of its folders should be.
+    Restoring writes back only those files, and only where the file is now as the last commit has it, with no edits git was told not to look at, and nothing untracked lies there.
+    Otherwise: "book_cover_image.dart has changed since. Commit or stash it first." (for something git doesn't track: "Move yours away first.")
+11. **Merge and pull with uncommitted work:** a clean merge leaves uncommitted files on the disk, as nothing that comes in touches them (what was staged is set apart and staged again). A pull that rebases sets them aside and puts them back (`--autostash`). Refused when an uncommitted file, new ones included, is also changed by what comes in, since putting it back would
+    conflict: "develop also changed book_cover_image.dart. Commit or stash it first." New files nobody else has stay where they are; a new one that would go over an ignored file is refused too. A copy is kept first anyway.
+    A pull that rebases checks out GitLab's commit and then each of yours again, so it's refused when anything on disk that git doesn't track lies where **any** of those has a file,
+    when one of your merges holds changes made by hand (`--rebase-merges` makes it anew without them), and when a file has edits git was told to assume unchanged
+    (putting the set-aside work back writes over them). Edits git was told to skip (`--skip-worktree`) refuse a merge or pull only when what comes in touches them.
+    Rebasing uses `--rebase-merges=no-rebase-cousins --no-fork-point`, whatever git's settings say.
 12. **Stashes are shared by all worktrees of a clone.** So:
     - only those git recorded as "On <this branch>" are shown;
     - one is always named by its commit id, never `stash@{0}` and never `pop`;
     - Restore first checks that none of its files is changed or in the way: git itself would restore half and then fail. Then `git stash apply <id>`;
-    - only after that worked is it dropped: find the id in the list, drop it, check git dropped that id, and `git stash store` it again if not.
+    - only after that worked is it dropped: find the id in the list, drop it, check git dropped that id, and `git stash store` it again if not. All inside the clone's turn. If git won't drop it, it's marked as restored (`refs/workbench/restored/<id>`) and no longer shown.
+    - Stash is `git stash push --include-untracked` of the listed files only, never a submodule; the stash is named "#<iid>".
 13. **Lend and hand back** need both folders without uncommitted files, **new files included**: they'd stay behind in the other folder. "Commit or stash your 2 files first", or "Your clone has 3 uncommitted files. Commit or stash them first."
     Claude may work in neither.
-14. **Remove worktree** is refused with uncommitted files, a merge going on, the app or a task running from it, or commits that no branch has. Ignored files go with the folder. Those copied in at setup that now differ from the clone's
-    (an edited env file) are put in the kept copy and named: "config/env/env.dev differs from your clone's. A copy is kept."
-15. **The local branch is deleted** only if its last commit is the one GitLab merged, or an ancestor of it (`git merge-base --is-ancestor <branch> <the MR's head>`). Then the box is there and ticked. Keep a ref to it, then `git branch -D`
-    (`-d` always refuses after a squash). Otherwise there's no box: "The branch stays: 2 of its commits were never merged."
+14. **Remove worktree** is refused with uncommitted files, a merge going on, the app or a task running from it, commits that no branch has, an opened submodule, or a repository inside it with work of its own. Ignored files go with the folder. Those copied in at setup that now differ from the clone's
+    (an edited env file) are put in the kept copy and named: "config/env/env.dev differs from your clone's. A copy is kept." So are edits git was told not to look at
+    (`--assume-unchanged`, `--skip-worktree`); a skipped file that isn't on disk is a sparse checkout's and nothing is lost.
+    Open a worktree is refused like Remove when the worktree is on commits no branch has, has uncommitted files or Claude works there.
+13a. A hook that fails after a switch was done (a post-checkout hook wanting a program this Mac lacks) doesn't count as the switch failing: where the folder is now decides.
+15. **The local branch is deleted** only if its last commit is the one GitLab merged, or an ancestor of it (`git merge-base --is-ancestor <branch> <the MR's head>`). Then the box is there and ticked. Keep a ref to it, then `git update-ref -d refs/heads/<branch> <its last commit>` (refuses if it moved since; `-d` always refuses after a squash) and drop its `branch.<name>` settings.
+    GitLab's head of the MR is asked before the clone's lock is taken. Bring it back is `git branch --no-track <branch> <commit>`. Otherwise there's no box: "The branch stays: 2 of its commits were never merged."
 
 ### Conflicts
 
-16. A file is resolved when git no longer lists it as unmerged, or it had markers and its text has none left (`<<<<<<<`, `=======`, `>>>>>>>` at the start of a line). A conflict without markers (deleted on one side, binary) needs a choice: Use one version.
+16. A file git merges without markers (`binary`, `-merge` or a merge driver of its own in `.gitattributes`) needs a version chosen, as a binary one does. A submodule's version is staged as the commit chosen, not the one checked out.
+    A file is resolved when git no longer lists it as unmerged, or it had markers and its text has none left (`<<<<<<<`, `>>>>>>>` at the start of a line; a lone `=======` counts only when neither side of the merge has such a line, as in Markdown or reStructuredText).
+    git refuses to merge with anything staged, so staged entries are set apart first (`workbench-staged.json` in the folder's git folder) and staged again after a clean merge, a commit of the merge or an abort; if Workbench stops between, the next press stages them again. A conflict without markers (deleted on one side, binary) needs a choice: Use one version.
 17. "by Claude" or "by you" isn't shown: git doesn't know.
 18. A merge someone started in VS Code or Terminal shows the same way.
 
 ### Messages
 
-19. No commit message names Claude, Gloop or AI. The draft never does, and the chat's attribution is off. Push reads the messages it's about to send and refuses one with such a co-author line: "e93d5b8 names Claude as an author. Undo it, or ask for it to be reworded."
+19. No commit message names Claude, Gloop or AI. The draft never does, and the chat's attribution is off. Push reads the messages it's about to send and refuses one with such a co-author line: "e93d5b8 names Claude as an author. Undo it, or ask for it to be reworded." (Undo commit is offered when it is the newest.)
 
 ### Getting work back: the tests
 
@@ -207,10 +231,14 @@ Each runs on real repos in a temporary folder: an origin, a clone and two worktr
 | Set-aside work can't be put back after all | "develop is merged in. Your changes to x didn't fit back by themselves; they're safe." with Restore | git's stash and our copy |
 | A stash no longer fits newer commits | "These changes don't fit the newer commits. The stash is kept." The files it touched go back to how they were | the stash |
 | Setup fails | the folder cell says "Setup failed"; everything else works | |
+| A hook (post-checkout) fails after Discard, Use one version, Undo or a restore did their work | nothing: what the files are now decides | |
+| Discard, stash or a restore meets a submodule | "lib/sub is a submodule. Workbench leaves its commit as it is: change it in Terminal." | everything |
 | The folder was deleted by hand | "Its folder is gone", with Open a worktree. `git worktree prune` first | the branch |
-| Workbench stops halfway | on return, the state is read from git: a merge shows as a merge, a set-aside as a stash | |
+| Workbench stops halfway | on return, the state is read from git: a merge shows as a merge. A pull that was cut off says so, with "Put it back": `workbench-act.json` in the folder's git folder says where it was. It counts only for the rebase it names (the same commit, onto the same one, of the same branch); once no rebase goes on, the next press drops it | your commits, and the kept copy |
 
 ## Already there / new
+
+As it was before phase 5. The screen's own code is now in `modules/tickets/parts/git`; the old page still uses what's listed here. The lock per clone is `server/lib/wb_git_turn.py`.
 
 | There | Where |
 |---|---|
@@ -239,7 +267,7 @@ Don't copy:
 - "Set up with flutter pub get" is the project's own setup command. Without one, the line isn't there.
 - The graph, conflict text, times and commit ids are invented.
 
-Open:
+Answered, both as written:
 
-1. Are 30 days right for kept copies? They take little space, but hold old versions of env files.
+1. Kept copies stay 30 days. They take little space, but hold old versions of env files.
 2. Pull puts your unpushed commits on top of GitLab's (a rebase, as today). `design.md` leaves rebase out as a feature; this is the only place it's used.

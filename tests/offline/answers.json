@@ -12,6 +12,7 @@
   {"match": "-X GET projects/101/issues/7$", "out": {
     "project_id": 101, "iid": 7, "title": "Offline ticket", "description": "A ticket the offline glab answers with.",
     "references": {"full": "group/app#7"}}},
+  {"match": "-X GET projects/\\d+/issues/\\d+/(notes|resource_\\w+_events)\\?", "out": []},
   {"match": "-X POST markdown", "out": {"html": "<p>A ticket the offline glab answers with.</p>"}},
   {"match": "-X GET projects/[^/ ]+/labels", "out": [{"name": "Doing"}, {"name": "Review"}]},
   {"match": "-X GET projects/[^/ ]+/boards", "out": []},

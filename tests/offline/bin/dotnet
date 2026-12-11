@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Stands in for dotnet in tests: `dotnet build` succeeds, `dotnet <program>.dll` says it listens where ASPNETCORE_URLS says (else
+http://localhost:5000) and runs until SIGTERM."""
+
+import os
+import signal
+import sys
+import time
+
+
+def say(*lines):
+    for line in lines:
+        print(line, flush=True)
+        time.sleep(0.1)
+
+
+if __name__ == '__main__':
+    words = sys.argv[1:]
+    if words[:1] == ['build']:
+        say('  Determining projects to restore...', '  OptimiAppApi -> bin/Debug/net10.0/optimi-app-api.dll', '', 'Build succeeded.', '    0 Warning(s)', '    0 Error(s)')
+        sys.exit(0)
+    if words and words[0].endswith('.dll'):
+        url = (os.environ.get('ASPNETCORE_URLS') or 'http://localhost:5000').split(';')[0]
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        say('info: Microsoft.Hosting.Lifetime[14]', f'      Now listening on: {url}', 'info: Microsoft.Hosting.Lifetime[0]',
+            '      Application started. Press Ctrl+C to shut down.', 'fail: OptimiAppApi.Books[3]', '      Book 24 has no cover')
+        while True:
+            time.sleep(1)
+    sys.exit(1)

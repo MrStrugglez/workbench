@@ -86,5 +86,5 @@
     mountVariables(handle, 'Variables, if it needs any');
   }
 
-  WB.pipelineRun = { open, playWith };
+  WB.pipelineRun = { open, playWith, mountVariables, readVariables };
 })();

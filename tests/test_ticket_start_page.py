@@ -208,8 +208,12 @@ class TicketStartPageTest(unittest.TestCase):
         self.server.process.kill()
         self.server.process.wait()
         for pid in asking:
-            os.kill(int(pid), signal.SIGKILL)
-        self.server.process = subprocess.Popen(self.server.process.args, env=dict(os.environ, HOME=os.path.join(self.server.folder.name, 'home'), WORKBENCH_OFFLINE='1', **self.server.env),
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except ProcessLookupError:
+                pass  # it had ended by itself
+        env = dict(os.environ, HOME=os.path.join(self.server.folder.name, 'home'), WORKBENCH_OFFLINE='1', PYTHONDONTWRITEBYTECODE='1', **self.server.env)
+        self.server.process = subprocess.Popen(self.server.process.args, env=env,
                                                stdin=subprocess.DEVNULL, stdout=self.server.log, stderr=subprocess.STDOUT)
         self.server.wait_until_up()
 

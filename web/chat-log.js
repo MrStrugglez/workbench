@@ -4,7 +4,7 @@
 // back to the bottom; whenever the log comes back into view it goes to the bottom.
 
 (() => {
-  const { html, Component, Html, Icon, Skeleton, useEffect, useLayoutEffect, useMemo } = WB.ui;
+  const { html, Component, Html, Icon, Skeleton, useEffect, useLayoutEffect, useMemo, useState } = WB.ui;
   const panel = WB.chatPanel;
   const FILE_TOOLS = ['Read', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'];
   const log = () => WB.$('chat-log');
@@ -54,9 +54,11 @@
 
   const TODO_MARKS = { completed: '☑', in_progress: '▶' };
 
-  function Tool({ event, result }) {
+  // A tool without a result spins only while its turn goes on: one that never got one (a stop, a lost connection) would spin
+  // for ever, and a spinner in a long log costs the whole page every frame.
+  function Tool({ event, result, open }) {
     const input = event.input || {};
-    const status = !result ? html`<span class="spinner"></span>`
+    const status = !result ? (open ? html`<span class="spinner"></span>` : html`<span class="muted" title="No result">–</span>`)
       : result.isError ? html`<span class="error-text">✕</span>` : html`<span class="ok-text">✓</span>`;
     return html`<details class=${`tool${result?.isError ? ' failed' : ''}`} data-tool=${event.toolUseId}>
       <summary><${Icon} name="chevron" /><span class="tool-name">${event.name}</span>
@@ -106,16 +108,17 @@
 
   const modeLabel = (mode) => [...WB.$('chat-mode').options].find((option) => option.value === mode)?.textContent || mode;
 
-  function draw({ kind, event, result, answered }, latest) {
+  function draw({ kind, event, result, answered }, latest, open) {
     switch (kind) {
       case 'user': return html`<${User} event=${event} latest=${latest} />`;
       case 'assistant': return html`<${Html} class="msg assistant markdown" html=${WB.markdown(event.text)} />`;
       case 'thinking': return html`<details class="thinking"><summary><${Icon} name="chevron" />Thought</summary><div class="thinking-text">${event.text}</div></details>`;
-      case 'tool': return html`<${Tool} event=${event} result=${result} />`;
+      case 'tool': return html`<${Tool} event=${event} result=${result} open=${open} />`;
       case 'permission': return html`<${panel.parts.Card} event=${event} answered=${answered} />`;
       case 'notice': return html`<div class=${`notice${event.isError ? ' error-text' : ''}`}>${event.text}</div>`;
       case 'mode': return html`<div class="notice">Permission mode: ${modeLabel(event.mode)}</div>`;
-      case 'turn_end': return html`<div class="turn-end">${event.isError ? 'Stopped' : 'Done'}${event.durationMs ? ` · ${Math.round(event.durationMs / 1000)}s` : ''}</div>`;
+      case 'turn_end': return html`<div class="turn-end">${event.isError ? 'Stopped' : 'Done'}${event.durationMs ? ` · ${Math.round(event.durationMs / 1000)}s` : ''}${
+        event.changes ? WB.slotItems('chat.turnEnd').map((item) => html`<${item.component} key=${item.id} event=${event} place=${panel.context()} />`) : null}</div>`;
       default: return null;
     }
   }
@@ -123,11 +126,11 @@
   // An entry redraws only when it changed (its result or answer came) or stopped being the latest message you sent.
   class Entry extends Component {
     shouldComponentUpdate(next) {
-      return next.entry !== this.props.entry || next.latest !== this.props.latest;
+      return next.entry !== this.props.entry || next.latest !== this.props.latest || next.open !== this.props.open;
     }
 
-    render({ entry, latest }) {
-      return draw(entry, latest);
+    render({ entry, latest, open }) {
+      return draw(entry, latest, open);
     }
   }
 
@@ -204,7 +207,28 @@
     return html`<${Html} class="chat-part" html=${made} />`;
   }
 
+  // A long chat draws its latest entries, and more on asking: thousands of entries make every change of the page slow.
+  // A question still waiting for you is always drawn.
+  const SHOWN = 300;
+
+  function firstShown(list, more) {
+    const waiting = list.findIndex((entry) => entry.kind === 'permission' && !entry.answered);
+    const start = Math.max(0, list.length - SHOWN - more);
+    return waiting >= 0 ? Math.min(start, waiting) : start;
+  }
+
+  function Earlier({ count, more }) {
+    const showMore = () => {
+      const element = log();
+      const fromBottom = element.scrollHeight - element.scrollTop;
+      more();
+      requestAnimationFrame(() => { element.scrollTop = element.scrollHeight - fromBottom; });
+    };
+    return html`<div class="notice"><button type="button" class="link-button" onClick=${showMore}>Show ${Math.min(count, SHOWN)} earlier of ${count}</button></div>`;
+  }
+
   function Log() {
+    const [extra, setExtra] = useState({ id: null, more: 0 });
     const shown = panel.log.shown.value;
     const list = panel.log.entries.value;
     const replaying = panel.replaying.value;
@@ -225,7 +249,14 @@
         break;
       }
     }
-    return html`<${Above} chatId=${id} />${list.map((entry) => html`<${Entry} key=${entry.key} entry=${entry} latest=${entry.key === latest} />`)}<${Live} />`;
+    let ended = -1;
+    for (let index = list.length - 1; index >= 0 && ended < 0; index -= 1) if (list[index].kind === 'turn_end') ended = index;
+    const working = ['working', 'starting'].includes(panel.state.value);
+    const more = extra.id === id ? extra.more : 0;
+    const start = firstShown(list, more);
+    const earlier = start ? html`<${Earlier} count=${start} more=${() => setExtra({ id, more: more + SHOWN })} />` : null;
+    return html`<${Above} chatId=${id} />${earlier}${list.slice(start).map((entry, index) => html`<${Entry} key=${entry.key} entry=${entry} latest=${entry.key === latest}
+      open=${working && start + index > ended} />`)}<${Live} />`;
   }
 
   panel.parts = { ...panel.parts, Log, ToolInput, showsInput };

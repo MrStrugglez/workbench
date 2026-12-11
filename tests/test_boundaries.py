@@ -22,7 +22,8 @@ PLACES = wb_modules.find(MODULES)
 LIB = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'server', 'lib', '*.py'))}
 # Slots core offers (docs/modules.md).
 CORE_SLOTS = {'rail', 'bar', 'settings.sections', 'settings.rows.notifications', 'settings.rows.chats', 'chat.places', 'chat.sending', 'chat.userText', 'chat.scopes',
-              'chat.told', 'chat.incoming', 'chat.replied', 'files.roots', 'settings.values', 'settings.save', 'folders.shown', 'agents.hidden'}
+              'chat.told', 'chat.incoming', 'chat.replied', 'files.roots', 'settings.values', 'settings.save', 'folders.shown', 'agents.hidden', 'folder.busy',
+              'chat.turn', 'chat.turnEnd'}
 APP_ATTRIBUTE = re.compile(r'\bapp\.([A-Za-z_]\w*)')
 WB_DEFINED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)\s*=(?!=)')
 WB_USED = re.compile(r'\bWB\.([A-Za-z_$][\w$]*)(\?\.)?')

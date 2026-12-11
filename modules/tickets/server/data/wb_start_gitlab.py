@@ -14,10 +14,11 @@ def open_mr(project_id, branch):
     return found[0] if found else None
 
 
-def make_mr(ticket, branch, target):
-    """An open merge request, yours, without a reviewer: the ticket's title, and a description that links the ticket."""
+def make_mr(ticket, branch, target, title=None, description=None):
+    """An open merge request, yours, without a reviewer: with the ticket's title and a description that links the ticket, unless you wrote them."""
     return wb_gitlab.api_json(f"projects/{ticket['projectId']}/merge_requests", {
-        'source_branch': branch, 'target_branch': target, 'title': title_of(ticket), 'description': f"Related to #{ticket['iid']}",
+        'source_branch': branch, 'target_branch': target, 'title': title or title_of(ticket),
+        'description': f"Related to #{ticket['iid']}" if description is None else description,
         'assignee_id': wb_gitlab.me()['id']})
 
 

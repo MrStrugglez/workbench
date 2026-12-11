@@ -25,6 +25,7 @@ class Tickets:
         # Tickets that left your list (closed, given away) since the server started: a page still open on one goes on working.
         self.left = {}
         self.chosen_branch = lambda repo, iid: None  # the name a start gave the ticket's branch, whatever it is (wb_starts)
+        self.mr_desk = None  # a ticket's merge request, for the part that shows it (wb_ticket_mr)
 
     def repos(self):
         return self.app.service('repos')

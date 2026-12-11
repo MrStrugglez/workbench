@@ -16,6 +16,10 @@
   const COMMENTS = 'comments';
 
   R.LEVELS = LEVELS;
+  // One of Claude's replies is a level of its own: reply-<its id>, from "See what changed" in the chat.
+  const REPLY = /^reply-(\d+)$/;
+  R.replyOf = (name) => REPLY.exec(name || '')?.[1] || null;
+  const isLevel = (name) => LEVELS.includes(name) || Boolean(R.replyOf(name));
   R.split = signal(localStorage.getItem(SPLIT) === '1');
   effect(() => localStorage.setItem(SPLIT, R.split.value ? '1' : '0'));
 
@@ -41,9 +45,10 @@
     const listing = computed(() => behind.value === COMMENTS);
     const under = T.kept(desk.key, 'level', 'all');
     const named = computed(() => (listing.value ? under.value : behind.value));
-    const level = computed(() => (LEVELS.includes(named.value) && !desk.merged.value ? named.value : 'all'));
+    const level = computed(() => (isLevel(named.value) && !desk.merged.value ? named.value : 'all'));
     effect(() => { if (!listing.value) under.value = level.value; });
-    const answer = computed(() => (level.value === 'uncommitted' ? desk.uncommitted : desk.all).state.value);
+    const resourceOf = (name) => (name === 'uncommitted' ? desk.uncommitted : R.replyOf(name) ? desk.reply(R.replyOf(name)) : desk.all);
+    const answer = computed(() => resourceOf(level.value).state.value);
 
     const filesAt = (name, data) => {
       if (name === 'since') return data.files.filter((file) => !desk.isReviewed(file));
@@ -88,8 +93,11 @@
       setOpen: opened.set,
       linesOf: (file) => diffOf(file).hunks.flatMap((hunk) => hunk.lines),
       gapsOf: (file) => gaps.list.value.filter((id) => id.startsWith(`${file.path}:`)).map((id) => id.slice(file.path.length + 1)),
+      resourceOf,
+      // Where you were before a reply's changes, to come back to with All changes.
+      beforeReply: null,
       setLevel: (name) => {
-        if (LEVELS.includes(name) && (name !== level.peek() || listing.peek() || T.frame.panel.peek())) T.frame.go(name);
+        if (isLevel(name) && (name !== level.peek() || listing.peek() || T.frame.panel.peek())) T.frame.go(name);
       },
       openList: () => T.frame.go(COMMENTS),
     });

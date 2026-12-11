@@ -49,6 +49,15 @@
     else setTimeout(focusOnceThere, LOOK_MS, find, left - 1);
   }
 
+  // The ticket's buttons are off until its text is read. Whoever moved on meanwhile keeps their place; the frame's own focus isn't moving on.
+  function focusWhenOn(selector, key, from = document.activeElement, left = LOOKS) {
+    const isStill = T.selectedKey.peek() === key && ([from, document.body].includes(document.activeElement) || document.activeElement.matches('.tf-centre, .tf-screen'));
+    if (!isStill || !left) return;
+    const button = document.querySelector(`${selector}:not(:disabled)`);
+    if (button) button.focus();
+    else setTimeout(focusWhenOn, LOOK_MS, selector, key, from, left - 1);
+  }
+
   function toChat(key) {
     F.close();
     const chat = T.chats.peek().find((each) => each.ticket === key && each.waiting > 0);
@@ -63,17 +72,21 @@
     requestAnimationFrame(() => focusOnceThere(startButton));
   }
 
+  // A step's place is one of these, else a screen of the ticket by its name, when there is one: a part that's off has none.
   const OPENS = {
     chat: toChat,
     start: toStart,
-    git: () => F.show('git'),
-    pipelines: () => F.show('pipelines'),
-    mr: () => F.show('mr'),
     comments: (key, kind) => { if (F.centre()?.comments) F.centre().comments(key, kind); else F.go('comments'); },
     since: () => F.go('since'),
-    ticket: (key, kind) => focusOn(() => document.querySelector(kind === 'hand' ? '[data-hand]' : '[data-close]')),
+    ticket: (key, kind) => requestAnimationFrame(() => focusWhenOn(kind === 'hand' ? '[data-hand]' : '[data-close]', key)),
   };
-  T.openNext = (row) => OPENS[row.next.lines[0]?.opens]?.(row.key, kindOf(row));
+  const placeOf = (row) => row.next.lines[0]?.opens;
+  T.canOpenNext = (row) => Boolean(OPENS[placeOf(row)] || (placeOf(row) && F.can(placeOf(row))));
+  T.openNext = (row) => {
+    const place = placeOf(row);
+    if (OPENS[place]) OPENS[place](row.key, kindOf(row));
+    else if (T.canOpenNext(row)) F.show(place);
+  };
 
   function StateLine({ ticket }) {
     const row = T.mineRow(WB.ticketKey(ticket));
@@ -81,7 +94,7 @@
     const yours = row.next.who === 'you' && row.next.lines.length;
     return html`<div class="mt-line"><${StateChips} state=${row.state} big old=${Boolean(T.mine.state.value.data?.problem)} />
       ${yours ? html`<b class=${`mt-you${row.next.stuck ? ' is-stuck' : ''}`}>You</b>` : null}
-      <button type="button" class="mt-step" disabled=${!row.next.lines.length} data-line=${more(row) ? lines(row).join('\n') : null} onClick=${() => T.openNext(row)}><${NextStep} row=${row} /></button></div>`;
+      <button type="button" class="mt-step" disabled=${!T.canOpenNext(row)} data-line=${more(row) ? lines(row).join('\n') : null} onClick=${() => T.openNext(row)}><${NextStep} row=${row} /></button></div>`;
   }
 
   Object.assign(T, { StateChips, GloopDot, NextStep, Running, Found, StateLine, Columns: () => html`<${Icon} name="columns" />` });

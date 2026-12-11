@@ -137,3 +137,27 @@ Don't copy:
 - Stages are joined as if each waits for the one before. Jobs with `needs` don't; keep drawing stages, as today.
 
 Nothing is open for the user.
+
+## As built (phase 9)
+
+- Server: the rules are `server/domain/wb_ci_rules.py` (rules 1–4, why a job failed) and `wb_ci_error.py` (rule 7, the first error line, from
+  `wb_ci_log.sectioned_lines`); the ticket's reads are `server/wb_ci_ticket.py` (`branch`: rows from GraphQL by `ref` and the merge request's own
+  pipelines, newest 12; `full`: who, progress, time left, the failed jobs with why; `about_job`; `why` for an earlier row). New route
+  `GET /api/pipelines/why`. Finished pipelines are kept 60 s (rule 5).
+- Whether a job deploys: an environment from the project's deployments changed since the pipeline was made (REST, `updated_after`, paged), or
+  `manualJob` from GraphQL. When GitLab can't say, it isn't kept and every job of that pipeline asks first ("GitLab couldn't say whether it deploys").
+  Only tried against the fake GitLab in `tests/offline/fake_pipelines.py`; not yet against a real one.
+- The head's Retry failed and Cancel act on the whole pipeline; when a job among them deploys, the question names it. An earlier pipeline is read
+  like the newest (`/branch?id=`), so its deploys ask too, and it's asked again after a write and once a minute after it ended.
+- A write isn't done until what's on screen has been asked again: its button stays busy meanwhile. After any write nothing of that project's
+  jobs and logs is kept. Stages keep their place when a job is retried (ordered by each stage's first try, `include_retried`).
+- Page: `web/state/ci-ticket.js` (`WB.pipelines.ticket`: writes one at a time per project, the 650 ms guard), `web/ui/ci-*.js` (screen, head,
+  graph, earlier rows, asks, log panel), `web/ui/pipeline-panel.js` (the tab), `web/pipelines-ticket.css`. The old page's Pipeline tab
+  (`web/pipeline-tab.js`) stays until the old page goes.
+- Differs from above:
+  - The log panel's "Go to error" still finds the error with `job-log.js`'s own patterns; the server's rule 7 gives the panel's "First error" box and
+    the reason under a failed job. The same patterns, so they agree.
+  - Each line of the log keeps the old sparkle for Ask Claude; the panel's First error has the arm.
+  - Cancel is the public outline button (purple border), not a filled one: it stops others' work, but isn't a run.
+  - The log panel for a worktree's setup isn't built: the setup log still opens where it did.
+  - Ask Claude about a failure adds "Don't commit or push." when the page asks hands off.

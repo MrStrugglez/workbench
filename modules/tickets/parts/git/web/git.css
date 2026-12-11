@@ -1,0 +1,247 @@
+/* A ticket's Git screen (docs/ticket-revamp/specs/git.md), laid out as GitHub Desktop is: a bar of big cells, the files or the history at the left
+   with the commit under them, and what's chosen at the right. Purple with a globe is what others will see. */
+
+.tg { --tg-left: 352px; position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; font-size: 13.5px; }
+.tg svg.icon { width: 16px; height: 16px; flex: none; }
+.tg code, .tg-log-command code { font: 12px var(--mono); }
+.tg .button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 11px; font-size: 13px; white-space: nowrap; }
+.tg .button:disabled { border-color: var(--border); background: var(--bg-strong); color: var(--muted); font-weight: 400; cursor: default; opacity: 1; }
+.tg .icon-button { width: 28px; min-width: 28px; height: 28px; }
+.tg .icon-button svg.icon { width: 15px; height: 15px; }
+.tg .link-button:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.tg-grow { flex: 1; min-width: 0; }
+.tg-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tg-ok { color: var(--ok); }
+.tg-bad { color: var(--bad); }
+.tg-warn { color: var(--warn); }
+.tg-public { color: var(--ch-gitlab); }
+.tg-small { color: var(--muted); font-size: 12px; }
+.tg-scroll { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.tg-scroll:focus { outline: none; }
+.tg-whole { grid-row: 1 / -1; }
+
+/* The bar */
+.tg-bar { flex: none; display: flex; height: 54px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.tg-cell { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 14px; border: 0; border-right: 1px solid var(--border); background: none; color: var(--text); font: inherit; line-height: 17px; text-align: left; cursor: pointer; }
+.tg-cell:last-child { border-right: 0; }
+.tg-cell > span { min-width: 0; }
+.tg-cell b, .tg-cell small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-cell b { font-size: 13px; font-weight: 600; }
+.tg-cell small { color: var(--muted); font-size: 12px; }
+.tg-cell > svg.icon, .tg-down { color: var(--muted); }
+.tg-cell > svg.icon { width: 17px; height: 17px; }
+.tg-cell:hover:not(:disabled), .tg-cell.on { background: var(--bg-strong); }
+.tg-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tg-cell:disabled { cursor: default; }
+.tg-cell:disabled b { color: var(--muted); font-weight: 500; }
+.tg-down { flex: none; margin-left: auto; line-height: 0; }
+.tg-down svg.icon { width: 13px; height: 13px; }
+.tg-cell-folder { width: 184px; }
+.tg-cell-branch { flex: 1 1 0; }
+.tg-cell-base { width: 178px; }
+.tg-cell-fetch { width: 132px; }
+.tg-cell-push { width: 170px; }
+.tg-cell.is-public { background: var(--ch-gitlab); color: var(--on-fill); }
+.tg-cell.is-public:hover:not(:disabled) { background: color-mix(in srgb, var(--ch-gitlab) 85%, var(--text)); }
+.tg-cell.is-public b { font-weight: 700; }
+.tg-cell.is-public small, .tg-cell.is-public > svg.icon { color: inherit; }
+.tg-cell.is-lent { box-shadow: inset 0 -2px 0 var(--warn); }
+.tg-cell.is-lent small, .tg-cell.is-warn small { color: var(--warn); }
+
+/* What's going on */
+.tg-banners { flex: none; }
+.tg-banner { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--warn-soft); line-height: 1.4; }
+.tg-banner > svg.icon { color: var(--warn); }
+.tg-banner.is-bad { background: var(--del-bg); white-space: pre-line; }
+.tg-banner.is-bad > svg.icon { color: var(--bad); }
+.tg-banner.is-busy { background: var(--accent-soft); }
+.tg-output { max-height: 180px; margin: 8px 0 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font: 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The left */
+.tg-main { flex: 1; display: grid; grid-template-columns: var(--tg-left) minmax(0, 1fr); min-height: 0; }
+.tg-left { display: grid; grid-template: 36px minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+.tg-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.tg-tabs button { position: relative; flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; }
+.tg-tabs button:hover { color: var(--text); }
+.tg-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tg-tabs .on { color: var(--text); font-weight: 600; }
+.tg-tabs .on::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--accent-strong); }
+.tg-count { display: inline-block; min-width: 19px; margin-left: 5px; padding: 0 6px; border-radius: 9px; background: var(--bg-strong); color: var(--text); font-size: 12px; font-weight: 500; line-height: 18px; }
+.tg-list-head { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: 12.5px; }
+.tg-file { position: relative; display: flex; align-items: center; height: 44px; padding-left: 12px; }
+.tg-file:hover, .tg-commit-row:hover { background: var(--bg-soft); }
+.tg-file.on, .tg-commit-row.on { background: var(--accent-soft); }
+.tg-file-go { flex: 1; min-width: 0; height: 100%; padding: 0 0 0 10px; border: 0; background: none; color: inherit; font: inherit; line-height: 17px; text-align: left; cursor: pointer; }
+.tg-file-go:focus-visible, .tg-commit-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tg-file-go b, .tg-file-go small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-file-go b { font-size: 13px; font-weight: 500; }
+.tg-file-go small { color: var(--muted); font-size: 12px; direction: rtl; text-align: left; } /* a long path loses its start, not its end */
+.tg-status { flex: none; width: 30px; color: var(--warn); font: 700 12px var(--mono); text-align: center; }
+.tg-status.is-A { color: var(--ok); }
+.tg-status.is-D { color: var(--bad); }
+/* 15px to look at, 26px to press */
+.tg .tg-box { appearance: none; position: relative; flex: none; width: 26px; height: 26px; margin: 0 -2px 0 -6px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.tg .tg-box:hover { background: var(--bg-strong); }
+.tg-box:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tg .tg-box::before { content: ""; position: absolute; inset: 5.5px; transform: none; opacity: 1; box-shadow: none; clip-path: none; width: 15px; height: 15px; border: 1px solid var(--muted); border-radius: 4px; }
+.tg .tg-box:checked::before, .tg .tg-box:indeterminate::before { border-color: var(--accent); background: var(--accent); }
+.tg .tg-box:checked::after { content: ""; position: absolute; inset: 8px auto auto 11px; width: 5px; height: 8px; border: solid var(--on-fill); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tg .tg-box:indeterminate::after { content: ""; position: absolute; inset: 12px auto auto 9px; width: 8px; height: 2px; border: 0; background: var(--on-fill); transform: none; }
+.tg-note { margin: 0; padding: 10px 14px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* The commit */
+.tg-commit { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: 60vh; padding: 10px 12px 12px; overflow-y: auto; border-top: 1px solid var(--border); background: var(--bg-soft); }
+.tg-commit.is-bare { padding-top: 0; }
+.tg-commit p { margin: 0; }
+.tg-commit input, .tg-commit textarea { display: block; width: 100%; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: inherit; font: inherit; resize: none; }
+.tg-commit input:focus, .tg-commit textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.tg-message { position: relative; }
+.tg-message input { padding-right: 46px; }
+.tg-message .arm { position: absolute; top: 3px; right: 3px; height: 25px; padding: 0 4px; }
+.tg-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+.tg .tg-two .button { width: 100%; height: 30px; padding: 0 6px; }
+.tg-two .button span { overflow: hidden; text-overflow: ellipsis; }
+.tg-two svg.icon, .tg-hand svg.icon:not(.gloop *) { width: 14px; height: 14px; }
+.tg-hand { display: grid; }
+.tg-hand .arm { width: 100%; height: 30px; padding: 0 6px; }
+.tg-hand .arm > span { display: inline-flex; align-items: center; gap: 6px; }
+.tg-hand small { font-size: 12px; font-weight: 400; }
+.tg .tg-last { flex: none; display: flex; align-items: center; gap: 8px; margin: -10px -12px 0; padding: 0 12px; height: 31px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tg .tg-last > span { overflow: hidden; text-overflow: ellipsis; }
+.tg .tg-last .link-button { flex: none; font-size: 12px; }
+.tg .is-bare .tg-last { margin: 0 -12px -12px; border-bottom: 0; }
+.tg-problem { padding: 4px 4px 6px 10px; border: 1px solid var(--bad); border-radius: 6px; background: var(--del-bg); overflow-wrap: anywhere; }
+.tg-problem .tg-output { margin-right: 6px; }
+
+/* The right */
+.tg-right { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.tg-file-head { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 8px 12px 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.tg-file-head b, .tg-file-head small { display: block; overflow: hidden; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.tg-file-head .tg-grow b { font: 600 13px/18px var(--mono); }
+.tg-file-head small { color: var(--muted); font: 12px/18px var(--mono); direction: rtl; text-align: left; }
+.tg-counts { flex: none; margin: 0 4px; font: 12px var(--mono); }
+.tg-counts b { display: inline; }
+.tg-code { padding-bottom: 40px; }
+.tg-line { display: grid; grid-template-columns: 40px 40px 18px minmax(0, 1fr); font: 12.5px/20px var(--mono); }
+.tg-line > i { padding-right: 8px; color: var(--muted); font-size: 11.5px; font-style: normal; text-align: right; user-select: none; }
+.tg-line > i + i + i { padding: 0; text-align: center; }
+.tg-line > span { padding-right: 12px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.tg-line.is-add { background: var(--add-bg); }
+.tg-line.is-del { background: var(--del-bg); }
+.tg-eol { color: var(--muted); }
+.tg-bar-line { display: block; width: 100%; padding: 0 0 0 98px; border: solid var(--border); border-width: 1px 0; background: var(--bg-soft); color: var(--muted); font: 12px/24px var(--mono); text-align: left; cursor: pointer; }
+.tg-bar-line:first-child { border-top: 0; }
+.tg-bar-line:hover { color: var(--text); }
+.tg-more { height: 1px; }
+
+/* History */
+.tg-history { position: relative; }
+.tg-graph { position: absolute; z-index: 1; top: 0; left: 0; pointer-events: none; }
+.tg-graph path { fill: none; stroke: var(--muted); stroke-width: 2; }
+.tg-graph path.is-own { stroke: var(--accent); }
+.tg-graph circle { fill: var(--muted); stroke: var(--bg); stroke-width: 2; }
+.tg-graph circle.is-own { fill: var(--accent); }
+.tg-graph circle.is-hollow { fill: var(--bg); stroke: var(--accent); }
+.tg-commit-row { display: block; width: 100%; height: 48px; padding: 6px 10px 0 44px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); background: none; color: inherit; font: inherit; line-height: 18px; text-align: left; cursor: pointer; }
+.tg-subject { display: block; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.tg-commit-row.is-base .tg-subject { color: color-mix(in srgb, var(--text) 75%, var(--muted)); }
+.tg-about { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tg-about > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tg .tg-ref { flex: none; max-width: 92px; padding: 0 6px; overflow: hidden; border: 1px solid var(--accent); border-radius: 5px; color: var(--accent); font: 11.5px/16px var(--mono); text-overflow: ellipsis; }
+.tg .tg-ref.is-pushed { border-color: var(--ch-gitlab); color: var(--ch-gitlab); }
+.tg .tg-ref.is-base { max-width: 122px; border-color: var(--border); color: var(--muted); }
+.tg-end { margin: 0; padding: 10px 12px 14px 44px; color: var(--muted); font-size: 12px; }
+.tg-end .link-button { font-size: 12px; }
+.tg-commit-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--border); }
+.tg-commit-head h1 { margin: 0; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.tg-commit-head p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tg-top { align-items: flex-start; }
+.tg-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin-top: 8px; color: var(--muted); font-size: 12.5px; }
+.tg-fold { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 4px 0 10px; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-soft); color: inherit; font: 12.5px var(--mono); text-align: left; cursor: pointer; }
+.tg-fold:hover { background: var(--bg-strong); }
+.tg-fold > span:first-child { line-height: 0; color: var(--muted); }
+.tg-fold svg.icon { width: 13px; height: 13px; }
+.tg-fold .tg-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-fold[aria-expanded=false] > span:first-child { transform: rotate(-90deg); }
+
+/* Nothing to commit, merged, no branch */
+.tg-page { width: 100%; max-width: 560px; margin: 0 auto; padding: 54px 28px 28px; }
+.tg-centred { text-align: center; }
+.tg-page h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.3; }
+.tg-page h1 svg.icon { width: 20px; height: 20px; }
+.tg-page > p { margin: 0 0 20px; color: color-mix(in srgb, var(--text) 75%, var(--muted)); }
+.tg-card { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); }
+.tg-card b, .tg-card small { display: block; }
+.tg-card small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* Menus */
+.tg-menu { position: absolute; z-index: 10; max-width: calc(100% - 16px); overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-soft); box-shadow: 0 16px 44px rgba(0, 0, 0, 0.35); font-size: 13px; }
+.tg-menu:focus { outline: none; }
+.tg-menu section { padding: 12px 14px; }
+.tg-menu section + section, .tg-menu section + .tg-items:not(:empty) { border-top: 1px solid var(--border); }
+.tg-menu h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.tg-menu p { margin: 6px 0 0; line-height: 1.45; }
+.tg-menu h2 + p { margin-top: 0; }
+.tg-menu section > .tg-row + .tg-row, .tg-menu p + .tg-row { margin-top: 9px; }
+.tg-menu .tg-below { margin-top: 12px; }
+.tg .tg-path, .tg .tg-new code, .tg .tg-conflict { padding: 0; background: none; }
+.tg-path { overflow-wrap: anywhere; line-height: 1.5; }
+.tg-items:not(:empty) { padding: 5px 0; }
+.tg-item { display: block; width: 100%; padding: 7px 14px; border: 0; background: none; color: inherit; font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
+.tg-item:hover:not(:disabled) { background: var(--bg-strong); }
+.tg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tg-item:disabled { color: var(--muted); cursor: default; }
+.tg-item small { display: block; color: var(--muted); font-size: 12px; }
+.tg-new { display: flex; gap: 9px; padding: 2px 0; font-size: 12.5px; }
+.tg-new code { color: var(--muted); line-height: inherit; }
+.tg-new span, .tg-conflict { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-conflict { display: block; }
+.tg-log-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.tg-log-command { margin: 0; padding: 10px 14px 0; color: var(--muted); }
+.tg-log { margin: 0; padding: 10px 14px 30px; font: 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tg-log-panel { overflow: auto; }
+
+/* Phase 6: discarding, stashes, a merge's conflicts, cleaning up */
+.tg-row-discard { visibility: hidden; color: var(--muted); }
+.tg-file:hover .tg-row-discard, .tg-file.on .tg-row-discard, .tg-row-discard:focus-visible { visibility: visible; }
+.tg .tg-row-discard svg.icon { width: 15px; height: 15px; }
+.tg-stash { display: flex; align-items: center; gap: 9px; margin: 10px 12px; padding: 7px 10px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 12.5px; }
+.tg-stash .link-button { font-size: 12.5px; }
+.tg-banner.is-ok { background: color-mix(in srgb, var(--ok) 14%, var(--bg)); }
+.tg-banner.is-ok > svg.icon { color: var(--ok); }
+.tg-file.is-conflict { padding-left: 2px; }
+.tg-conflict-state { flex: none; padding: 0 12px 0 8px; font-size: 12.5px; white-space: nowrap; }
+.tg-done-count { flex: none; padding-right: 6px; }
+.tg-list-head .chips { flex: none; }
+.tg-list-foot { margin: 0; padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }
+.tg-commit.is-merge .button { width: 100%; height: 32px; }
+.tg-resolved { flex: none; gap: 5px; padding: 0 6px; font-weight: 500; }
+.tg-cline { grid-template-columns: 56px minmax(0, 1fr); }
+.tg-conflict-block { border-block: 1px solid var(--border); }
+.tg-side-name { padding: 0 14px; font: 600 12px/26px var(--sans, inherit); }
+.tg-side.is-ours, .tg-side.is-ours .tg-line { background: color-mix(in srgb, var(--accent) 13%, var(--bg)); }
+.tg-side.is-ours .tg-side-name { background: color-mix(in srgb, var(--accent) 28%, var(--bg)); }
+.tg-side.is-theirs, .tg-side.is-theirs .tg-line { background: color-mix(in srgb, var(--muted) 12%, var(--bg)); }
+.tg-side.is-theirs .tg-side-name { background: color-mix(in srgb, var(--muted) 26%, var(--bg)); }
+.tg-side.is-base .tg-side-name { color: var(--muted); }
+.tg-note-line { border-bottom: 1px solid var(--border); }
+.tg-items-head { margin: 0; padding: 6px 14px 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.tg-kept { border-top: 1px solid var(--border); }
+.tg-menu-foot { margin: 0; padding: 0 14px 10px; }
+.tg-dialog-path code, .tg-dialog-check code { font: 12px var(--mono); overflow-wrap: anywhere; }
+.tg-dialog-path { margin: 2px 0; }
+.tg-dialog-check { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; cursor: pointer; }
+.tg-dialog-small { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 1300px) {
+  .tg { --tg-left: 300px; }
+  .tg-cell { gap: 8px; padding: 0 10px; }
+  .tg-cell-folder { width: 164px; }
+  .tg-cell-base { width: 168px; }
+  .tg-cell-fetch { width: 116px; }
+  .tg-cell-push { width: 150px; }
+  .tg .tg-two { grid-template-columns: minmax(0, 2fr) minmax(0, 3.4fr); gap: 6px; }
+  .tg .tg-two .button { padding: 0 4px; font-size: 12.5px; }
+  .tg-two svg.icon { display: none; }
+}
+.tg-cbar { padding-left: 64px; }

@@ -7,8 +7,10 @@ import json
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from urllib.parse import quote
 
+import wb_ci_rules
 import wb_gitlab
 
 PROJECT = re.compile(r'^[\w.-]*\w[\w.-]*(/[\w.-]*\w[\w.-]*)+$')
@@ -108,6 +110,64 @@ def for_ref(path, ref, count=10):
     return [rest_item(item, path) for item in found or []]
 
 
+BRANCH_RUNS = 12
+
+
+def rows(path, ref, mr=None):
+    """The newest pipelines of a branch and of its merge request, as rows (stages, title, person, duration), newest first."""
+    mine = f'mergeRequest(iid: {json.dumps(str(mr))}) {{ pipelines(first: {BRANCH_RUNS}) {{ {LIST_FIELDS} }} }}' if mr else ''
+    query = (f'query {{ project(fullPath: {json.dumps(path)}) {{ pipelines(ref: {json.dumps(ref)}, first: {BRANCH_RUNS}) {{ {LIST_FIELDS} }} '
+             f'{mine} }} }}')
+    project = wb_gitlab.graphql(query).get('project') or {}
+    nodes = ((project.get('pipelines') or {}).get('nodes') or []) + ((((project.get('mergeRequest') or {}).get('pipelines')) or {}).get('nodes') or [])
+    found = {}
+    for node in nodes:
+        item = list_item(node, path)
+        found[item['id']] = {**item, 'webUrl': f"https://{wb_gitlab.host()}/{path}/-/pipelines/{item['id']}"}
+    return sorted(found.values(), key=lambda item: item['id'], reverse=True)[:BRANCH_RUNS]
+
+
+def has_any(path):
+    """Whether the project has had a pipeline at all (a project without CI has none)."""
+    query = f'query {{ project(fullPath: {json.dumps(path)}) {{ pipelines(first: 1) {{ nodes {{ id }} }} }} }}'
+    return bool((((wb_gitlab.graphql(query).get('project') or {}).get('pipelines')) or {}).get('nodes'))
+
+
+def passed_on(path, ref, count=5):
+    """The last passed pipelines on a branch, for how long one usually takes."""
+    query = f'query {{ project(fullPath: {json.dumps(path)}) {{ pipelines(ref: {json.dumps(ref)}, status: SUCCESS, first: {count}) {{ {LIST_FIELDS} }} }} }}'
+    project = wb_gitlab.graphql(query).get('project') or {}
+    return [list_item(node, path) for node in ((project.get('pipelines') or {}).get('nodes') or [])]
+
+
+DEPLOYMENT_PAGES = 20
+
+
+def deploying(path, pipeline_id, made_at=None):
+    """({name of a job GitLab gives an environment: the environment}, names of its manual jobs). A job deploys if it's either
+    (rule 4); GitLab makes a deployment for each such job when the pipeline is made, so the deployments looked through are
+    those changed since then (an older pipeline's aren't among the project's newest). Raises GitLabError when either
+    can't be told: then it isn't known, and the page asks."""
+    since = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(_epoch(made_at) - 60)) if made_at else None
+    found = wb_gitlab.api_pages(f'{_project(path)}/deployments?order_by=updated_at&sort=asc'
+                                + (f'&updated_after={quote(since)}' if since else ''), DEPLOYMENT_PAGES)
+    if len(found) >= DEPLOYMENT_PAGES * 100:
+        raise wb_gitlab.GitLabError("Too many deployments to tell which of this pipeline's jobs deploy.")
+    environments = {(item.get('deployable') or {}).get('name'): (item.get('environment') or {}).get('name') for item in found
+                    if ((item.get('deployable') or {}).get('pipeline') or {}).get('id') == pipeline_id}
+    gid = json.dumps(f'gid://gitlab/Ci::Pipeline/{pipeline_id}')
+    query = f'query {{ project(fullPath: {json.dumps(path)}) {{ pipeline(id: {gid}) {{ jobs(first: 100) {{ nodes {{ name manualJob }} }} }} }} }}'
+    pipeline = (wb_gitlab.graphql(query).get('project') or {}).get('pipeline')
+    if not pipeline or not isinstance(pipeline.get('jobs'), dict):
+        raise wb_gitlab.GitLabError("GitLab didn't say which of this pipeline's jobs are manual.")
+    environments.pop(None, None)
+    return environments, {node['name'] for node in pipeline['jobs'].get('nodes') or [] if node.get('manualJob')}
+
+
+def _epoch(at):
+    return datetime.fromisoformat(at.replace('Z', '+00:00')).timestamp()
+
+
 def list_item(node, path):
     stages = ((node.get('stages') or {}).get('nodes') or [])
     return {'project': path, 'id': int(GID.search(node['id']).group(1)), 'iid': int(node['iid']),
@@ -143,7 +203,7 @@ def pipeline(path, pipeline_id):
     base = f'{_project(path)}/pipelines/{pipeline_id}'
     with ThreadPoolExecutor(3) as pool:
         item = pool.submit(wb_gitlab.api, base)
-        jobs = pool.submit(wb_gitlab.api_pages, f'{base}/jobs', max_pages=5)
+        jobs = pool.submit(wb_gitlab.api_pages, f'{base}/jobs?include_retried=true', max_pages=5)
         bridges = pool.submit(wb_gitlab.api_pages, f'{base}/bridges', max_pages=2)
         item, jobs, bridges = item.result(), jobs.result(), bridges.result()
     summary = {**rest_item(item, path), 'duration': item.get('duration'), 'queued': item.get('queued_duration'),
@@ -154,22 +214,22 @@ def pipeline(path, pipeline_id):
 
 
 def stages(jobs):
-    """Jobs by stage; stages ordered by their first job (GitLab numbers jobs in the order of their stages)."""
-    by_stage = {}
+    """Jobs by stage, each job's latest try only; stages ordered by their first job, retried ones included (GitLab numbers
+    jobs in the order of their stages, and gives a retried job a new, higher number: by its latest try a stage would move)."""
+    first, latest = {}, {}
     for job in sorted(jobs, key=lambda j: j['id']):
-        by_stage.setdefault(job.get('stage') or 'test', []).append(job_item(job))
+        stage = job.get('stage') or 'test'
+        first.setdefault(stage, job['id'])
+        latest[(stage, job['name'])] = job
+    by_stage = {stage: [] for stage in sorted(first, key=first.get)}
+    for (stage, _), job in latest.items():
+        by_stage[stage].append(job_item(job))
     return [{'name': name, 'status': stage_status(found), 'jobs': sorted(found, key=lambda j: j['name'])}
             for name, found in by_stage.items()]
 
 
-STATUS_ORDER = ('failed', 'running', 'pending', 'preparing', 'waiting_for_resource', 'created', 'manual', 'scheduled',
-                'canceled', 'success', 'skipped')
-
-
-def stage_status(jobs):
-    """The stage's status as GitLab shows it: failed if a job that may not fail did, else the busiest job's."""
-    statuses = {('failed' if not job['allowFailure'] else 'success') if job['status'] == 'failed' else job['status'] for job in jobs}
-    return next((status for status in STATUS_ORDER if status in statuses), 'success')
+STATUS_ORDER = wb_ci_rules.STATUS_ORDER
+stage_status = wb_ci_rules.stage_state
 
 
 def job_item(job):

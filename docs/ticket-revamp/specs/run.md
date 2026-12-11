@@ -402,3 +402,18 @@ Until answered, build what's in the last column.
 | 2 | Restarting Workbench stops your apps. Should Restart ask first when one runs, as it does while Claude works? Core's `shut_down` would need a slot for it | it doesn't ask (48) |
 | 3 | May Claude ever replace another ticket's app, after asking you? | never; you press Run (44) |
 | 4 | miebooks-android is native Android, without `launch.json`. Should Run support that? | no (6) |
+
+## As built (phase 7)
+
+- The Run button is worked out by the server for every device in the list (`GET /api/run/screen` answers `buttons: {device id: …}`), so the
+  page only draws it and a choice never waits for an answer.
+- A refusal (rule 15.2) names another ticket's run before this ticket's own.
+- The log's file starts with the run's title and the `$` line of each command; a whole shell line (a `preLaunchTask`, the API) runs in `/bin/sh`
+  under your login shell, because an interactive zsh ignores SIGTERM and Stop would wait 8 seconds for the force.
+- While the first look for devices is out the line under Run says "Looking for devices." instead of "There is no device to run on yet."
+- Claude's route stays `POST /api/app-run/agent` (chats already know it). The old page's `/api/app-run/*` routes are kept over the new runner
+  for the old page; its start replaces what's in the way, and `before` is gone.
+- The Tasks screen on the new page is still the old Run tab until phase 8.
+- The log lines (`ar-parse.js`, `ar-log.js`) are now core's `web/log-read.js` and `web/log-view.js`; the old page keeps its own copies until it goes.
+- Tested with stand-ins only: flutter, dotnet, adb, the emulator and xcrun (`tests/offline`). **Nothing was built, installed or run on a real
+  device.** Whether several screenshots on the clipboard paste as pictures in a chat app wasn't checked: it would have replaced your clipboard.

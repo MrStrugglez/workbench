@@ -154,7 +154,7 @@
       button.blur();
     };
     return html`
-      <button class="jd-logbtn jd-err" hidden=${!view?.hasError()} onClick=${() => { view?.jumpToError(); changed(); }}><${Glyph} name="down" />Jump to error</button>
+      <button class="jd-logbtn jd-err" hidden=${!view?.hasError()} onClick=${() => { view?.jumpToError(); changed(); }}><${Glyph} name="down" />Go to error</button>
       <label class="jd-find"><${Glyph} name="search" /><input type="search" placeholder="Find" aria-label="Find in the log" ref=${input} onKeyDown=${onFind} /><small>${found}</small>
         <button class="jd-logbtn jd-icon" title="Previous" onClick=${(event) => { event.preventDefault(); find(-1); }}><${Glyph} name="up" /></button><button
           class="jd-logbtn jd-icon" title="Next (Enter)" onClick=${(event) => { event.preventDefault(); find(1); }}><${Glyph} name="down" /></button></label>
@@ -164,5 +164,5 @@
       <a class="jd-logbtn" hidden=${!job?.webUrl} href=${job?.webUrl ? `${job.webUrl}/raw` : null} target="_blank" rel="noopener" title="The raw log on GitLab"><${Glyph} name="ext" />Raw</a>`;
   }
 
-  Object.assign(WB.jobDrawer, { open, close });
+  Object.assign(WB.jobDrawer, { open, close, Log });
 })();

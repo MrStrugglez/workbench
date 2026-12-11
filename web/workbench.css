@@ -1272,3 +1272,63 @@ body.rail-over .app-body { position: relative; padding-left: 60px; }
 @media (prefers-reduced-motion: reduce) {
   .chips .chips-run, .side-panel { animation: none; }
 }
+
+/* A log's entries (log-view.js), for every log at the side. */
+.arl-row, .arl-line, .arl-frame, .arl-msg, .arl-package-list { white-space: pre-wrap; }
+.arl-task { margin: 8px 0 2px; color: var(--accent); font-weight: 600; }
+/* An entry: a copy button on hover, a soft highlight under the pointer. */
+.arl-entry { position: relative; padding: 0 44px 0 18px; }
+.arl-entry:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.arl-tools { position: absolute; top: 1px; right: 12px; display: flex; flex-direction: row-reverse; gap: 4px; }
+.arl-copy, .arl-ask { display: none; align-items: center; justify-content: center; width: 24px; height: 20px; padding: 0;
+  border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--muted); cursor: pointer; }
+.arl-entry:hover .arl-copy, .arl-copy:focus-visible { display: inline-flex; }
+.arl-copy:hover { color: var(--text); }
+.arl-copy svg.icon, .arl-ask svg.icon { width: 12px; height: 12px; }
+/* An error's Ask Claude: always there, so errors stand out as something to ask about. */
+.arl-ask { display: inline-flex; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); color: var(--accent); }
+.arl-ask:hover { background: var(--accent); color: var(--on-fill); }
+.arl-error { padding-right: 72px; }
+.arl-entry.arl-here { box-shadow: inset 3px 0 0 var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); }
+/* URLs, GUIDs and file locations: a click copies them. */
+.arl-token { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 2px;
+  border-radius: 3px; cursor: copy; }
+.arl-token:hover { text-decoration-style: solid; background: color-mix(in srgb, currentColor 12%, transparent); }
+.arl-cmd { margin: 4px 0; color: var(--accent); }
+.arl-ok { color: var(--ok); }
+.arl-lv-W.arl-row { color: var(--warn); }
+.arl-lv-E.arl-row { color: var(--bad); }
+/* A logger's box without its frame: all of it in its colour, held together by a thin rule. */
+.arl-box { --arl-tone: var(--text); margin: 2px 0; padding-left: 9px; border-left: 2px solid color-mix(in srgb, var(--arl-tone) 40%, transparent); color: var(--arl-tone); }
+.arl-box.arl-flat { margin: 0; }
+.arl-box-head { display: flex; align-items: baseline; gap: 1ch; }
+.arl-box:not(.arl-flat) > .arl-box-head { font-weight: 600; }
+.arl-kind { flex: none; opacity: 0.75; }
+.arl-msg { flex: 1; min-width: 0; }
+.arl-time { flex: none; color: var(--muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.arl-box-body { padding-bottom: 2px; }
+.arl-key { opacity: 0.7; }
+.arl-divider { margin: 3px 0; border: 0; border-top: 1px dashed color-mix(in srgb, var(--arl-tone) 35%, transparent); }
+.arl-crash { --arl-tone: var(--bad); }
+/* Android's lines: the tag once for its lines, coloured by level. */
+.arl-group { display: flex; gap: 10px; color: var(--muted); }
+.arl-tag { flex: none; width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+.arl-tag b { display: inline-block; width: 1.4em; font-weight: 700; }
+.arl-group-body { flex: 1; min-width: 0; }
+.arl-lv-W.arl-group { color: var(--warn); }
+.arl-lv-E.arl-group { margin: 2px 0; color: var(--bad); }
+/* Stack traces: the first frames, the rest folded; Flutter's and the platform's own frames quieter. */
+.arl-stack { margin: 1px 0 2px; padding-left: 12px; border-left: 1px solid var(--border); }
+.arl-frame .arl-where { opacity: 0.75; }
+.arl-frame.arl-lib { opacity: 0.6; }
+.arl-async { color: var(--muted); font-style: italic; opacity: 0.6; }
+.arl-more { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11.5px; cursor: pointer; }
+.arl-more:hover { text-decoration: underline; }
+.arl-packages .arl-more { color: var(--muted); }
+.arl-package-list { padding: 2px 0 4px 12px; border-left: 1px solid var(--border); color: var(--muted); }
+.arl-from-tool { color: var(--text); }
+.arl-ask.arm { display: inline-flex; width: auto; height: 20px; border: 0; background: none; }
+.arl-dotnet { margin: 1px 0; }
+.arl-dotnet-body { padding-left: 6ch; color: var(--muted); }
+.arl-lv-W.arl-dotnet { color: var(--warn); }
+.arl-lv-E.arl-dotnet { color: var(--bad); }

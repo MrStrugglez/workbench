@@ -4,10 +4,12 @@ and skipped, so one broken module can't stop the step for the rest; except Confl
 the user asked (a folder that doesn't exist, say) and goes through to them.
 
 Slots core offers: chat.scopes (kinds of chat), chat.told (extra words for a scope's chats), chat.incoming (what a
-message carries along), chat.replied (Claude's reply text), files.roots (folders a chat's file links may read),
+message carries along), chat.replied (Claude's reply text), chat.turn (a reply starts or ends; the end's answers
+go out as a turn_changes event joined to its turn_end), files.roots (folders a chat's file links may read),
 settings.values (what Settings shows besides config.json), settings.save (changes, config: puts the changes to its
 own keys into config, may answer a function to run once it's written), folders.shown (folders Settings may show in
-Finder), agents.hidden (ids of Claude's agents to leave out). docs/modules.md lists them all, with modules' own."""
+Finder), agents.hidden (ids of Claude's agents to leave out), folder.busy (what runs in a
+folder, and what can't be done there meanwhile). docs/modules.md lists them all, with modules' own."""
 
 import sys
 import traceback

@@ -40,7 +40,6 @@
     const dialog = WB.dialog({ title: 'Keys', wide: true, bare: true, body: '<div data-part></div>' });
     dialog.onClose(mount(dialog.element.querySelector('[data-part]'), KeyList, {}, 'the keys'));
   }
-  T.showKeys = showKeys;
 
   const isUnder = (key) => !key.beside && (WB.sidePanel.shown.peek() || (T.drop.open.peek() && WB.slotItems('ticket.keys').some((fill) => fill.keys.includes(key))));
 

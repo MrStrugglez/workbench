@@ -10,6 +10,7 @@ import wb_git
 import wb_gitlab
 import wb_marks
 import wb_position
+import wb_reply_git
 import wb_review_git
 from wb_reviews import HOW_TO_ANSWER, Reviews
 from wb_shared import Conflict, NotFound, one_shot, ticket_ids
@@ -45,7 +46,8 @@ class Review:
     def changes(self, project_id, iid, query):
         workspace = self.app.service('tickets').require_repo(project_id, iid)
         review = self.store.load(workspace['key'])
-        return wb_compare.compare(wb_review_git, workspace, review, query.get('level') or 'all', query.get('fingerprint') == '1')
+        reply = wb_reply_git.ends(workspace['repo'], workspace['key'], query.get('reply')) if query.get('level') == 'reply' else None
+        return wb_compare.compare(wb_review_git, workspace, review, query.get('level') or 'all', query.get('fingerprint') == '1', reply)
 
     def change(self, body):
         """A change to your review (a comment, a reply, a file marked reviewed). Marking a file reviewed keeps that

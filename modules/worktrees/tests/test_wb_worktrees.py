@@ -40,7 +40,7 @@ class FakeApp:
     def config(self):
         return {'worktreeSetup': {'group/app': {'copy': ['config/*.env'], 'setup': ''}}}
 
-    def require_quiet(self, folder, name, untracked=False):
+    def require_quiet(self, folder, name, untracked=False, act='switch'):
         if run_git(folder, 'status', '--porcelain', f"--untracked-files={'all' if untracked else 'no'}"):
             raise Conflict(f'{name} has uncommitted changes.')
 
@@ -114,6 +114,17 @@ class WorktreesTest(unittest.TestCase):
         self.worktrees.set_up(self.clone, 'group/app', path)
         self.assertTrue(os.path.isfile(os.path.join(path, 'config', 'local.env')))
         self.assertIsNone(wb_worktrees.setup_state(path))
+
+    def test_copies_only_what_the_worktrees_branch_ignores_too(self):
+        """Review 8, server 2: an older branch without the ignore line gets no env file it could commit."""
+        run_git(self.clone, 'branch', '9-old', 'main')
+        write(self.clone, '.gitignore', 'config/*.env\n# more\n')
+        commit(self.clone, 'later')
+        path, _ = self.worktrees.open(self.clone, 9, '9-old', 'main')
+        write(path, '.gitignore', '')
+        commit(path, 'no ignores on this branch')
+        self.assertEqual(wb_worktrees.copy_setup_files(self.clone, path, ['config/*.env']), [])
+        self.assertEqual(run_git(path, 'status', '--porcelain').strip(), '')
 
     def test_removes_only_its_own_worktrees(self):
         path = self.open_ticket_worktree()

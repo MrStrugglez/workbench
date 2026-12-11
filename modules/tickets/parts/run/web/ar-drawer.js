@@ -107,7 +107,7 @@
         <span class="muted">${run.by === 'claude' ? 'started by Claude ' : ''}<${Ago} at=${run.started} />${A.isLive(run)
           ? html` · <${Since} at=${run.started} />` : run.ended ? ` · took ${WB.duration(run.ended - run.started)}` : ''}</span>
         <span class="spacer"></span>
-        ${run.kind === 'app' && A.isLive(run) && run.id === A.run.state.peek().data?.app?.id ? html`<${A.RunButtons} now=${run} />`
+        ${run.kind === 'app' && A.isLive(run) && run.id === A.appIn(A.run.state.peek().data, run.folder)?.id ? html`<${A.RunButtons} now=${run} />`
           : A.isLive(run) ? html`<button type="button" class="button small ar-stop" disabled=${stop.busy}
           onClick=${() => stop.run()}><${Icon} name="stop" />Stop</button>` : null}
       </div>

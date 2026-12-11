@@ -1,7 +1,7 @@
 // Toasts and dialogs.
 //   WB.toast(html, kind, { undo }): a note at the top for 4 s (9 s for 'error'); with `undo`, an Undo button, for 7 s.
 //   WB.dialog({ title, body, actions, wide, closeLabel, bare }) → handle: a modal dialog. `body` is HTML; `actions` are
-//   { label, primary, danger, busyLabel, run(handle) }, and run returning false keeps it open. `bare` leaves out the
+//   { label, primary, danger, public (purple: others on GitLab see it), busyLabel, run(handle) }, and run returning false keeps it open. `bare` leaves out the
 //   row of buttons. It closes with its ✕, Esc or a click outside, except while busy (an action running, or
 //   handle.busy(true) from the body's own work). The handle: element, close(), showError(error), busy(on), buttons,
 //   onClose(fn).
@@ -52,7 +52,7 @@
       <${Html} class="dialog-body" html=${body} />
       <${ErrorBox} error=${state.error.value} />
       ${bare ? null : html`<div class="dialog-actions">${buttons.map((action, index) => html`<button key=${index}
-          class=${`button${action.primary ? ' primary' : ''}${action.danger ? ' danger' : ''}`} disabled=${busy}
+          class=${`button${action.primary ? ' primary' : ''}${action.danger ? ' danger' : ''}${action.public ? ' public' : ''}`} disabled=${busy}
           aria-busy=${running === index ? 'true' : null} onClick=${() => press(action, index)}>
           ${running === index && action.busyLabel ? action.busyLabel : action.label}</button>`)}</div>`}
     </div>`;

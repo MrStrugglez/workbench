@@ -95,27 +95,37 @@ def remove(clone, path):
 
 def copy_setup_files(clone, path, patterns):
     """Copies the gitignored files matching the patterns (and Claude's local settings) from the clone, where the
-    worktree doesn't have them yet. Returns the paths copied."""
-    matched = set()
-    for pattern in [*ALWAYS_COPIED, *patterns]:
-        pattern = pattern.strip().lstrip('/')
-        if not pattern or '..' in pattern.split('/'):
-            continue
-        for found in glob.glob(os.path.join(clone, pattern), recursive=True):
-            if os.path.isfile(found):
-                matched.add(os.path.relpath(found, clone))
-    if not matched:
-        return []
-    ignored = wb_git.git(clone, 'check-ignore', '--', *sorted(matched), check=False).split('\n')
+    worktree doesn't have them yet and its branch ignores them too; never into the clone itself. Returns the paths copied."""
     copied = []
-    for relative in sorted(set(filter(None, ignored)) & matched):
+    if os.path.realpath(clone) == os.path.realpath(path):
+        return copied
+    wanted = [relative for relative in setup_files(clone, patterns) if not os.path.exists(os.path.join(path, relative))]
+    # Only what the worktree's own branch ignores too: elsewhere a copied env file or key could be committed.
+    ignored = set(wb_git.git(path, 'check-ignore', '--', *wanted, check=False).split('\n')) if wanted else set()
+    for relative in wanted:
         target = os.path.join(path, relative)
-        if os.path.exists(target):
+        if relative not in ignored:
             continue
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copy2(os.path.join(clone, relative), target)
         copied.append(relative)
     return copied
+
+
+def setup_files(folder, patterns):
+    """The gitignored files in the folder that setting a worktree up is about, by their path in it."""
+    matched = set()
+    for pattern in [*ALWAYS_COPIED, *patterns]:
+        pattern = pattern.strip().lstrip('/')
+        if not pattern or '..' in pattern.split('/'):
+            continue
+        for found in glob.glob(os.path.join(folder, pattern), recursive=True):
+            if os.path.isfile(found):
+                matched.add(os.path.relpath(found, folder))
+    if not matched:
+        return []
+    ignored = wb_git.git(folder, 'check-ignore', '--', *sorted(matched), check=False).split('\n')
+    return sorted(set(filter(None, ignored)) & matched)
 
 
 def _git_dir(path):
@@ -152,6 +162,15 @@ def setup_state(path):
         except OSError:
             state['log'] = ''
     return state
+
+
+def setup_log(path):
+    """All the last setup printed, or None when there's none."""
+    try:
+        with open(_setup_file(path, 'log'), encoding='utf-8', errors='replace') as file:
+            return file.read()
+    except (TypeError, OSError):
+        return None
 
 
 def _write_state(path, **state):

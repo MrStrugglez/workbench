@@ -4,7 +4,7 @@
 // a reload.
 
 (() => {
-  const { html, Html, useEffect, useMemo } = WB.ui;
+  const { html, Html, useEffect, useLayoutEffect, useMemo } = WB.ui;
   const panel = WB.chatPanel;
   const working = (state) => state === 'working' || state === 'starting';
 
@@ -83,14 +83,17 @@
     useEffect(() => showDraft(key), [key]);
     const id = panel.id.value;
     const blocker = panel.ask('blocker', id) || null;
-    useEffect(() => {
+    // Asked while drawing, so words that follow signals (a ticket's start) is drawn again when they change.
+    const placed = panel.place()?.placeholder;
+    const placeholder = typeof placed === 'function' ? panel.ask('placeholder', panel.context()) : placed || 'Message Claude';
+    const sendLine = panel.ask('sendLine', id);
+    // In the same drawing as the rest of the page, never a moment behind it.
+    useLayoutEffect(() => {
       const input = WB.$('chat-input');
-      const placeholder = panel.place()?.placeholder;
       input.disabled = !!blocker;
-      input.placeholder = blocker ? blocker.text
-        : typeof placeholder === 'function' ? panel.ask('placeholder', panel.context()) : placeholder || 'Message Claude';
+      input.placeholder = blocker ? blocker.text : placeholder;
       WB.$('chat-blocker').hidden = !blocker;
-      sayOnSend(panel.ask('sendLine', id));
+      sayOnSend(sendLine);
     });
     if (!blocker) return null;
     const act = () => (blocker.action === 'new-chat' ? WB.newChat() : panel.ask('blockerAction', blocker.action));

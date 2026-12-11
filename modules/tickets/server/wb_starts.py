@@ -281,8 +281,17 @@ def copied(start):
     return json.loads(json.dumps(start))
 
 
+_made = []
+
+
+def the_starts(app):
+    if not _made:
+        _made.append(Starts(app, the_tickets(app)))
+    return _made[0]
+
+
 def routes(app):
-    starts = Starts(app, the_tickets(app))
+    starts = the_starts(app)
     return {
         'GET /api/starting': lambda query: starts.answer(query, query.get('look') == '1'),
         'POST /api/starting/begin': starts.begin,

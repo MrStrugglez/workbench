@@ -7,7 +7,7 @@
 //                          started, ended, error, failedStep } plus, for the app: config, device, deviceName, ready,
 //                          note, noteAt; for a task: steps (the labels it goes through). State: the app's
 //                          starting|running|stopped|failed, a task's running|done|failed|stopped.
-//   WB.appRun.runsIn(data, folder) the runs of a folder; appIn(data, folder) its app run, if the latest is its
+//   WB.appRun.runsIn(data, folder) the runs of a folder; appIn(data, folder) its newest app run
 //   WB.appRun.options(folder) resource: { folder, configs: [{ name, mode, preLaunchTask, fromClone }], platforms,
 //                          tasks: [{ label, detail, steps }] (tasks.json), tasksError }
 //   WB.appRun.devices(folder) resource: { devices: [{ id, name, kind, running }] }, apart since it takes seconds
@@ -26,7 +26,8 @@
   const isLive = (run) => LIVE.includes(run?.state);
   const busy = (data) => Boolean(data?.runs?.some(isLive));
   const runsIn = (data, folder) => (data?.runs || []).filter((r) => r.folder === folder);
-  const appIn = (data, folder) => (data?.app?.folder === folder ? data.app : null);
+  // Another ticket's app may have started since (two run at once): the folder's own newest app run, not the latest of all.
+  const appIn = (data, folder) => (data?.runs || []).find((r) => r.kind === 'app' && r.folder === folder) || (data?.app?.folder === folder ? data.app : null);
   const findRun = (id) => run.state.peek().data?.runs?.find((r) => r.id === id);
 
   // Asked often even when nothing runs, so a run Claude starts shows within seconds.
@@ -148,9 +149,9 @@
     }
   }
 
-  // Stops a run: the app's latest unless another is named.
+  // Stops a run, or sends r / R to one: the one shown, named, since another ticket's app may run too.
   const stop = async (id) => run.set(await WB.api('/api/app-run/stop', { run: id }));
-  const send = async (what) => run.set(await WB.api('/api/app-run/send', { what }));
+  const send = async (what, id) => run.set(await WB.api('/api/app-run/send', { what, run: id }));
 
   // The steps of a start, in order, for the progress marks (the second depends on the device).
   const STEPS = ['Getting ready', 'Starting the emulator|Starting the simulator|Finding the phone|Finding the device', 'Building the app', 'Installing', 'Starting the app'];

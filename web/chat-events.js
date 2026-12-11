@@ -114,12 +114,18 @@
         add({ kind: 'mode', event });
         break;
       case 'turn_end':
-        add({ kind: 'turn_end', event });
+        add({ kind: 'turn_end', event }, `turn ${event.seq}`);
         if (isLive) {
           WB.emit('chat-turn-ended');
           WB.notify('Claude is done', panel.ask('doneTitle') || panel.place()?.label || '');
         }
         break;
+      case 'turn_changes': {
+        // What a reply changed comes a moment after its end: it joins that end.
+        const index = where.get(`turn ${event.of}`);
+        if (index !== undefined) update(`turn ${event.of}`, { event: { ...list[index].event, changes: event.changes } });
+        break;
+      }
       default: break;
     }
   }

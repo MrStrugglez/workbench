@@ -66,7 +66,6 @@
       html`<${Runs} data=${data} project=${ticket.project} ws=${ws} branch=${branch} picked=${picked} setPicked=${setPicked} runHere=${runHere} />`}<//>`;
   }
 
-  WB.pipelineTab = { Screen: PipelineTab };
 
   function Runs({ data, project, ws, branch, picked, setPicked, runHere }) {
     const newest = data.shown?.pipeline.id;

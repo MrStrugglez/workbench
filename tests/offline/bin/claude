@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for Claude Code, first in PATH for the ticket page's tests, so no chat and no draft ever reaches the real one.
-A chat answers each message after a moment: a review round with a reply to every comment it names, anything else with "Done.".
+A chat answers each message after a moment: a review round with a reply to every comment it names, anything else with "Done.";
+each line "Write <path>: <text>" in a message writes that file in its folder first, as an edit would.
 Asked once (-p without stream-json), it prints a reply to a colleague. What it was sent is added to the file
 WORKBENCH_OFFLINE_CLAUDE names, a line of JSON each; the same file with `.slow` beside it holds how many seconds it thinks,
 and with `.answers` what it prints when asked once: [[a regex searched in the prompt, the answer, or null to fail]]."""
@@ -58,6 +59,10 @@ def chat():
         text = content if isinstance(content, str) else '\n'.join(part.get('text', '') for part in content)
         told('chat', text)
         think()
+        for path, words in re.findall(r'^Write (\S+): (.*)$', text, re.MULTILINE):
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as file:
+                file.write(words + '\n')
         say({'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': answer(text)}]}})
         say({'type': 'result', 'is_error': False, 'duration_ms': 600, 'total_cost_usd': 0})
 

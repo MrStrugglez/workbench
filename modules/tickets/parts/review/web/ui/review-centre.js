@@ -54,8 +54,9 @@
     const state = desk.answer.value;
     const waiting = desk.shown.value.level !== desk.level.value && state.status !== 'failed';
     return html`<div class=${`cr-tools${state.refreshing ? ' is-refreshing' : ''}`}>
-      ${desk.merged.value ? null : html`<${Levels} desk=${desk} />`}
-      ${desk.cameFrom.value ? html`<${ToList} desk=${desk} />` : desk.merged.value ? html`<${WhatWasMerged} desk=${desk} ws=${ws} />` : html`<${Compared} desk=${desk} />`}
+      ${R.replyOf(desk.level.value) ? html`<${R.OneReply} desk=${desk} />` : html`
+        ${desk.merged.value ? null : html`<${Levels} desk=${desk} />`}
+        ${desk.cameFrom.value ? html`<${ToList} desk=${desk} />` : desk.merged.value ? html`<${WhatWasMerged} desk=${desk} ws=${ws} />` : html`<${Compared} desk=${desk} />`}`}
       ${waiting ? html`<span class="spinner"></span>` : null}
       ${state.stale ? html`<${StaleNote} at=${state.at} error=${state.error} retry=${() => desk.readAgain({ show: true })} />` : null}
       <span class="cr-stat cr-total"><span class="cr-plus">+${added}</span> <span class="cr-minus">−${removed}</span></span>
@@ -65,13 +66,16 @@
   }
 
   const BELOW_PX = 50;
-  const OpenGit = () => html`<button type="button" class="button" onClick=${() => F.open('git')}><${Icon} name="branch" />Open Git</button>`;
+  // Only while there is a Git screen to open.
+  const OpenGit = () => (F.can('git') ? html`<button type="button" class="button" onClick=${() => F.open('git')}><${Icon} name="branch" />Open Git</button>` : null);
 
   function Nothing({ desk }) {
     const { level, note } = desk.shown.value;
     if (note) return html`<div class="cr-end"><p>${note}</p><${ActButton} class="button" task=${() => desk.readAgain({ show: true })}>Try again<//></div>`;
     if (desk.merged.value) return html`<div class="cr-end"><h2>The merge request changed no files</h2></div>`;
-    const words = { all: `Nothing is changed since it left ${desk.data.value.target}`, since: 'You have reviewed everything', uncommitted: 'Everything is committed' }[level];
+    const target = desk.data.value?.target;
+    const words = { all: target ? `Nothing is changed since it left ${target}` : 'Nothing is changed', since: 'You have reviewed everything', uncommitted: 'Everything is committed' }[level]
+      || "This reply's changes are no longer in the files";
     return html`<div class="cr-end"><h2>${words}</h2><div>
       ${level === 'all' ? null : html`<button type="button" class="button" onClick=${() => desk.setLevel('all')}>Show all changes</button>`}<${OpenGit} /></div></div>`;
   }
@@ -91,7 +95,7 @@
     useLayoutEffect(() => { R.paper.resolve(); }, [shown.level]);
     useLayoutEffect(() => { R.paper.follow(); }, [shown.files]);
     if (!shown.files.length) return html`<${R.comments.General} desk=${desk} /><${Nothing} desk=${desk} />`;
-    return html`<${R.comments.General} desk=${desk} />${shown.files.map((file) => html`<${R.File} key=${file.path} desk=${desk} file=${file} />`)}<${End} desk=${desk} ws=${ws} />`;
+    return html`<${R.comments.General} desk=${desk} />${shown.files.map((file) => html`<${R.File} key=${`${shown.level} ${file.path}`} desk=${desk} file=${file} />`)}<${End} desk=${desk} ws=${ws} />`;
   }
 
   function Paper({ desk, children }) {
@@ -115,7 +119,7 @@
   WB.on('view-shown', (name) => { onPage.value = name === 'tickets'; });
   function useDesk(desk) {
     useResource(desk.all);
-    useResource(desk.level.value === 'uncommitted' ? desk.uncommitted : null);
+    useResource(desk.level.value === 'all' ? null : desk.resourceOf(desk.level.value));
     useResource(desk.review);
     useResource(desk.threads);
     useResource(onPage.value ? desk.print : null);

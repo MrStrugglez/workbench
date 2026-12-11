@@ -11,18 +11,34 @@ import json
 
 import wb_gitlab
 from wb_gitlab import GitLabError
+from wb_merge_checks import checks_of, stops
 from wb_mr_conflicts import judged
 
 MOST_MRS = 50
 THREADS = '''pageInfo { hasNextPage endCursor } nodes { resolvable resolved
   notes { nodes { system createdAt author { username name bot } systemNoteMetadata { action } } } }'''
 FIELDS = '''iid projectId title state draft description sourceBranch targetBranch webUrl mergedAt
-  detailedMergeStatus conflicts shouldBeRebased autoMergeEnabled headPipeline { status } commitCount
+  detailedMergeStatus conflicts shouldBeRebased autoMergeEnabled headPipeline { status } commitCount mergeabilityChecks { identifier status }
   author { username name bot } assignees { nodes { username } }
   reviewers { nodes { username name bot mergeRequestInteraction { reviewState approved updatedAt } } }
   approvedBy { nodes { username name bot } }
   discussions { %s }''' % THREADS
+CHECKS = ' mergeabilityChecks { identifier status }'
 NOBODY = {'username': '', 'name': 'Someone', 'bot': False}
+_without_checks = set()  # hosts whose GitLab has no mergeabilityChecks: their merge status says what blocks (wb_merge_checks)
+
+
+def asked(query, key):
+    """GraphQL's answer to query % fields. An older GitLab answers nothing at all to a field it lacks: then it's asked without the checks."""
+    host = wb_gitlab.host()
+    if host not in _without_checks:
+        answer = wb_gitlab.graphql(query % FIELDS)
+        if answer.get(key) is not None:
+            return answer
+    answer = wb_gitlab.graphql(query % FIELDS.replace(CHECKS, ''))
+    if answer.get(key) is not None and host not in _without_checks:
+        _without_checks.add(host)
+    return answer
 
 
 def me():
@@ -43,8 +59,8 @@ def ticket_of(issue, merge_requests):
 
 
 def your_open_mrs():
-    found = wb_gitlab.graphql('query { currentUser { authoredMergeRequests(state: opened, includeAssigned: true, first: %d) { nodes { %s } } } }'
-                              % (MOST_MRS, FIELDS)).get('currentUser')
+    found = asked('query { currentUser { authoredMergeRequests(state: opened, includeAssigned: true, first: %d) { nodes { %%s } } } }' % MOST_MRS,
+                  'currentUser').get('currentUser')
     if not found:
         raise GitLabError("GitLab didn't say which merge requests are yours.")
     return [from_graphql(node) for node in nodes(found, 'authoredMergeRequests')]
@@ -57,8 +73,8 @@ def mrs_again(merge_requests):
         projects.setdefault(project_of(mr), []).append(str(mr['iid']))
     found = []
     for path, iids in projects.items():
-        answer = wb_gitlab.graphql('query { project(fullPath: %s) { mergeRequests(iids: %s, first: %d) { nodes { %s } } } }'
-                                   % (json.dumps(path), json.dumps(iids), min(len(iids), MOST_MRS), FIELDS))
+        answer = asked('query { project(fullPath: %s) { mergeRequests(iids: %s, first: %d) { nodes { %%s } } } }'
+                       % (json.dumps(path), json.dumps(iids), min(len(iids), MOST_MRS)), 'project')
         found += [from_graphql(node) for node in nodes(answer.get('project'), 'mergeRequests')]
     return found
 
@@ -84,22 +100,25 @@ def from_rest(mr):
     summary = wb_gitlab.merge_request_summary(mr, {})
     return {**summary, 'details': False, 'author': person_of(mr.get('author')),
             'reviewers': [{**person, 'state': None, 'approved': False, 'since': None} for person in map(person_of, mr.get('reviewers') or [])], 'approvedBy': [],
-            'threads': [], 'conflicts': summary['mergeStatus'] == 'conflict', 'needsRebase': False, 'autoMerge': bool(mr.get('merge_when_pipeline_succeeds')),
+            'threads': [], 'stops': None, 'conflicts': summary['mergeStatus'] == 'conflict', 'needsRebase': False, 'autoMerge': bool(mr.get('merge_when_pipeline_succeeds')),
             'pushedAt': None, 'commits': None}
 
 
 def from_graphql(node):
     notes, threads = threads_of(node)
     author, status, state = node.get('author') or NOBODY, lower(node.get('detailedMergeStatus')), node.get('state')
-    commits, conflicts = node.get('commitCount'), bool(node.get('conflicts'))
+    commits, conflicts, checks = node.get('commitCount'), bool(node.get('conflicts')), checks_of(node.get('mergeabilityChecks'))
     pushed_at = max((note['createdAt'] for note in notes if note['system'] and (note.get('systemNoteMetadata') or {}).get('action') == 'commit'), default=None)
     if state == 'opened':
         conflicts, status = judged(('mine', node['projectId'], node['iid']), conflicts, status, (commits, pushed_at), commits)
+    if checks and not conflicts:
+        checks = [check for check in checks if check['id'] != 'conflict' or check['status'] != 'failed']  # said too early (wb_mr_conflicts)
+    pipeline = lower((node.get('headPipeline') or {}).get('status'))
     return {
         'projectId': int(node['projectId']), 'iid': int(node['iid']), 'title': node.get('title') or '', 'state': state,
         'draft': bool(node.get('draft')), 'sourceBranch': node.get('sourceBranch'), 'targetBranch': node.get('targetBranch'),
-        'webUrl': node.get('webUrl'), 'pipeline': lower((node.get('headPipeline') or {}).get('status')),
-        'mergeStatus': status,
+        'webUrl': node.get('webUrl'), 'pipeline': pipeline,
+        'mergeStatus': status, 'stops': stops(checks, status, pipeline, sum(thread['resolvable'] and not thread['resolved'] for thread in threads)),
         'description': node.get('description') or '', 'mergedAt': node.get('mergedAt'),
         'people': sorted({person['username'] for person in [author, *nodes(node, 'assignees')] if person['username']}),
         'details': True, 'author': person_of(author), 'reviewers': [reviewer_of(each) for each in nodes(node, 'reviewers')],

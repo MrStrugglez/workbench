@@ -5,7 +5,8 @@ first match wins. Anything without an answer fails the way glab does, so Workben
 
 With WORKBENCH_OFFLINE_THREADS, a file { "threads", "writes", "down" }, merge request !177's threads live in that file: replies,
 resolves and new comments change it, and each is added to `writes`. `down`: what every call fails with.
-With WORKBENCH_OFFLINE_ISSUES, tickets live in a file too: fake_issues.py beside this; with WORKBENCH_OFFLINE_STARTS, what starting one writes: fake_starts.py."""
+With WORKBENCH_OFFLINE_ISSUES, tickets live in a file too: fake_issues.py beside this; with WORKBENCH_OFFLINE_STARTS, what starting one writes: fake_starts.py;
+with WORKBENCH_OFFLINE_MRS, merge requests: fake_mrs.py; with WORKBENCH_OFFLINE_PIPELINES, pipelines: fake_pipelines.py."""
 
 import fcntl
 import json
@@ -15,6 +16,8 @@ import sys
 
 sys.dont_write_bytecode = True  # It would go in the test's throwaway folder while that's being removed.
 import fake_issues  # noqa: E402
+import fake_mrs
+import fake_pipelines
 import fake_starts
 
 ANSWERS = os.environ.get('WORKBENCH_OFFLINE_ANSWERS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'answers.json')
@@ -67,10 +70,11 @@ def live(args, line):
 
 
 def with_threads(out):
-    """The answer to My tickets' request, with the threads as they are now."""
+    """My tickets' merge requests, all or one of them, with the threads as they are now."""
     with open(THREADS, encoding='utf-8') as file:
         threads = json.load(file)['threads']
-    for mr in out['data']['currentUser']['authoredMergeRequests']['nodes']:
+    found = out['data'].get('currentUser')
+    for mr in (found['authoredMergeRequests'] if found else out['data']['project']['mergeRequests'])['nodes']:
         if mr['iid'] == '177':
             mr['discussions']['nodes'] = [as_graphql(thread) for thread in threads]
     return out
@@ -80,6 +84,16 @@ def main(args):
     line = ' '.join(args)
     if THREADS:
         theirs, out = live(args, line)
+        if theirs:
+            sys.stdout.write(json.dumps(out))
+            return 0
+    if fake_pipelines.FILE:
+        theirs, out = fake_pipelines.about(args, line)
+        if theirs:
+            sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
+            return 0
+    if fake_mrs.FILE:
+        theirs, out = fake_mrs.about(args, line)
         if theirs:
             sys.stdout.write(json.dumps(out))
             return 0
@@ -98,7 +112,7 @@ def main(args):
     for answer in answers:
         if re.search(answer['match'], line):
             out = answer['out']
-            if THREADS and 'currentUser' in answer['match']:
+            if THREADS and ('currentUser' in answer['match'] or 'mergeRequests' in answer['match']):
                 out = with_threads(out)
             sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
             return 0

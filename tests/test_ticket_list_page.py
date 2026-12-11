@@ -107,7 +107,7 @@ class MyTicketsPageTest(unittest.TestCase):
         self.assertEqual(self.see("""await press('i'); await until(() => $('.mt-step'), 'the screen'); $('.mt-step').click(); await wait(); const seen = [location.hash];
           location.hash = '#t/101/352/ticket'; await until(() => text('.mt-step') === 'Conflicts with develop', '352'); $('.mt-step').click(); await wait(); seen.push(location.hash);
           location.hash = '#t/101/351/ticket'; await until(() => text('.mt-step') === 'Merge it', '351'); $('.mt-step').click(); await wait(); seen.push(location.hash);
-          location.hash = '#t/101/354/ticket'; await until(() => $('[data-hand]'), '354'); $('.mt-step').click(); await wait(); seen.push(document.activeElement.matches('[data-hand]'));
+          location.hash = '#t/101/354/ticket'; await until(() => $('[data-hand]') && WB.state.workspace?.key === '101-354', '354'); $('.mt-step').click(); await until(() => document.activeElement.matches('[data-hand]'), 'the focus'); seen.push(true);
           return seen;"""), ['#t/101/355/comments', '#t/101/352/git', '#t/101/351/merge-request', True])
 
     def test_start_it_goes_to_the_start_button(self):

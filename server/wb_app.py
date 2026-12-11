@@ -20,7 +20,7 @@ import wb_slots
 import wb_trace
 import wb_usage
 from wb_chats import ChatManager
-from wb_shared import NUMBER, Conflict, NotFound, Raw, find_claude, one_shot, same_folder
+from wb_shared import NUMBER, Conflict, NotFound, Raw, find_claude, one_shot
 
 TEMP_FOLDERS = ('/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/')
 UPLOAD_TYPES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
@@ -33,7 +33,7 @@ class App:
         self.slots = wb_slots.Slots()
         self.images = wb_images.Images(os.path.join(data, 'images'))
         self.chats = ChatManager(os.path.join(data, 'chats'), find_claude, self.on_assistant_text,
-                                 lambda: self.config().get('scopeTexts', {}))
+                                 lambda: self.config().get('scopeTexts', {}), lambda chat, when: self.slots.merged('chat.turn', chat, when))
         self.config_lock = threading.Lock()
         # Claude's logs, read once per process for everything that reads them
         self.tracker = wb_agents.Tracker()
@@ -175,15 +175,30 @@ class App:
                               **({'input': waiting['input']} if waiting['tool'] == 'AskUserQuestion' else {})})
         return sorted(found, key=lambda item: item.get('at') or 0)
 
-    def require_quiet(self, folder, name, untracked=False):
-        """Refuses (Conflict) when Claude is working in the folder or something there is uncommitted, before a branch
-        moves out of it. name says which folder it is, as the message reads ("your clone"). Untracked files stay put
-        when a branch moves (git refuses itself if the branch would overwrite one), so they count only when untracked
-        is True: before the folder goes."""
-        busy = [chat for chat in self.chats.chats.values()
-                if same_folder(chat.meta['cwd'], folder) and chat.state in ('working', 'starting')]
+    def working_in(self, folder, inside=False):
+        """The chat in which Claude is working in the folder (or, with inside, also deeper in it), or None."""
+        place = os.path.realpath(folder)
+        for chat in list(self.chats.chats.values()):
+            cwd = os.path.realpath(chat.meta['cwd'])
+            if chat.state in ('working', 'starting') and (cwd == place or inside and cwd.startswith(place + os.sep)):
+                return chat
+        return None
+
+    def busy_in(self, folder):
+        """What else is at work in the folder, as the folder.busy slot says: [{what, kind, refuses: [acts]}]."""
+        return self.slots.flat('folder.busy', folder)
+
+    def require_quiet(self, folder, name, untracked=False, act='switch'):
+        """Refuses (Conflict) when Claude is working in the folder, something running there refuses `act` (folder.busy:
+        switch, lend, remove, …), or something there is uncommitted, before a branch moves out of it. name says which
+        folder it is, as the message reads ("your clone"). Untracked files stay put when a branch moves (git refuses
+        itself if the branch would overwrite one), so they count only when untracked is True: before the folder goes."""
+        chat = self.working_in(folder)
+        if chat:
+            raise Conflict(f"Claude is working in {name} ({chat.meta['title']}). Stop it or let it finish first.")
+        busy = next((each for each in self.busy_in(folder) if act in (each.get('refuses') or [])), None)
         if busy:
-            raise Conflict(f"Claude is working in {name} ({busy[0].meta['title']}). Stop it or let it finish first.")
+            raise Conflict(f"{busy['what']} runs in {name}. Stop it or let it finish first.")
         dirty = wb_git.uncommitted_files(folder, untracked)
         if dirty:
             raise Conflict(f'{name[0].upper()}{name[1:]} has uncommitted changes. Commit or stash them first.', dirty[:30])

@@ -7,7 +7,9 @@ import hashlib
 import json
 from collections import Counter
 
-LEVELS = ('all', 'uncommitted')
+LEVELS = ('all', 'uncommitted', 'reply')
+GONE_REPLY = "That reply's changes are no longer kept here."
+
 NOT_CHECKED_OUT = "The branch isn't checked out anywhere, so nothing is uncommitted."
 
 
@@ -15,9 +17,10 @@ class Unavailable(ValueError):
     """Nothing to compare, with the reason."""
 
 
-def compare(git, workspace, review, level='all', fingerprint_only=False):
+def compare(git, workspace, review, level='all', fingerprint_only=False, reply=None):
     """{files, counts, fingerprint…}, or a `note` saying why there's nothing. The fingerprint alone is cheap to work out,
-    so the page can ask for it every few seconds and read the diff again only when it changed."""
+    so the page can ask for it every few seconds and read the diff again only when it changed. `reply`: (start, end) of one of
+    Claude's replies, for the level 'reply': the files it changed, as it left them."""
     if workspace.get('merged'):
         return compare_merged(git, workspace, fingerprint_only)
     level = level if level in LEVELS else 'all'
@@ -26,11 +29,13 @@ def compare(git, workspace, review, level='all', fingerprint_only=False):
         base = base_of_diff(git, workspace, head, may_fetch=not fingerprint_only)
         if level == 'uncommitted' and not workspace['folder']:
             raise Unavailable(NOT_CHECKED_OUT)
+        if level == 'reply' and not reply:
+            raise Unavailable(GONE_REPLY)
     except Unavailable as reason:
         return nothing(reason)
     approved = review.get('approved') or {}
     state = git.state(workspace, head)
-    fingerprint = digest(level, base, state, json.dumps(approved, sort_keys=True))
+    fingerprint = digest(level, base, state, json.dumps(approved, sort_keys=True), reply)
     if fingerprint_only:
         return {'fingerprint': fingerprint}
 
@@ -40,8 +45,10 @@ def compare(git, workspace, review, level='all', fingerprint_only=False):
     add_since_review(git, workspace, files, approved, head, base, now)
     undone = undone_files(git, workspace, files, approved, head, base, now)
     reviewed = sum(is_reviewed(approved, file) for file in files)
+    shown = {'all': lambda: files + undone, 'uncommitted': lambda: uncommitted_files(git, workspace, files + undone, approved, head, now),
+             'reply': lambda: uncommitted_files(git, workspace, files + undone, approved, reply[0], now, reply[1])}[level]
     return {
-        'files': files + undone if level == 'all' else uncommitted_files(git, workspace, files + undone, approved, head, now),
+        'files': shown(),
         'counts': {'all': len(files), 'reviewed': reviewed, 'since': len(files) - reviewed + len(undone), 'uncommitted': uncommitted},
         'fingerprint': fingerprint, 'level': level, 'target': workspace['target'], 'targetFrom': workspace.get('targetFrom'),
         'checkedOut': bool(workspace['folder']),
@@ -155,9 +162,10 @@ def undone_files(git, workspace, files, approved, head, base, now):
 
 # Uncommitted: part of the branch's change, so a file may have more to review than it shows there.
 
-def uncommitted_files(git, workspace, branch_files, approved, head, now):
+def uncommitted_files(git, workspace, branch_files, approved, head, now, end=None):
+    """The files changed from `head` to now (or to `end`: a reply's), each with what of the branch's change it doesn't show."""
     whole = {file['path']: file for file in branch_files}
-    files = git.diff(workspace['repo'], head, now)
+    files = git.diff(workspace['repo'], head, end or now)
     versions = git.versions(workspace['repo'], now, [file['path'] for file in files])
     for file in files:
         same = whole.get(file['path'])

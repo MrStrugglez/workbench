@@ -120,8 +120,13 @@ def reveal_file(path):
     subprocess.Popen(['open', '-R', path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def open_in_vscode(path):
-    subprocess.Popen(['open', '-b', 'com.microsoft.VSCode', path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def open_in_vscode(*paths):
+    """A folder, or a folder and a file in it."""
+    subprocess.Popen(['open', '-b', 'com.microsoft.VSCode', *paths], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def open_in_terminal(path):
+    subprocess.Popen(['open', '-b', 'com.apple.Terminal', path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def pick_folder(prompt):

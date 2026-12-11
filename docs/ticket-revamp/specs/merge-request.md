@@ -189,7 +189,34 @@ Don't copy:
 - Undoing "Close" and "Resolve" pretends nobody saw it; in the app it's a second change on GitLab.
 - It has no merge button without a reviewer. The user wants one wherever GitLab allows it (2026-12-10).
 
-Check first, reading only: the GitLab version and whether it's a paid one (`query { metadata { version enterprise } }`). It decides `approvalsRequired`, `auto_merge` (before 17.11: `merge_when_pipeline_succeeds`), `cancel_auto_merge`
-(older: `cancel_merge_when_pipeline_succeeds`), `lock_version` and `mergeRequestReviewerRereview`, whose exact form isn't confirmed.
+**Tried on 2026-12-10** in the Syncfusion fork, on GitLab 19.6.1, the free edition, between throwaway branches:
 
-The writes (merge, auto-merge, asking again) are tried first as in `plan.md`, "Trying things on GitLab".
+- `PUT …/merge` with `sha`, `squash`, `squash_commit_message` and `should_remove_source_branch` answers at once with `state: merged`, `merge_user`, `squash_commit_sha` and `merge_commit_sha`. The source branch is gone a moment later.
+- An older `sha` → 409 "SHA does not match HEAD of source branch: …", nothing merged. A draft, or one already merged → 405 "405 Method Not Allowed", without a reason: read the MR again to say why.
+- `auto_merge=true` while a pipeline waits → still `opened`, with `merge_when_pipeline_succeeds: true`, `merge_user` (who asked) and status `ci_still_running`. `POST …/cancel_auto_merge` works; the status goes back to `mergeable`.
+  Where the pipeline isn't required, the status is `mergeable` while it runs, so merging at once is possible too.
+- A push stops a waiting auto-merge: `merge_when_pipeline_succeeds: false`, the system note "aborted the automatic merge because the source branch was updated", and the status is `unchecked` for some seconds.
+- `POST …/notes` makes a plain comment: `type: null`, `resolvable: false`. Taking "Draft: " off the title makes it ready.
+- The branch list can be some seconds behind a deletion. GraphQL introspection is off.
+
+Not tried: asking for a review again (`mergeRequestReviewerRereview`), because it notifies someone. It's built from GitLab's documentation (`projectPath`, `iid`, `userId`); if GitLab refuses, its words are shown. `approvalsRequired` and `approvalsLeft` don't exist on the free edition, and `lock_version` only from 19.7.
+
+## As built
+
+Where it differs from the above:
+
+- **One count:** `server/lib/wb_merge_checks.py` `stops()`. My tickets, the next step, the ticket's state, the tab and this screen all read its answer.
+- **The failed job's error** isn't in the pipelines' answer, so the line says which job failed; Log shows why.
+- **A description folds** when it's *drawn* over 12 lines high, so long paragraphs fold too.
+- **A public button that comes in under the pointer is off for 0.6 seconds:** the question's, each next step after the merge, Move the card, Ask again. A double press can't answer what appears under it.
+- **The question is about what it says:** it closes, with nothing merged, when the commit, a blocker, your work on this Mac or its caution changes.
+- **Once GitLab answers a merge** (merged, set, or a newer commit), no merge for that commit is offered again, also before the page has read it again.
+- **The card follows the reviewers GitLab has** after your change, with whoever else was added meanwhile.
+- **A GitLab without `mergeabilityChecks`** is asked again without them, and what blocks comes from `detailedMergeStatus` (rule 2).
+- **No answer to the merge:** the server reads once. If that doesn't say either, the page reads every 3 seconds; five answers that it's still open mean it isn't merged. It's never sent again.
+- **Text someone else changed** only clashes in the field you changed too. The other field isn't sent.
+- **Requested changes that don't block** (free edition): "Ready to merge" with the button outlined, and the question adds "Lena requested changes."
+- **The free edition may keep one reviewer.** Who it didn't keep is said.
+- **The card's column isn't named** when the card is already there.
+- **A merged ticket that isn't among yours** takes its next step from its board, and Hand it to testing moves only its card.
+- **💪 on conflicts** puts the request in the chat's box, as the old page does, until the new Git screen has its own.

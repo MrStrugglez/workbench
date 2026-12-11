@@ -31,7 +31,7 @@
       <span class="ar-what">${now.config} on ${now.deviceName}</span>
       <${ByClaude} run=${now} />
       <${SlowWords} now=${now} />
-      <span class="ar-end"><${StopButton} />${folder ? html`<${A.LogToggle} folder=${folder} />` : null}</span>`;
+      <span class="ar-end"><${StopButton} id=${now.id} />${folder ? html`<${A.LogToggle} folder=${folder} />` : null}</span>`;
   }
 
   // Reads the clock, so it alone redraws each second while a start is slow.
@@ -60,9 +60,9 @@
 
   // Hot reload and hot restart while it runs, and Stop while it starts or runs.
   function RunButtons({ now }) {
-    const send = useAction(A.send);
+    const send = useAction((what) => A.send(what, now.id));
     if (!A.isLive(now)) return null;
-    if (now.state !== 'running') return html`<${StopButton} />`;
+    if (now.state !== 'running') return html`<${StopButton} id=${now.id} />`;
     return html`${send.error ? html`<span class="error-text small">${send.error.message}</span>` : null}
         <span class="ar-group" role="group" aria-label="The running app">
           <button type="button" class="button small" data-key="r" title="Hot reload: keeps the app's state (r)" disabled=${send.busy}
@@ -70,7 +70,7 @@
           <button type="button" class="button small" data-key="R" title="Hot restart: starts the app afresh, without rebuilding (Shift R)"
             disabled=${send.busy} onClick=${() => send.run('restart')}><${Icon} name="refresh" />Hot restart</button>
         </span>
-        <${StopButton} />`;
+        <${StopButton} id=${now.id} />`;
   }
 
   // flutter's last word on a reload or restart ("Reloaded 3 of 912 libraries in 402ms."), and when.
@@ -82,8 +82,8 @@
       ${pending ? html`<span class="spinner"></span> ` : null}${now.note}${!pending && now.noteAt ? html` · <${Ago} at=${now.noteAt} />` : null}</span>`;
   }
 
-  function StopButton() {
-    const stop = useAction(() => A.stop());
+  function StopButton({ id }) {
+    const stop = useAction(() => A.stop(id));
     return html`<button type="button" class="button small ar-stop" title="Stop flutter run (the emulator stays up for next time)"
       aria-busy=${stop.busy ? 'true' : null} disabled=${stop.busy} onClick=${() => stop.run()}>
       ${stop.busy ? html`<span class="spinner"></span>Stopping…` : html`<${Icon} name="stop" />Stop`}</button>

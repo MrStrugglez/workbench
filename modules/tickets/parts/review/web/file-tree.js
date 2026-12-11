@@ -103,6 +103,5 @@
     return html`<nav class="tree" id="changes-tree" ref=${tree}>${rows.length ? rows : html`<p class="muted small tree-empty">No files</p>`}</nav>`;
   }
 
-  WB.changes.folderReviewed = folderReviewed;
   Object.assign(WB.diffView, { FileTree, isLocked, folderWork: work });
 })();

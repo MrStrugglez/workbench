@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-mr-merge" viewBox="0 0 24 24"><circle cx="6" cy="5.500" r="2.500"/><circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="13" r="2.500"/><path d="M6 8v8M6 8c1 3 4 5 9.500 5"/></symbol>
+  <symbol id="i-mr-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></symbol>
+  <symbol id="i-mr-warn" viewBox="0 0 24 24"><path d="M12 3.500 21.500 20h-19zM12 10v4.500M12 17.200v.1"/></symbol>
+</svg>

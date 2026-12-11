@@ -1,8 +1,7 @@
-// The new ticket page's own tabs but My tickets: the ticket, Git and Tokens. Git's screen holds what the old page
-// had until its phase builds it (docs/ticket-revamp/plan.md).
+// The new ticket page's own tabs but My tickets: the ticket and Tokens.
 
 (() => {
-  const { html, useEffect, useResource, Loaded } = WB.ui;
+  const { html, Loaded } = WB.ui;
   const T = WB.tickets;
   if (!T.newPage) return;
   const F = T.frame;
@@ -15,23 +14,6 @@
   WB.fill('ticket.panels', {
     id: 'ticket', order: 10, label: 'Ticket', press: 'i', always: true, was: ['ticket'], plain: true, screen: T.TicketPage, tab: T.TicketTab, useTab: T.useTicketTab,
   });
-
-  // Git
-
-  function useGitTab({ ticket, ws }) {
-    const health = useResource(ws?.repo && !ws.merged ? T.branchHealthOf(ticket) : null);
-    useEffect(() => {
-      if (ws?.repo && !ws.merged) T.branchHealthOf(ticket).load().catch((error) => WB.quiet(error, "checking the ticket's branch"));
-    }, [ws]);
-    return ws ? { ...T.gitTab(ws, health?.data?.behind), off: T.offUntilStarted(ws) } : {};
-  }
-
-  function GitScreen({ ticket, ws }) {
-    return html`<div class="tf-page"><div class="tf-acts"><h1>Git</h1><span class="spacer"></span><${T.HeaderActions} ws=${ws} resource=${T.workspace(ticket)} /></div>
-      <div class="ws-state"><${T.HeaderWork} ticket=${ticket} ws=${ws} /></div></div>`;
-  }
-
-  WB.fill('ticket.panels', { id: 'git', order: 30, label: 'Git', press: 'g', screen: GitScreen, useTab: useGitTab });
 
   // Tokens
 

@@ -97,8 +97,12 @@ def about(args, line, usual):
         return True, [with_labels(state, issue) for issue in usual()]
     if re.search(r'-X GET projects/101/issues/\d+$', line):
         return True, with_labels(state, usual())
-    if 'graphql' in line and 'mergeabilityChecks' in line and any(f'"{mr["iid"]}"' in line for mr in state['mrs']):
+    if 'graphql' in line and 'divergedFromTargetBranch' in line and any(f'"{mr["iid"]}"' in line for mr in state['mrs']):
         return True, {'data': {'project': {'mergeRequest': as_graphql(state['mrs'][-1], state.get('commits', 0))}}}
+    one = re.search(r'-X GET projects/101/merge_requests/(\d+)$|(?s:graphql.*mergeRequests\(iids: \["(\d+)"\])', line)
+    mr = one and next((each for each in state['mrs'] if str(each['iid']) in one.groups()), None)
+    if mr:
+        return True, mr if one.group(1) else {'data': {'project': {'mergeRequests': {'nodes': [as_graphql(mr, state.get('commits', 0))]}}}}
     if 'graphql' in line and 'currentUser' in line:
         out = usual()
         out['data']['currentUser']['authoredMergeRequests']['nodes'] += [as_graphql(mr, state.get('commits', 0)) for mr in state['mrs']]

@@ -334,6 +334,29 @@ New, by layer:
 Tests that matter most: the real files of both repos, saved unchanged, give the same bytes; each change in rule 18 on a file with comments; a rename
 through `launch.json`; each row of rule 22; every question with and without its reason.
 
+## As built (phase 8)
+
+- The part is `modules/tickets/parts/tasks` (`tickets-tasks`). It fills `ticket.panels` (T), `folder.busy` and `chat.told`. The old Tasks tab
+  of the run part (`run-panels.js`) is gone.
+- Saving edits only the characters that change: a position-keeping reader of JSON with comments, small text edits, then a check that the
+  edited text reads back as the same changes made on plain values. Otherwise nothing is written. Comments, trailing commas and odd indentation
+  stay. `tasks.json` and `launch.json` are written together, and the first is put back if the second fails.
+- Claude uses `POST /api/tasks/agent` (`do`: list, run, status, log, stop). It is refused any task that would ask you, and any task while
+  another runs in the folder. The run part's `do=task` and the old page's task button (`/api/app-run/task`) go through Tasks' service, so
+  every task runs by these rules under one lock. The old page can't ask, so what Tasks would ask about is refused there with "Run it from
+  the ticket's Tasks screen", and its runs show on the Tasks screen, not in the old drawer.
+- Core's `require_quiet` asks `folder.busy` too (`act`: switch, lend, remove), so the older routes that move a branch or remove a folder
+  wait for a running task as the Git screen does. A running task refuses `switch` besides the acts the Git screen asks about.
+- Settings' copied files go into a worktree only where its own branch ignores them too, never into the clone. A chat could still post to `/api/tasks/run` with a
+  yes, as it could to any route; only the told text and the agent routes keep it away.
+- "Stop it and run" stops only a task Tasks started. A task started from elsewhere (the old run part) is refused with "stop it where it was
+  started".
+- The ⋯ menu's Delete is never greyed out (the menu has no disabled items). Deleting a task that's still needed says why in a toast.
+- The wires between step cards are straight lines, not the mockup's curves across rows.
+- Output colours are dropped. Lines that look like errors are red.
+- New task on a branch without `tasks.json` creates the file.
+- Buttons that appear or move ignore a press for the first 0.65 s.
+
 ## Mockup only
 
 - Runs, times, output, error and code are made up and sped up. Plain lines are tied to task names; build them from commands and output.

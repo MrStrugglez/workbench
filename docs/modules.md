@@ -117,7 +117,7 @@ user should see, `ValueError`/`LookupError` for a bad request). `app` is a handl
 in `needs` (always there) and `fills` (None while that module is off). Make a service once per start
 (`the_repos(app)` style) when routes and fills share it.
 
-A module's Python imports only `server/lib/` (wb_git, wb_gitlab, wb_mr_conflicts, wb_agents, wb_chat_log, wb_setup, wb_trace,
+A module's Python imports only `server/lib/` (wb_git, wb_gitlab, wb_mr_conflicts, wb_merge_checks, wb_agents, wb_chat_log, wb_setup, wb_trace,
 wb_usage), `wb_shared` and its own files. Never core's other files, never another module's: that goes through
 `app.service`. A module that fails to import, or claims a route already taken, is marked failed (shown in red in
 Settings with why) and the rest start without it and what needs it.
@@ -139,7 +139,10 @@ tokens, shared components and core's own parts. A class of its own must not be a
 it (`ticket-card`, `general-room`, `tc-cost`).
 
 **Shared page parts** (core): `Chips`, `GitLabLink`, `PublicButton` and `data-line` (parts.js), `Arm` and `Hand`, Gloop's buttons (gloop-arms.js),
-`WB.sidePanel` (side-panel.js), `WB.onEscape` and `useEscape` (escape.js: Escape closes one thing at a time), `WB.toast(html, kind, { undo })`.
+`WB.sidePanel` (side-panel.js), `WB.onEscape` and `useEscape` (escape.js: Escape closes one thing at a time), `WB.toast(html, kind, { undo })`,
+and a log's lines read and drawn the way VS Code's debug console shows them: `WB.logRead(text)` (log-read.js) and `WB.ui.LogEntries({ entries, menu, ask })`,
+`WB.logTokens`, `WB.logCopy`, `WB.logTokenClick` (log-view.js). On the server, `server/lib/wb_runs.py` (a command with its log and facts on disk,
+stopping, tidying, recovering after a crash), `wb_tasks_json.py` (tasks.json as VS Code reads it) and `wb_build_errors.py` (a failed build's own words).
 What's kept per ticket goes through `WB.tickets.kept(key, name)`; text the user writes through `WB.tickets.keptWords(key, name)`, which other windows show too and which is never dropped.
 
 Events go through `WB.emit(name, detail)` / `WB.on(name, listener)`; each listener runs guarded, so one module's error
@@ -167,7 +170,7 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 | Slot | Side | A fill gives | Filled by |
 |---|---|---|---|
 | `rail` | page | a view: from manifests' `views`; `restore()` for where its bare `#id` goes back to | every module with a view |
-| `bar` | page | `{ id, order, render(element), end?, always? }`: header bar items (`data-for-view` for one view's; `always`: at the top of the sidebar while a view has a bar of its own) | tickets, palette |
+| `bar` | page | `{ id, order, render(element), end?, always? }`: header bar items (`data-for-view` for one view's; `always`: at the top of the sidebar while a view has a bar of its own) | tickets, palette, devices |
 | `settings.sections` | page | `{ id, label, icon, order, open(kit) }`: a Settings section (settings.js says what `kit` is) | repos |
 | `settings.rows.notifications` | page | a row in Notifications: `{ id, order, html(…) or open(kit) }` | popups |
 | `settings.rows.chats` | page | a row in Chats | general |
@@ -178,23 +181,26 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 | `chat.told` | server | `() → {scope: words}`: more words for a kind of chat's prompt | tickets-review, tickets-run |
 | `chat.incoming` | server | `(body) → {…}`: what a message carries along | palette (@ mentions) |
 | `chat.replied` | server | `(chat, text)`: hears Claude's reply | tickets-review |
+| `chat.turn` | server | `(chat, 'start' or 'end') → {…}`: hears a reply start and end (from the first word streamed, or the message sent, to the result); `'end'` is called off the reader thread after the `turn_end` event, and what it answers goes out as a `turn_changes` event (`of`: the turn_end's seq) that the page joins to it | tickets-review (the files before and after each reply) |
+| `chat.turnEnd` | page | `{ id, order, component({ event, place }) }`: more at a reply's end in the chat, for a `turn_end` event with `changes` | tickets-review (See what changed) |
 | `files.roots` | server | `() → [folder]`: folders a chat's file links may read | repos |
 | `folders.shown` | server | `() → [folder]`: folders Settings may show in Finder | repos, general |
 | `settings.values` | server | `() → {…}`: what Settings shows besides config.json | repos, general |
 | `settings.save` | server | `(changes, config)`: puts its own keys into config; may answer a function to run after | repos, general, agents, worktrees |
 | `agents.hidden` | server | `() → [id]`: Claude's agents to leave out | agents |
+| `folder.busy` | server | `(folder) → [{ what, kind, refuses }]`: what's running in a folder, in words (`what`), and what can't be done there meanwhile (`refuses`: `pull`, `merge`, `lend`, `handBack`, `remove`, `switch`; core's `require_quiet` asks it too); asked by `app.busy_in`; also `run` (the run's id) and, for a Flutter debug app, `reloads` (the device's name) | tickets-run, tickets-tasks |
 
 ### Slots modules offer
 
 | Owner | Slot | A fill gives | Filled by |
 |---|---|---|---|
-| tickets | `ticket.top` | `{ id, order, component({ ticket, ws }) }`: a bar above the ticket's title, seen from every tab | tickets-run |
-| tickets | `ticket.header` | `{ id, order, component({ ticket, ws }) }` or `render(element, ticket, ws)` | pipelines |
-| tickets | `ticket.band` | `{ id, order, component({ ticket, ws }) }`: a band between the header and the tabs, seen from every tab | tickets-merge-request |
-| tickets | `ticket.tabs` | `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | tickets-review, tickets-run |
-| tickets | `ticket.panels` | the new page's tabs and screens: `{ id, order, label, press, screen, useTab({ ticket, ws }), tab?, beside?, size?, always?, plain?, was? }` (web/ui/frame.js says what each is) | tickets, tickets-merge-request, tickets-run, pipelines |
+| tickets | `ticket.top` | old page only: `{ id, order, component({ ticket, ws }) }`: a bar above the ticket's title, seen from every tab | tickets-run |
+| tickets | `ticket.header` | old page only: `{ id, order, component({ ticket, ws }) }` or `render(element, ticket, ws)` | pipelines |
+| tickets | `ticket.band` | old page only: `{ id, order, component({ ticket, ws }) }`: a band between the header and the tabs, seen from every tab | tickets-merge-request |
+| tickets | `ticket.tabs` | old page only: `{ id, label, order, paneClass?, opensFirst?(ws) }`; its pane is `#ws-<id>` | tickets-review, tickets-run |
+| tickets | `ticket.panels` | the new page's tabs and screens: `{ id, order, label, press, screen, useTab({ ticket, ws }), tab?, beside?, size?, always?, plain?, was? }` (web/ui/frame.js says what each is) | tickets, tickets-git, tickets-merge-request, tickets-run, pipelines |
 | tickets | `ticket.centre` | the new page's centre, once there's something to show: `{ id, shows({ ticket, ws }), component, useBack({ ticket, ws }), comments?(key, kind), was? }`; `comments` opens its comments at the one My tickets names (`answer`) or the first Claude answered (`answered`) | tickets-review |
-| tickets | `ticket.facts` (server) | `(tickets) → {ticket key: facts}` for each ticket's next step: plain numbers, never a state or a line; a ticket left out, or a fill that throws, is not known (`wb_tickets_here.py` lists the facts) | tickets, tickets-review, tickets-run |
+| tickets | `ticket.facts` (server) | `(tickets) → {ticket key: facts}` for each ticket's next step: plain numbers, never a state or a line; a ticket left out, or a fill that throws, is not known (`wb_tickets_here.py` lists the facts) | tickets, tickets-git, tickets-review, tickets-run |
 | tickets | `ticket.keys` | `{ id, order, keys: [{ press, label?, show?, command?, beside?, run(event) }] }`: single keys on the new page (`beside`: also while a log or the list of tickets lies over the centre); with `command` one pressed with ⌘ or ⌃, also while typing | tickets, tickets-run |
 | tickets | `ticket.context` (server) | `(ticket, workspace) → text` for a ticket chat's first message | tickets (related context) |
 | tickets | `ticket.pushed` (server) | `(project path, branch, MR iid or None)`: hears a branch pushed from Workbench | pipelines |
@@ -204,6 +210,9 @@ Server (`server/wb_slots.py`): fills come from `fills(app)`; the owner calls `ap
 | palette | `palette.actions` | `{ id, order, items() → [{ id, label, hint, icon, run(palette) }] }` | tickets |
 | board | `board.writes` | `{ id, newTicket(…), closeTicket(…) }` | tickets |
 | repos | `settings.rows.repos` | a row under Settings → Repos | worktrees |
+| devices | `devices.users` (server) | `() → {device id: { label, about, since, starting, ticket, href }}`: whose app is on which device, for the rows and the bar's count | tickets-run |
+| devices | `devices.release` (server) | `(device id)`: stops the app on that device before it's shut down, wiped or deleted; raises `Conflict` when it can't, and then nothing is done | tickets-run |
+| devices | `devices.shot` (server) | `(device id, png bytes) → { path, … } or None`: keeps a screenshot for whoever has the device; None: only copied | tickets-run |
 
 A slot is offered only when something fills it. Fill a module's slot only if it's in your `needs` or `fills`.
 

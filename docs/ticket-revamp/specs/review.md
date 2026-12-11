@@ -86,6 +86,14 @@ branch in the worktree, the clone, nowhere · reply during which the user also e
   `diff-model.js`, `word-diff.js`, `diff-rows.js`, `file-tree.js`. The target comes from `Tickets.locate` and `Tickets.started_from`.
 - Gone in phase 2: the levels `todo`, `gitlab`, `unpushed`, `since` a round, and custom comparisons.
 - Done in phase 2: the base rule (`wb_ticket_branch.base_of`), merged MRs' diffs, per-file Since as a level. New: snapshots per reply (`refs/workbench/`, phase 9).
+- Done in phase 9: snapshots per reply. Core's `chat.turn` slot tells the review part when a reply starts and ends
+  (`server/wb_review_replies.py`); it keeps the files then as trees (`server/data/wb_reply_git.py`, a temporary index, never the real one), and
+  when they differ a commit of the end whose parent is a commit of the start, at `refs/workbench/replies/<ticket>/<ms>`, the newest 100 per ticket.
+  The reply's `turn_end` event carries `changes`; the chat's `chat.turnEnd` slot draws "See what changed", which opens the level `reply-<id>`
+  (`web/ui/review-reply.js`). Only ticket chats in a git folder. A reply the user also edited during shows both: the snapshots can't tell them apart.
+  The snapshot uses a shadow index kept in the git folder (`workbench-replies.index`, seeded again when the real index changes), skips unreadable
+  files and untracked files over 5 MB, and the end's is taken off the chat's reader thread: the turn_end goes out at once and a `turn_changes`
+  event (`of`: its seq) joins it. A ticket's replies go once the folder they were kept in is gone (looked at with each new reply).
 
 - Done in phase 3c: `web/domain`, `web/state` and `web/ui` of the review part (`review-*.js`, `WB.reviewPage`), and the server's `mark` and `unmark` (`wb_marks.py`): a mark
   remembers the one before it, which is what taking it off brings back. The old page keeps `approve` and `unapprove`.

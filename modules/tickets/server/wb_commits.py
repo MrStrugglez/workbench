@@ -5,6 +5,7 @@ import os
 import re
 
 import wb_git
+import wb_git_turn
 import wb_gitlab
 from wb_shared import Conflict, one_shot
 from wb_tickets import the_tickets
@@ -122,12 +123,13 @@ def pull(workspace):
         wb_git.fetch(workspace['repo'], branch)
     except wb_git.GitError as error:
         raise Conflict(f"Couldn't fetch {branch}: {error}")
-    try:
-        wb_git.git(folder, 'rebase', '--quiet', '--rebase-merges', f'origin/{branch}', timeout=120)
-    except wb_git.GitError:
-        wb_git.git(folder, 'rebase', '--abort', check=False)
-        raise Conflict(f"Your commits conflict with the ones on GitLab, so nothing changed. Ask Claude to pull "
-                       f"origin/{branch} in and resolve it.")
+    with wb_git_turn.turn(workspace['repo'], 'pull'):
+        try:
+            wb_git.git(folder, 'rebase', '--quiet', '--rebase-merges', f'origin/{branch}', timeout=120)
+        except wb_git.GitError:
+            wb_git.git(folder, 'rebase', '--abort', check=False)
+            raise Conflict(f"Your commits conflict with the ones on GitLab, so nothing changed. Ask Claude to pull "
+                           f"origin/{branch} in and resolve it.")
 
 
 def commit(app, body):
@@ -139,7 +141,8 @@ def commit(app, body):
     if not wb_git.uncommitted_files(workspace['folder']):
         raise Conflict('There is nothing to commit.')
     project = the_tickets(app).ticket(int(body['projectId']), int(body['iid']))['project'] if body.get('push') else None
-    commit_hash, subject = wb_git.commit_all(workspace['folder'], message)
+    with wb_git_turn.turn(workspace['repo'], 'commit'):
+        commit_hash, subject = wb_git.commit_all(workspace['folder'], message)
     if body.get('push'):
         wb_git.push(workspace['repo'], workspace['branch'])
         wb_gitlab.forget_tickets()
